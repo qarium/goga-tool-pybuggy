@@ -1,0 +1,47 @@
+name: PybuggyWebPatch
+description: "Pybuggy Web-test patch lifecycle"
+---
+
+- name: collect-requirements
+  title: "Collect patch requirements"
+  communication: true
+  prompt: |
+    Constraints:
+      - Не открывай страницы и не исследуй сайт, пока пользователь не назвал, что патчить
+      - Пайплайн выполняется внутри Docker. Тайминг: ограничение действует только на шаге explore,
+        при подключении к браузерной сессии — после того как intake записал ответ Browser Endpoint
+        в [INTAKE_REPORT]; не подключаться в начале стадии. Подключение к этому адресу
+        (ws(s)://-адрес подключается через --endpoint= вместо --cdp=). Два случая:
+          1) внешний адрес — без переписывания, подключаться как есть:
+            PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
+              playwright-cli -s=pybuggy-explore attach --cdp="<адрес>"
+          2) loopback-адрес (127.0.0.1 / localhost — браузер на хосте Docker; то же, когда адрес
+             уже содержит host.docker.internal) — переписать его для доступа к хосту из
+             контейнера, затем подключиться:
+            ADDR="<адрес>"
+            ADDR="${ADDR//127.0.0.1/host.docker.internal}"
+            ADDR="${ADDR//localhost/host.docker.internal}"
+            IP="$(getent hosts host.docker.internal 2>/dev/null | awk '{print $1; exit}')"
+            ADDR="${ADDR/host.docker.internal/${IP:-host.docker.internal}}"
+            PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
+              playwright-cli -s=pybuggy-explore attach --cdp="$ADDR"
+  skills:
+    - goga-tool-pybuggy-web-patch-collect
+
+- name: apply-changes
+  title: "Apply changes"
+  communication: true
+  skills:
+    - goga-tool-pybuggy-web-patch-apply
+
+- name: accept-result
+  title: "Accept patch results"
+  communication: true
+  skills:
+    - goga-tool-pybuggy-web-patch-accept
+
+- name: commit-changes
+  title: "Commit changes"
+  communication: true
+  prompt: |
+    Commit all added and modified files.
