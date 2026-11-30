@@ -114,6 +114,31 @@ Web review skills (`requirements-review` / `testcases-review` / `design-review` 
 verify the stage artifacts against the disk facts (and, for requirements, the live pages via the
 §1 re-exploration command) and fix the findings with user approval.
 
+### Web patch flow (pipeline `PybuggyWebPatch`)
+
+The line for changing existing **web** tests on request — small fixes and improvements: a step
+sentence, an expectation, `Prompt:` bullets, a page-object method, a usage file, a removed test.
+The boundary is drawn by intent, not by test color: automate writes new tests, patch changes what
+you ask. The stage collects the request against the tree (CODEMANIFEST, usages, `pages/**`,
+tests), checks the places that change on the live UI when needed (playwright-cli, as automate
+does), pins the baseline of the affected tests, and agrees the change plan with you; apply lands
+the manifest half first (CODEMANIFEST / usages / page objects, stale cache deleted, `goga lint`),
+then the test half — every changed test runs twice (the generation run regenerates the changed
+steps, then the repeat run), all without `--strict-mode`; acceptance runs the changed tests plus
+every test affected through shared fixtures and page-object methods in strict mode, triages each
+failure with you, and only a green acceptance opens the commit. Artifacts live in the topic
+history directory (`patch-plan.md` → `patch-apply.md` → `patch-accept.md`).
+
+| Skill                                 | Purpose                                                                                                                                                                                                                                                                                                                             | Input                              | Output artifact                            |
+|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------|--------------------------------------------|
+| `goga-tool-pybuggy-web-patch-collect` | Collects the patch request: intake (environment from web.yml / the topic's requirements.md), correlation with CODEMANIFEST/usages/pages/tests (draft changes `CH-<N>`, affected tests, discrepancies), a targeted live UI check of the changed places when needed, pre-patch baseline of the affected tests, the agreed change plan | patch request (what to change)     | `patch-plan.md` + `patch-baseline-log.txt` |
+| `goga-tool-pybuggy-web-patch-apply`   | Applies the plan: the manifest half (CODEMANIFEST, usages, `pages/**`, stale cache, `goga lint` / `goga schema`), then the test half — edit `test_*.py`, the generation run (steps regenerated) and the repeat run of every changed test, one run per dependent test; semantic deviations only through the user                     | `patch-plan.md`                    | `patch-apply.md` + `patch-runs-log.txt`    |
+| `goga-tool-pybuggy-web-patch-accept`  | Acceptance: plan ↔ manifest ↔ test ↔ cache consistency, strict run of the changed + affected tests, failure triage with the user (patch defect / pre-existing red / service bug → `bugs.md`); the verdict gates the commit                                                                                                          | `patch-plan.md` + `patch-apply.md` | `patch-accept.md` + `bugs.md`              |
+
+Full flow: **collect (intake → correlate → explore → plan) → apply (manifests → tests, two runs
+each) → accept (scope → consistency → strict run → report) → commit** — the commit stage runs
+only after an accepted (or accepted-with-notes, by your decision) patch.
+
 ### Fix flow (pipelines)
 
 The loop for resolving failing tests after `goga build`/acceptance. The pipelines form a chain: each reads the
@@ -188,6 +213,10 @@ They verify the test artifacts of all phases: requirements → testcases → cel
    - "design web test code / plan web test generation" → `goga-tool-pybuggy-web-automate-design`;
    - "build a web test plan / make the build run the UI tests" → `goga-tool-pybuggy-web-automate-plan`;
    - "accept web tests / run the UI suite in strict mode" → `goga-tool-pybuggy-web-automate-accept`;
+   - "change existing UI tests / fix a step sentence / update a page-object method / reword an expectation" →
+     `goga-tool-pybuggy-web-patch-collect`;
+   - "apply an agreed UI-test change plan / regenerate the changed steps" → `goga-tool-pybuggy-web-patch-apply`;
+   - "accept a UI-test patch / run the changed and affected UI tests in strict mode" → `goga-tool-pybuggy-web-patch-accept`;
    - "tests are failing / collect failures / capture the run log" → `goga-tool-pybuggy-api-fix-collect`;
    - "analyze failures / classify the causes" → `goga-tool-pybuggy-api-fix-analyze`;
    - "build the fix plan" → `goga-tool-pybuggy-api-fix-plan`;
