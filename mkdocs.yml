@@ -62,6 +62,7 @@ nav:
       - web.automate: pipelines/web-automate.md
       - api.fix: pipelines/api-fix.md
       - api.patch: pipelines/api-patch.md
+      - web.patch: pipelines/web-patch.md
       - Workflows: pipelines/workflows.md
   - CLI Reference:
       - goga tool pybuggy init: cli/init.md

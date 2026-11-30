@@ -10,7 +10,11 @@ When you want existing tests changed on your own request, the third line,
 impact, and drives the change to committed, accepted tests.
 For browser UI tests, the `PybuggyWebAutomate` pipeline mirrors the automate
 flow for the web: it explores the live pages, derives the requirements, and
-drives the same chain to committed, accepted UI tests.
+drives the same chain to committed, accepted UI tests. When existing UI tests
+need a small change on your request, `PybuggyWebPatch` carries it: it collects
+the request against the tree and the live UI, applies the change (manifests
+first, then the tests with their steps regenerated), and accepts the changed
+and affected tests before committing.
 
 ## Launch
 
@@ -18,7 +22,8 @@ drives the same chain to committed, accepted UI tests.
 goga pipeline pybuggy:api.automate   # create the API tests
 goga pipeline pybuggy:web.automate   # create the web UI tests
 goga pipeline pybuggy:api.fix        # repair them when they break
-goga pipeline pybuggy:api.patch      # change existing tests
+goga pipeline pybuggy:api.patch      # change existing API tests
+goga pipeline pybuggy:web.patch      # change existing UI tests
 ```
 
 Prerequisites: pybuggy installed (`goga install pybuggy`) and the environment
@@ -40,5 +45,9 @@ artifact it produces lives in the topic's history directory
 - [The `api.patch` pipeline](api-patch.md) — the change cycle for existing tests:
   intent collection, impact analysis, manifest application, and the plan-driven rework
   of the test code.
+- [The `web.patch` pipeline](web-patch.md) — the change cycle for existing UI tests:
+  the request correlated with CODEMANIFEST/usages/pages and checked on the live UI when
+  needed, the change applied manifests-first with every changed test run twice, and the
+  changed plus affected tests accepted in strict mode before the commit.
 - [Workflows](workflows.md) — override or extend the
   pipeline for your project with a `.goga/workflows/pybuggy:<pipeline>.yml` file.
