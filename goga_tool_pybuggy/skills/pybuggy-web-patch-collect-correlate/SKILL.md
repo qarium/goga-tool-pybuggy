@@ -141,9 +141,11 @@ Baseline разделяет на приёмке уже красные тесты
    но до правок — из каталога с `conftest.py`, с окружением из [INTAKE_REPORT]:
    `[ENV_NAME=… ]pytest <пути задетых тестов> -q --strict-mode [--browser-endpoint <address>] [--name=value] 2>&1 | tee "$(goga history path -f patch-baseline-log.txt)"`
    (повторный цикл патча в том же топике перезаписывает лог).
-2. Адрес браузера — в исполняемой форме: loopback (`127.0.0.1` / `localhost`) внутри Docker
-   (`test -f /.dockerenv`) → `host.docker.internal` (IP через `getent hosts host.docker.internal`;
-   пустой вывод — имя как есть), иначе — дословно.
+2. Адрес браузера — в исполняемой форме:
+    - loopback (`127.0.0.1` / `localhost`) внутри Docker (`test -f /.dockerenv`) →
+      `host.docker.internal` (IP через `getent hosts host.docker.internal`; пустой вывод — имя
+      как есть);
+    - иначе — дословно.
 3. Разбери итог: для каждого теста — **зелёный** / **красный** (FAILED / ERROR, с одной строкой
    сути) / **CACHE_MISS** (strict, кэша нет) / **не запускался** (собирался с ошибкой).
 4. Окружение недоступно (pytest или плагин не стартует, браузер по адресу Browser endpoint

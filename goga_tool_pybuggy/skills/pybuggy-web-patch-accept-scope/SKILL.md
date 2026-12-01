@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-web-patch-accept-scope
-description: Определяет скоуп приёмки
+description: Определяет охват приёмки
 ---
 
 # Pybuggy Web Patch Accept — Scope

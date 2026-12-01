@@ -63,8 +63,8 @@ description: Проверка изменяемых мест на живом UI �
 5. **Словарь команд**: загрузи `goga-tool-pybuggy-web-playwright-cli` через Skill tool —
    минимальный набор (сессии, attach/detach, навигация, snapshot/find, eval, взаимодействия,
    console/network, вкладки).
-6. **Bootstrap сессии** — командой из ограничения стадии (`Constraints` пайплайна), одним вызовом
-   Bash (env и переменные между вызовами не живут):
+6. **Bootstrap сессии** — командой ниже, одним вызовом Bash (env и переменные между вызовами
+   не живут):
    ```bash
    PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
      playwright-cli -s=pybuggy-explore attach --cdp=<адрес из Browser Endpoint>
