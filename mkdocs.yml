@@ -61,6 +61,7 @@ nav:
       - api.automate: pipelines/api-automate.md
       - web.automate: pipelines/web-automate.md
       - api.fix: pipelines/api-fix.md
+      - web.fix: pipelines/web-fix.md
       - api.patch: pipelines/api-patch.md
       - web.patch: pipelines/web-patch.md
       - Workflows: pipelines/workflows.md

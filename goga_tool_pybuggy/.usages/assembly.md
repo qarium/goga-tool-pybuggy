@@ -113,8 +113,8 @@ with `goga hooks`); and `install` — the post-install hook `goga install` calls
 npm absent is a warning skip, a failing command fails the install). A plain `import goga_tool_pybuggy`
 never triggers either; the platform owns the calls.
 
-`register_hooks` lives in `goga_tool_pybuggy/reg_hooks.py` and subscribes seven hooks to four addresses —
-the statuses registration action (four status lines), the two onboarding actions, and the pipeline
+`register_hooks` lives in `goga_tool_pybuggy/reg_hooks.py` and subscribes eight hooks to four addresses —
+the statuses registration action (five status lines), the two onboarding actions, and the pipeline
 amendment action:
 
 | Hook name | Callable | Address | Registers / contributes |
@@ -122,6 +122,7 @@ amendment action:
 | `api.automate` | `register_automate_statuses` | statuses / register_statuses | the six api-automate-line statuses (including the completed-accept `api.automate.done`) |
 | `web.automate` | `register_web_statuses` | statuses / register_statuses | the four web-automate-line statuses (no testcases/arch — the web pipeline writes no such artifacts) |
 | `api.fix` | `register_fix_statuses` | statuses / register_statuses | the five api-fix-line statuses |
+| `web.fix` | `register_web_fix_statuses` | statuses / register_statuses | the five web-fix-line statuses (the same artifact names as the api fix line — one topic hosts one fix lifecycle at a time) |
 | `api.patch` | `register_patch_statuses` | statuses / register_statuses | the six api-patch-line statuses |
 | `declare` | `declare_pybuggy_session` | onboarding / declare_session | the pybuggy question block of the session survey |
 | `amend` | `amend_pybuggy_config` | onboarding / amend_config | the `build.review.skip` amendment and the tool config file |
@@ -157,6 +158,11 @@ The registered topic statuses (artifact paths relative to the topic directory):
 | `pybuggy.api.fix.planned` | `fix-plan.md` | after `pybuggy.api.fix.analyzed` |
 | `pybuggy.api.fix.executed` | `fix-execute.md` | after `pybuggy.api.fix.planned` |
 | `pybuggy.api.fix.reviewed` | `fix-review.md` | after `pybuggy.api.fix.executed` |
+| `pybuggy.web.fix.collected` | `fix-collect.md` | after `empty` |
+| `pybuggy.web.fix.analyzed` | `fix-analysis.md` | after `pybuggy.web.fix.collected` |
+| `pybuggy.web.fix.planned` | `fix-plan.md` | after `pybuggy.web.fix.analyzed` |
+| `pybuggy.web.fix.executed` | `fix-execute.md` | after `pybuggy.web.fix.planned` |
+| `pybuggy.web.fix.reviewed` | `fix-review.md` | after `pybuggy.web.fix.executed` |
 | `pybuggy.api.patch.intended` | `intent.md` | after `empty` |
 | `pybuggy.api.patch.analyzed` | `impact.md` | after `pybuggy.api.patch.intended` |
 | `pybuggy.api.patch.applied` | `apply.md` | after `pybuggy.api.patch.analyzed` |
@@ -168,8 +174,10 @@ The automate statuses register in reverse pipeline order: `api.automate.done` la
 and each middle status anchors above its built-in twin and below the previously registered automate status
 (the arch/design/plan artifacts are the same files as their built-in twins); the web automate line stacks the
 same way over its own four artifacts — it shares the requirements/design/plan file names with the api line,
-and both lines apply independently. The fix chain starts above the
-built-in `empty` and stacks in pipeline order, every status anchored to its predecessor; the patch chain
+and both lines apply independently. The fix chains start above the
+built-in `empty` and stack in pipeline order, every status anchored to its predecessor — the api fix and web
+fix lines track the same artifact names by design, so one topic hosts one fix lifecycle at a time while the
+two chains stay distinct; the patch chain
 stacks the same way above `empty` — an independent chain that never reorders the automate line.
 Registration is add-only and never cached — package edits apply from the next run, without reinstall.
 

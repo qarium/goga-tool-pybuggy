@@ -139,6 +139,42 @@ Full flow: **collect (intake → correlate → explore → plan) → apply (mani
 each) → accept (scope → consistency → strict run → report) → commit** — the commit stage runs
 only after an accepted (or accepted-with-notes, by your decision) patch.
 
+### Web fix flow (pipeline `PybuggyWebFix`)
+
+The loop for resolving failing **web** tests after acceptance — the browser-UI counterpart of
+the fix flow, built on the same cycle and artifacts. The collect stage pins the run
+environment verbatim from `web.yml` (the browser endpoint, the base_url render arguments, the
+authorization mechanism — secret values never recorded) and extracts every failure with a
+technical categorization (a `SKIPPED` is a masked failure, handled like any other); the
+analysis builds the dossier and five evidences per failure, walks the failing steps on the
+**live page** (playwright-cli attached at the browser endpoint, as automate explores — only
+failures with a UI surface), and classifies each cause *with you* into one of six classes:
+`ui-drift` (the page changed — reword the sentences in the manifest, the test, and the page
+usage), `app-bug` (the test is right, the app violates it — a `bugs.md` record, the test
+stays red), `test-defect`, `case-defect`, `cache-defect`, `environment`. The plan groups them
+into tasks `FIX-<N>` (one cell + one class; one bug record per problem; one cache source per
+cache task) with a normative class order — environment → cache → sentences → annotations →
+tests → app-bug records; execution runs each task through its class executor (3 attempts
+per task, one attempt = actions + verification) and closes with a final strict run of the
+topic's tests; the review triages every finding and failed task with you and delivers the
+verdict — `FIXED` / `FIXED_WITH_NOTES` / `ITERATE` / `FAILED` (`ITERATE` restarts the loop
+from `collect`). Artifacts live in the topic's history directory
+(`fix-collect.md` → `fix-analysis.md` → `fix-plan.md` → `fix-execute.md` → `fix-review.md`),
+tracked by the `pybuggy.web.fix.*` status line — the same artifact names as the api fix line,
+so one topic hosts one fix lifecycle at a time.
+
+| Skill                                   | Purpose                                                                                                                                                            | Input                          | Output artifact                                    |
+|-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|----------------------------------------------------|
+| `goga-tool-pybuggy-web-fix-collect`     | Collects failure data: the run environment pinned from web.yml (browser endpoint, base_url render arguments, auth source), a local diagnostic run or the user's description; extracts every failure with a technical categorization | problem description / test run | `fix-log.txt` + `fix-collect.md` |
+| `goga-tool-pybuggy-web-fix-analyze`     | Root-cause analysis per failure: the dossier with five evidences (cache, test↔Routine, log, stability re-run, environment), the failing steps walked on the live UI via playwright-cli, classification into one of six classes, interactively | `fix-collect.md`  | `fix-analysis.md`                    |
+| `goga-tool-pybuggy-web-fix-plan`        | Builds the fix plan: tasks `FIX-<N>` grouped by the merge rules, actions per class with exact «was → became» sentences and cache files, normative execution order, user approval | `fix-analysis.md` | `fix-plan.md`                       |
+| `goga-tool-pybuggy-web-fix-execute`     | Executes the plan: class-based executors, 3 attempts per task, each task with its own verification, then the final strict run of the topic's tests                  | `fix-plan.md`     | `fix-execute.md` (+ `fix-log-final.txt`) |
+| `goga-tool-pybuggy-web-fix-review`      | Post-fix review: plan execution and change quality against the tree (sentences ↔ annotations ↔ cache, no secrets, no skip masking), regression check, triage with the user; cycle verdict | `fix-execute.md`  | `fix-review.md`                      |
+
+Full cycle: **collect → analyze → plan → execute → review**; the `ITERATE` verdict feeds a new
+`collect` round. App bugs are recorded in the shared `bugs.md` of the topic's history
+directory and their tests stay red — the honest outcome.
+
 ### Fix flow (pipelines)
 
 The loop for resolving failing tests after `goga build`/acceptance. The pipelines form a chain: each reads the
@@ -217,6 +253,13 @@ They verify the test artifacts of all phases: requirements → testcases → cel
      `goga-tool-pybuggy-web-patch-collect`;
    - "apply an agreed UI-test change plan / regenerate the changed steps" → `goga-tool-pybuggy-web-patch-apply`;
    - "accept a UI-test patch / run the changed and affected UI tests in strict mode" → `goga-tool-pybuggy-web-patch-accept`;
+   - "UI tests are failing / collect UI-test failures / capture the web run log" →
+     `goga-tool-pybuggy-web-fix-collect`;
+   - "analyze UI-test failures / check the failing steps on the live page" →
+     `goga-tool-pybuggy-web-fix-analyze`;
+   - "build the UI-test fix plan" → `goga-tool-pybuggy-web-fix-plan`;
+   - "execute the UI-test fix plan / apply the UI fixes" → `goga-tool-pybuggy-web-fix-execute`;
+   - "review the UI-test fix cycle / the web fix verdict" → `goga-tool-pybuggy-web-fix-review`;
    - "tests are failing / collect failures / capture the run log" → `goga-tool-pybuggy-api-fix-collect`;
    - "analyze failures / classify the causes" → `goga-tool-pybuggy-api-fix-analyze`;
    - "build the fix plan" → `goga-tool-pybuggy-api-fix-plan`;
