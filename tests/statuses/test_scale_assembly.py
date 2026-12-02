@@ -1,4 +1,4 @@
-"""Scale-assembly regression tests — the four status lines against the real goga platform axis.
+"""Scale-assembly regression tests — the five status lines against the real goga platform axis.
 
 The registration routines hand anchors to the platform; the platform resolves them against
 its built-in axis at scale assembly. These tests resolve every anchor through the platform's
@@ -17,20 +17,26 @@ from goga_tool_pybuggy.statuses import (
     register_automate_statuses,
     register_fix_statuses,
     register_patch_statuses,
+    register_web_fix_statuses,
     register_web_statuses,
 )
 
 # The full assembled scale in normative order — observed from the platform's own placement
-# logic over the real built-in axis: nine built-ins plus the twenty-one pybuggy statuses.
+# logic over the real built-in axis: nine built-ins plus the twenty-six pybuggy statuses.
 _EXPECTED_SCALE: list[str] = [
     "empty",
     "pybuggy.api.fix.collected",
+    "pybuggy.web.fix.collected",
     "pybuggy.api.patch.intended",
     "pybuggy.api.patch.analyzed",
     "pybuggy.api.patch.applied",
     "pybuggy.api.patch.designed",
     "pybuggy.api.patch.planned",
     "pybuggy.api.patch.done",
+    "pybuggy.web.fix.analyzed",
+    "pybuggy.web.fix.planned",
+    "pybuggy.web.fix.executed",
+    "pybuggy.web.fix.reviewed",
     "pybuggy.api.fix.analyzed",
     "pybuggy.api.fix.planned",
     "pybuggy.api.fix.executed",
@@ -63,9 +69,9 @@ _PYBUGGY_INSTALLED = "goga_tool_pybuggy" in packages_distributions()
 
 
 class TestScaleAssembly:
-    """Anchor resolution of the four lines through the platform placement code."""
+    """Anchor resolution of the five lines through the platform placement code."""
 
-    def test_four_lines_place_completely_in_normative_order(self):
+    def test_five_lines_place_completely_in_normative_order(self):
         """Every pybuggy registration resolves against the real built-in axis with zero skips."""
         registry = StatusRegistry(builtin_stages=list(_BUILTIN_AXIS), tool_prefix="pybuggy")
 
@@ -74,6 +80,8 @@ class TestScaleAssembly:
         register_web_statuses(registry)
 
         register_fix_statuses(registry)
+
+        register_web_fix_statuses(registry)
 
         register_patch_statuses(registry)
 
@@ -90,7 +98,7 @@ class TestScaleAssembly:
 
     @pytest.mark.skipif(not _PYBUGGY_INSTALLED, reason="pybuggy is not an installed distribution in this environment")
     def test_public_assembly_registers_all_pybuggy_statuses_without_warnings(self, caplog):
-        """The public platform assembly accepts all twenty-one pybuggy statuses and logs no skips."""
+        """The public platform assembly accepts all twenty-six pybuggy statuses and logs no skips."""
         caplog.set_level(logging.WARNING)
 
         scale = assemble_status_scale()

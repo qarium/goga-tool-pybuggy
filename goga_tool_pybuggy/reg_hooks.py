@@ -9,12 +9,13 @@ from .statuses import (
     register_automate_statuses,
     register_fix_statuses,
     register_patch_statuses,
+    register_web_fix_statuses,
     register_web_statuses,
 )
 
 
 def register_hooks(hooks: object) -> None:
-    """Subscribe the pybuggy platform hooks — seven subscriptions in platform order.
+    """Subscribe the pybuggy platform hooks — eight subscriptions in platform order.
 
     The platform imports this callback from the package root.
 
@@ -26,6 +27,8 @@ def register_hooks(hooks: object) -> None:
     hooks.subscribe("statuses", "register_statuses", "web.automate", register_web_statuses)
 
     hooks.subscribe("statuses", "register_statuses", "api.fix", register_fix_statuses)
+
+    hooks.subscribe("statuses", "register_statuses", "web.fix", register_web_fix_statuses)
 
     hooks.subscribe("statuses", "register_statuses", "api.patch", register_patch_statuses)
 

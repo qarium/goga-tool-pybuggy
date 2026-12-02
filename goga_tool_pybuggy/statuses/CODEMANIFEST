@@ -7,9 +7,11 @@ Annotations: |
   Use `goga-statuses` for the registration surface: register parameters, artifact path
   semantics, anchors, and skip-with-warning.
 
-  The cell owns the four pybuggy topic-status lines — api automate, web automate, api fix, and
-  api patch. Each line registers through direct registration calls in its normative order; the
-  lines are independent chains with no shared statuses. Use relative imports inside the cell.
+  The cell owns the five pybuggy topic-status lines — api automate, web automate, api fix, web
+  fix, and api patch. Each line registers through direct registration calls in its normative
+  order; the lines are independent chains with no shared statuses. The api fix and web fix lines
+  track the same artifact names by design: one topic hosts one fix lifecycle at a time. Use
+  relative imports inside the cell.
 
 ---
 
@@ -101,6 +103,37 @@ Annotations: |
 
     Use `goga-statuses` for the register parameters and the anchor semantics.
 
+"register_web_fix_statuses(context: object)":
+  location: web_fix.py
+  annotations: |
+    Register the web fix status line on the topic status scale — an independent chain anchored
+    at the built-in empty status.
+
+    `context`: the registration surface scoped to the tool.
+
+    Algorithm:
+    1. Register the web fix collect status for the collect artifact, anchored above the built-in
+       empty status.
+    2. Register the remaining web fix statuses in pipeline order — analyzed, planned, executed,
+       reviewed — each anchored above the previously registered web fix status.
+
+    Requirements:
+    - Registration order equals the normative table order; every anchor names an entry
+      registered earlier in this run or a built-in status.
+    - Artifact paths are relative to the topic directory.
+    - Registered names carry no tool prefix — the platform assigns the tool identity.
+    - The line tracks the same fix artifact names as the api fix line by design — one topic
+      hosts one fix lifecycle at a time; the status chains stay distinct.
+
+    Normative table (registration order):
+    1. web.fix.collected → fix-collect.md — after empty
+    2. web.fix.analyzed → fix-analysis.md — after pybuggy.web.fix.collected
+    3. web.fix.planned → fix-plan.md — after pybuggy.web.fix.analyzed
+    4. web.fix.executed → fix-execute.md — after pybuggy.web.fix.planned
+    5. web.fix.reviewed → fix-review.md — after pybuggy.web.fix.executed
+
+    Use `goga-statuses` for the register parameters and the anchor semantics.
+
 "register_patch_statuses(context: object)":
   location: patch.py
   annotations: |
@@ -136,4 +169,4 @@ Annotations: |
 Author: Goga
 CreatedAt: 02/10/26
 Description: |
-  Topic-status registration cell — the api automate, web automate, api fix, and api patch status lines of the pybuggy tool.
+  Topic-status registration cell — the api automate, web automate, api fix, web fix, and api patch status lines of the pybuggy tool.
