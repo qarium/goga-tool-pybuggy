@@ -18,10 +18,14 @@ description: Оркестратор построения плана фиксов
 
 Перед пайплайном загрузи контекст через **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL CODEMANIFEST.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек (структура аннотации — правила «стало»).
-- **`goga-cell-python`** — правила языка (именование, location).
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм (кэш шагов, режимы прогона).
+- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer,
+  бэктик-ссылки.
+- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации,
+  правила предложений (одно действие, видимые имена, пути относительно base_url, маркеры
+  `{% var %}` / `{{ … }}` дословно).
+- **`goga-cell-python`** — правила Python-контрактов: сигнатура `test_<name>(<page-фикстуры>)`,
+  `location: test_<name>.py`.
+- **`goga-tool-pybuggy-web-usage`** — web-рантайм: кэш шагов, режимы прогона.
 
 ## Pipeline
 

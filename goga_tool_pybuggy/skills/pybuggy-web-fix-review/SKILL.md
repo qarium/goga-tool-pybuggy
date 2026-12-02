@@ -19,10 +19,12 @@ description: Оркестратор ревью фиксов — проверка
 
 Перед ревью загрузи контекст через **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL CODEMANIFEST.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек.
-- **`goga-cell-python`** — правила языка.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм (фикстуры, кэш шагов, режимы прогона).
+- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer,
+  бэктик-ссылки.
+- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации,
+  правила предложений, протокол page-объектов.
+- **`goga-cell-python`** — правила Python-контрактов: snake_case, `location`.
+- **`goga-tool-pybuggy-web-usage`** — web-рантайм: кэш шагов (`STEP_TEXT`), режимы прогона.
 
 ## Pipeline
 

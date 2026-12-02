@@ -22,8 +22,9 @@ description: Применяет патч к кодманифестам
 
 Загрузи контекст через **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL CODEMANIFEST.
-- **`goga-cell-python`** — правила языка (именование, location).
+- **`goga-cell`** — спецификация DSL: Header (Imports / Usages / Annotations) → Body → Footer,
+  бэктик-ссылки.
+- **`goga-cell-python`** — правила Python-контрактов (snake_case, `location`).
 - **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек (структура аннотации, базовый блок,
   проводка usages, методы page-объектов).
 - **`goga-tool-pybuggy-web-usage`** — web-рантайм (page-объекты, кэш шагов).

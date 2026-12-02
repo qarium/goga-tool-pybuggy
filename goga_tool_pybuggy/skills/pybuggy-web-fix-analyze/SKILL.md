@@ -18,10 +18,15 @@ description: Оркестратор анализа причин падений w
 
 Перед пайплайном загрузи контекст через **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL CODEMANIFEST.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек (структура аннотации, предложения, page-объекты).
-- **`goga-cell-python`** — правила языка (именование, location).
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм (фикстуры, step/expect/group, кэш шагов, режимы).
+- **`goga-cell`** — спецификация DSL: ячейка и CODEMANIFEST, Header (Usages / Annotations) →
+  Body (Routine) → Footer.
+- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации Routine
+  (Purpose → `Precondition:` → `Data:` → `Prompt:` → `Steps:` → `Use …`), правила предложений,
+  протокол page-объектов (активация страницы, затем методы).
+- **`goga-cell-python`** — правила Python-контрактов: `test_<name>` в snake_case,
+  `location: test_<name>.py`.
+- **`goga-tool-pybuggy-web-usage`** — web-рантайм: page-фикстуры и активация `page_<name>()`,
+  `step`/`expect`/`group`, кэш шагов (расположение файлов, `STEP_TEXT`), режимы прогона.
 
 ## Pipeline
 

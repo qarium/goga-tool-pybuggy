@@ -37,10 +37,13 @@ description: Оркестратор приёмки патча
 
 Перед пайплайном загрузи контекст через **Skill tool**:
 
-- **`goga-cell`** — DSL CODEMANIFEST.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек.
-- **`goga-cell-python`** — правила языка.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм (page-фикстуры, кэш, режимы).
+- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer,
+  бэктик-ссылки.
+- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации,
+  правила предложений, протокол page-объектов (активация страницы, затем методы).
+- **`goga-cell-python`** — правила Python-контрактов: snake_case, `location`.
+- **`goga-tool-pybuggy-web-usage`** — web-рантайм: page-фикстуры, кэш шагов (`STEP_TEXT`,
+  расположение файлов), режимы прогона.
 
 ## Pre-flight
 
