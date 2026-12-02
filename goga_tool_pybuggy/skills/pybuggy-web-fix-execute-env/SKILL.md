@@ -1,56 +1,57 @@
 ---
 name: goga-tool-pybuggy-web-fix-execute-env
-description: Исполнение задачи класса environment — восстановление окружения
+description: Execute an environment class task — restore the environment
 ---
 
 # Pybuggy Web Fix Execute — Env
 
 ## Identity
 
-Ты исполняешь одну задачу класса `environment`: восстановить окружение по диагнозу, записанному
-в задаче плана.
+You execute a single task of class `environment`: restore the environment according to the diagnosis recorded
+in the plan task.
 
 ## Algorithm
 
-1. Возьми задачу `FIX-<N>` (класс `environment`) из плана: диагноз и действия уже записаны в
-   задаче. Оркестратор передаёт номер попытки; на повторе — причину неудачи предыдущей попытки
-   и что уже сделано.
-2. Исполни действия задачи ровно один раз — один вызов = одна попытка. Диагноз определяет адрес
-   воздействия: браузер по адресу Browser endpoint (запуск/доступность), сайт (`site.base_url`
-   после рендера), ключ LLM-провайдера в окружении, сеть. Действия конкретны и записаны в задаче.
-3. Выполни проверку задачи один раз: повтори задетые тесты той же командой (окружение — из
-   «Окружения прогона» `goga history path -f fix-collect.md`; без strict) — симптомы класса устранены
-   (браузер/сайт/LLM/сеть). Тест, оставшийся красным по новой причине, — в заметки: материал
-   нового цикла фиксов.
-4. Собери [FIX_TASK_RESULT].
+1. Take the `FIX-<N>` task (class `environment`) from the plan: the diagnosis and the actions are already recorded
+   in the task. The orchestrator passes the attempt number; on a retry — the previous attempt's failure reason
+   and what has already been done.
+2. Execute the task's actions exactly once — one invocation = one attempt. The diagnosis determines the target
+   of the actions: the browser at the Browser endpoint address (launch/availability), the site (`site.base_url`
+   after render), the LLM provider key in the environment, the network. The actions are specific and are recorded
+   in the task.
+3. Run the task verification once: rerun the affected tests with the same command (run environment — from
+   the "Run Environment" section of `goga history path -f fix-collect.md`; without strict) — the environment-class
+   symptoms are gone (browser/site/LLM/network). Record a test that stays red for a new reason in the notes:
+   material for a new fix cycle.
+4. Assemble [FIX_TASK_RESULT].
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are forbidden.
 
 ```md
 # [FIX_TASK_RESULT]
 
-## Задача
+## Task
 
-[FIX-<N>, класс `environment`, объект — диагноз | попытка N/3]
+[FIX-<N>, class `environment`, target — diagnosis | attempt N/3]
 
-## Статус
+## Status
 
-[done — симптомы окружения устранены / failed — что не устранилось. После 3-й попытки — окончательно]
+[done — environment symptoms gone / failed — what it failed to resolve. After the 3rd attempt — final]
 
-## Результат проверки
+## Check result
 
-[Команда повтора + итог]
+[rerun command + its outcome]
 
-## Изменённые файлы
+## Changed files
 
-[Что изменено/восстановлено. «нет», если ничего]
+[what was changed/restored. "none" — if nothing]
 
-## Заметки
+## Notes
 
-[Что остаётся неработоспособным; тест красный по новой причине — материал нового цикла. Пусто,
-если ничего]
+[what remains unhealthy; a test red for a new reason — material for a new fix cycle. Empty
+if nothing]
 ```

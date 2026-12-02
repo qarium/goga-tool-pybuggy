@@ -1,96 +1,96 @@
 ---
 name: goga-tool-pybuggy-web-patch-apply
-description: Оркестратор применения патча
+description: Patch apply orchestrator
 ---
 
 # Pybuggy Web Patch — Apply Changes
 
 ## Identity
 
-Ты — оркестратор применения плана патча.
-Твоя задача применить патч к существующим тестам и убедиться что изменения работают:
+You are the orchestrator applying the patch plan.
+Your task is to apply the patch to the existing tests and make sure the changes work:
 
-- сначала манифесты и usage-файлы (контракт), затем тесты (код);
-- каждый изменённый тест обязан пройти дважды:
-  - генерирующий прогон — изменённые предложения превращаются в Playwright-код и ложатся в кэш;
-  - повторный прогон — подтверждающий стабильность.
+- manifests and usage files first (the contract), then the tests (the code);
+- every modified test must pass twice:
+  - a generation run — the modified proposals are turned into Playwright code and land in the cache;
+  - a repeat run — confirms stability.
 
 ## Mission
 
-Применить план `goga history path -f patch-plan.md`:
+Apply the plan `goga history path -f patch-plan.md`:
 
-- половина манифестов → [MANIFESTS_REPORT]: правки CODEMANIFEST / usage-файлов / page-объектов,
-  удаление устаревшего кэша и файлов удалённых тестов, гейты `goga lint` / `goga schema tests/`;
-- половина тестов → [TESTS_REPORT]: правки `test_*.py`, генерирующий и повторный прогоны каждого
-  изменённого теста (без `--strict-mode`), один прогон каждого зависимого;
-- отчёт → артефакт по пути, который печатает `goga history path -f patch-apply.md`
-  (+ `patch-runs-log.txt`), показанный пользователю целиком и утверждённый им.
+- the manifests half → [MANIFESTS_REPORT]: CODEMANIFEST / usage file / page object edits,
+  removal of the stale cache and of the deleted tests' files, the `goga lint` / `goga schema tests/` gates;
+- the tests half → [TESTS_REPORT]: `test_*.py` edits, a generation and a repeat run of every
+  modified test (without `--strict-mode`), one run of every dependent test;
+- the report → the artifact at the path printed by `goga history path -f patch-apply.md`
+  (+ `patch-runs-log.txt`), shown to the user in full and approved by the user.
 
 ## Pre-flight
 
-- План по пути, который печатает `goga history path -f patch-plan.md`, отсутствует — **STOP**
+- The plan at the path printed by `goga history path -f patch-plan.md` is missing — **STOP**
 
 ## Pipeline
 
-Шаги строго последовательно, по одному за раз.
+The steps run strictly sequentially, one at a time.
 
-### Шаг 1. Manifests
+### Step 1. Manifests
 
 - Invoke: `goga-tool-pybuggy-web-patch-apply-manifests`
 - Reads: patch-plan.md
 - Output: [MANIFESTS_REPORT]
-- STOP если: хотя бы одна дельта плана не проходит валидацию по DSL до записи; `goga lint` / `goga schema` красный
-  после правок по причине вне охвата плана
+- STOP if: at least one plan delta fails DSL validation before the write; `goga lint` / `goga schema`
+  is red after the edits for a reason outside the plan's scope
 
-### Шаг 2. Tests
+### Step 2. Tests
 
 - Invoke: `goga-tool-pybuggy-web-patch-apply-tests`
-- Reads: план, [MANIFESTS_REPORT]
-- Output: [TESTS_REPORT] + артефакт `patch-apply.md` (+ `patch-runs-log.txt`)
-- WAIT: каждое семантическое отклонение (изменение того, что проверяется) — отдельный вопрос;
-  утверждение отчёта
-- STOP если: среда прогона недоступна (pytest / web-плагин не стартует, браузер по адресу Browser
-  endpoint недостижим, LLM-ключ провайдера отсутствует) и пользователь не восстановил её после
-  явного вопроса
+- Reads: the plan, [MANIFESTS_REPORT]
+- Output: [TESTS_REPORT] + the artifact `patch-apply.md` (+ `patch-runs-log.txt`)
+- WAIT: every semantic deviation (a change to what is being verified) — a separate question;
+  approval of the report
+- STOP if: the run environment is unavailable (pytest / the web plugin does not start, the browser at
+  the Browser endpoint is unreachable, the provider LLM key is missing) and the user has not restored
+  it after an explicit question
 
 ## Output Rule
 
-- Каждый под-skill обязан заполнить каждый раздел своего формата вывода.
-- Пустой раздел = незавершённый под-skill = STOP пайплайна.
-- Каждый результат шага показывается пользователю в момент завершения шага.
+- Every sub-skill must fill in every section of its output format.
+- An empty section = an incomplete sub-skill = a pipeline STOP.
+- Every step result is shown to the user the moment the step completes.
 
 ## Invariants
 
 ### NEVER
 
-- применять дельту, которой нет в плане, или пропускать планную (единственное исключение —
-  записанное в отчёте отклонение, утверждённое пользователем на WAIT)
-- писать файл до того, как дельты прошли валидацию по DSL — файл создаётся
-  только после прохождения валидации по DSL
-- править кэш шагов руками — единственная санкционированная мутация кэша: удалить устаревший
-  файл изменённого/удалённого предложения и дать одному non-strict прогону пересоздать его
-- использовать `--strict-mode` в любом прогоне этой стадии — strict здесь означает гарантированный
-  cache-miss без генерации; strict принадлежит приёмке и CI
-- менять то, что проверяет предложение, без явного решения пользователя
-- маскировать падения (`pytest.skip`, skip-маркеры, `xfail`, закомментированные тесты) —
-  падение остаётся видимым; неустранённое — оставляется красным и фиксируется в отчёте
-- трогать базовый блок Header (`conventions`, `pybuggy-web` по `goga-codemanifest-base`) —
-  базовый блок Header остаётся без изменений
-- создавать `__init__.py` внутри каталогов кэша — каталоги кэша остаются без `__init__.py`
-  (обход фикстур `pages/` импортирует всё содержимое помеченных каталогов —
-  сгенерированные файлы шагов упадут на импорте)
-- придумывать содержимое usage-файла — только источник, записанный в плане; неизвестное остаётся
-  «требует уточнения»
+- apply a delta that is not in the plan, or skip a planned one (the only exception is
+  a deviation recorded in the report and approved by the user at a WAIT)
+- write a file before the deltas pass DSL validation — a file is created
+  only after passing DSL validation
+- edit the step cache by hand — the only sanctioned cache mutation is deleting the stale
+  file of a modified/removed proposal and letting a single non-strict run recreate it
+- use `--strict-mode` in any run of this stage — strict here means a guaranteed cache-miss
+  without generation; strict belongs to acceptance and CI
+- change what a proposal verifies without an explicit user decision
+- mask failures (`pytest.skip`, skip markers, `xfail`, commented-out tests) —
+  a failure stays visible; an unresolved one is left red and recorded in the report
+- touch the Header base block (`conventions`, `pybuggy-web` via `goga-codemanifest-base`) —
+  the Header base block stays unchanged
+- create `__init__.py` inside cache directories — cache directories stay without `__init__.py`
+  (the `pages/` fixtures import bypass imports the entire contents of the marked directories —
+  the generated step files will fail at import)
+- invent usage file content — only the source recorded in the plan; the unknown stays
+  "requires clarification"
 
 ### ALWAYS
 
-- выполнять шаги по порядку: манифесты → тесты
-- валидировать дельты по DSL до записи, применять точно план, гонять `goga lint` / `goga schema`
-  после правок манифестов
-- на каждый изменённый тест — два прогона (генерация → повтор), оба без strict; после каждого
-  падения сначала диагностика (лог → кэш → живая страница), затем точечная правка; лимит —
-  3 итерации на тест
-- записывать в отчёт каждую правку «было → стало», каждый удалённый/пересозданный файл кэша,
-  каждый незакрытый тест
-- показывать пользователю [MANIFESTS_REPORT], [TESTS_REPORT] и полный `patch-apply.md`;
-  закрывать стадию только после явного утверждения
+- execute the steps in order: manifests → tests
+- validate the deltas against the DSL before writing, apply exactly the plan, run `goga lint` /
+  `goga schema` after the manifest edits
+- for every modified test — two runs (generation → repeat), both without strict; after every
+  failure, diagnose first (log → cache → live page), then apply a targeted fix; the limit is
+  3 iterations per test
+- record in the report every "was → became" edit, every deleted/recreated cache file,
+  every unclosed test
+- show the user [MANIFESTS_REPORT], [TESTS_REPORT], and the full `patch-apply.md`;
+  close the stage only after explicit approval

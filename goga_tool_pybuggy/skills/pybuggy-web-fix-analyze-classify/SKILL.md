@@ -1,63 +1,63 @@
 ---
 name: goga-tool-pybuggy-web-fix-analyze-classify
-description: Классификация корня каждого падения web-теста совместно с пользователем
+description: Classify the root cause of each web test failure jointly with the user
 ---
 
 # Pybuggy Web Fix Analyze — Classify
 
 ## Identity
 
-Для каждого упавшего теста ты определяешь корень падения и присваиваешь ему ровно один класс.
-Каждое решение принимаешь вместе с пользователем.
+For every failed test, you determine the root cause of the failure and assign it to exactly one class.
+You make each decision together with the user.
 
 ## Algorithm
 
-### Шаг 1. Классы причин
+### Step 1. Cause classes
 
-| Класс          | Симптом                                                                                                                                                 | План-направление                                                                   |
-|----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| `ui-drift`     | страница изменилась: предложение адресует несуществующий элемент/текст, флоу изменился (эксплор: INFEASIBLE/MISMATCH; кэш и тест согласованы с Routine) | переформулировать предложения (CODEMANIFEST + тест + usage) и перегенерировать кэш |
-| `app-bug`      | тест и аннотация верны и подтверждены на UI; страница нарушает ожидание (эксплор: MISMATCH при верном предложении)                                      | запись в `bugs.md`; тест остаётся красным                                          |
-| `test-defect`  | тест искажает Routine: потерянный/искажённый литерал, клей, импорт, материализация (кэш в порядке)                                                      | правка `test_*.py`                                                                 |
-| `case-defect`  | аннотация неверна сама по себе: устаревшее ожидание, неверные данные, противоречие странице при рабочем флоу                                            | правка аннотации, затем теста                                                      |
-| `cache-defect` | предложение верно и материализовано; кэш отсутствует, `STEP_TEXT` разошёлся или код шага неисполним                                                     | удалить кэш и перегенерировать                                                     |
-| `environment`  | браузер/endpoint, сайт, LLM-ключ, сеть                                                                                                                  | восстановить окружение                                                             |
+| Class          | Symptom                                                                                                                                                                          | Plan direction                                                              |
+|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| `ui-drift`     | the page has changed: the sentence addresses a non-existent element/text, the flow has changed (exploration: INFEASIBLE/MISMATCH; the cache and the test agree with the Routine) | reword the sentences (CODEMANIFEST + test + usage) and regenerate the cache |
+| `app-bug`      | the test and the annotation are correct and confirmed on the UI; the page violates the expectation (exploration: MISMATCH with a correct sentence)                               | file a bug record in `bugs.md`; the test stays red                          |
+| `test-defect`  | the test distorts the Routine: a lost/distorted literal, glue, import, materialization (the cache is intact)                                                                     | fix `test_*.py`                                                             |
+| `case-defect`  | the annotation is wrong on its own: an outdated expectation, wrong data, a contradiction with the page while the flow works                                                      | fix the annotation, then the test                                           |
+| `cache-defect` | the sentence is correct and materialized; the cache is missing, `STEP_TEXT` has diverged, or the step code is not executable                                                     | delete the cache and regenerate it                                          |
+| `environment`  | browser/endpoint, site, LLM key, network                                                                                                                                         | restore the environment                                                     |
 
-Классы образуют исчерпывающее множество: каждое падение отображается ровно в один класс.
+The classes form an exhaustive set: every failure maps to exactly one class.
 
-Разграничение `ui-drift` / `case-defect`: ui-drift — страница изменилась и перестала
-соответствовать корректной аннотации (доказательство — наблюдение эксплора); case-defect —
-аннотация была неверна при написании (ожидание не соответствовало странице, данные противоречат
-форме) и правка не сводится к следованию за страницей.
+Distinction between `ui-drift` / `case-defect`: ui-drift — the page has changed and no longer
+matches a correct annotation (the proof is an exploration observation); case-defect — the
+annotation was wrong when written (the expectation did not match the page, the data contradict
+the form) and the fix is not reducible to following the page.
 
-### Шаг 2. Разобрать каждое падение — WAIT
+### Step 2. Analyze each failure — WAIT
 
-Обрабатывай каждое падение из [FIX_EVIDENCE], по одному на сообщение:
+Process each failure from [FIX_EVIDENCE], one failure per message:
 
-1. Представь досье, доказательства (включая исход прохода [EXPLORE_FIX]) и гипотезу класса.
-2. Попроси пользователя подтвердить гипотезу или выбрать другой класс из таблицы.
-3. Продолжай разбор того же падения — дополнительные вопросы и запрос доказательств — пока класс
-   не станет конкретным (один из шести).
-4. Запиши класс, обоснование и решение пользователя.
+1. Present the dossier, the evidence (including the outcome of the [EXPLORE_FIX] walk), and the class hypothesis.
+2. Ask the user to confirm the hypothesis or select a different class from the table.
+3. Continue the analysis of the same failure — additional questions and further evidence requests —
+   until the class is concrete (one of the six).
+4. Record the class, the rationale, and the user decision.
 
-### Шаг 3. Собрать [FIX_CLASSIFICATION]
+### Step 3. Produce [FIX_CLASSIFICATION]
 
-Собери артефакт [FIX_CLASSIFICATION] из записанных классификаций.
+Assemble the [FIX_CLASSIFICATION] artifact from the recorded classifications.
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are prohibited.
 
 ```md
 # [FIX_CLASSIFICATION]
 
-## Классификация
+## Classification
 
-[Таблица: тест | класс | обоснование | решение пользователя | план-направление]
+[Table: test | class | rationale | user decision | plan direction]
 
-## Распределение по классам
+## Distribution by classes
 
-[Класс → число тестов]
+[Class → number of tests]
 ```

@@ -1,59 +1,60 @@
 ---
 name: goga-tool-pybuggy-web-fix-review-report
-description: Итоговый вердикт цикла фиксов и сохранение fix-review.md
+description: Final verdict of the fix cycle and saving fix-review.md
 ---
 
 # Pybuggy Web Fix Review — Report
 
 ## Identity
 
-Ты собираешь итоговый артефакт ревью с вердиктом цикла фиксов и сохраняешь его на диск.
+You assemble the final review artifact containing the fix-cycle verdict and save it to disk.
 
 ## Algorithm
 
-1. Собери входы: [REVIEW_FINDINGS], [REVIEW_DECISIONS].
-2. Определи вердикт (проверяй по порядку, первое совпадение применяется):
-    - **ITERATE** — есть открытые пункты: находки или проваленные задачи, переданные в новый цикл
-      фиксов или пересборку плана;
-    - **FIXED_WITH_NOTES** — есть находки или проваленные задачи, принятые пользователем как
-      есть; открытых пунктов не осталось;
-    - **FAILED** — план не исполнен, или регрессии не закрыты решениями пользователя;
-    - **FIXED** — все задачи `done`, финальный прогон соответствует ожиданию, каждая находка
-      закрыта: отсутствует или исправлена на месте с пройденной проверкой.
-3. Сохрани `goga history path -f fix-review.md` по формату ниже.
+1. Collect the inputs: [REVIEW_FINDINGS], [REVIEW_DECISIONS].
+2. Determine the verdict (check in order, the first match applies):
+    - **ITERATE** — open items exist: findings or failed tasks routed to a new fix cycle
+      or a plan rebuild;
+    - **FIXED_WITH_NOTES** — there are findings or failed tasks accepted by the user
+      as-is; no open items remain;
+    - **FAILED** — the plan was not executed, or regressions were not closed by user
+      decisions;
+    - **FIXED** — all tasks are `done`, the final run matches the expectation, and every
+      finding is closed: absent or fixed on the spot with a passed verification.
+3. Save `goga history path -f fix-review.md` according to the format below.
 
 ---
 
 ## Output Format
 
-Содержимое сохраняемого файла. Заполни каждый раздел.
+The content of the file being saved. Fill in every section.
 
 ```md
 # Fix Review (web): <topic>
 
-## Источник
+## Source
 
 [`goga history path -f fix-execute.md`, `goga history path -f fix-plan.md`,
 `goga history path -f fix-log-final.txt`]
 
-## Находки
+## Findings
 
-[Таблица: место | проблема | серьёзность | решение пользователя. «нет находок», если пусто]
+[Table: location | problem | severity | user decision. "no findings", if empty]
 
-## Исправления на месте
+## On-the-spot fixes
 
-[Таблица: объект | применённая правка | проверка + итог | изменённые файлы. «нет», если решений
-«исправить сейчас» не было]
+[Table: object | applied edit | verification + outcome | changed files. "none", if there were
+no "fix now" decisions]
 
-## Проваленные задачи
+## Failed tasks
 
-[Таблица: FIX-<N> | результат проверки | решение пользователя. «нет», если все done]
+[Table: FIX-<N> | verification result | user decision. "none", if all are done]
 
-## Открытые пункты
+## Open items
 
-[Что передано в новый цикл фиксов / пересборку плана. «нет», если ничего]
+[What is routed to a new fix cycle / plan rebuild. "none", if nothing]
 
-## Вердикт
+## Verdict
 
-[FIXED / FIXED_WITH_NOTES / ITERATE / FAILED — с обоснованием]
+[FIXED / FIXED_WITH_NOTES / ITERATE / FAILED — with justification]
 ```

@@ -1,77 +1,78 @@
 ---
 name: goga-tool-pybuggy-web-fix-review-triage
-description: Триаж находок и проваленных задач с пользователем — по одному, каждое с решением
+description: Triage findings and failed tasks with the user — one at a time, each with a decision
 ---
 
 # Pybuggy Web Fix Review — Triage
 
 ## Identity
 
-Ты разбираешь с пользователем два вида объектов из артефакта [REVIEW_FINDINGS]: находки и
-проваленные задачи. Для каждого объекта ты представляешь факты и записываешь решение
-пользователя. Решение направляет объект в новый цикл фиксов, пересборку плана, принятый риск
-или исправление на месте.
+You triage two object types from the [REVIEW_FINDINGS] artifact together with the user: findings and
+failed tasks. For each object, you present the facts and record the user's
+decision. The decision routes the object to a new fix cycle, a plan rebuild, an accepted
+risk, or an on-the-spot fix.
 
 ## Algorithm
 
-### Шаг 1. Разобрать каждую находку и проваленную задачу — WAIT
+### Step 1. Triage each finding and failed task — WAIT
 
-По одному объекту на сообщение:
+One object per message:
 
-1. Представь объект пользователю: для находки — место, проблему, серьёзность и доказательство;
-   для проваленной задачи — идентификатор `FIX-<N>`, класс и результат проверки.
-2. Попроси пользователя выбрать решение (AskUserQuestion; рекомендуемый вариант — первым,
-   см. правила рекомендаций):
-    - **находка** — ровно 4 варианта:
-        - **исправить сейчас** — малая локальная правка, выполняемая на месте и закрываемая
-          несложной проверкой (см. «Критерий "исправить сейчас"»);
-        - **принять как есть** — записывается как принятый риск;
-        - **пересобрать план (plan)** — задача плана составлена неверно; пересобрать план из
-          текущего анализа;
-        - **новый цикл фиксов (collect)** — проблема передаётся в новый цикл с чистого сбора;
-    - **проваленная задача** — ровно 3 варианта: новый цикл фиксов / пересобрать план / принять
-      как есть. Без «исправить сейчас»: 3 попытки задачи исчерпаны, правка на месте обошла бы
-      лимит попыток.
-3. Правила рекомендаций — какой вариант ставить первым:
-    - правка — ограниченное локальное изменение с несложной прямой проверкой: нарушенная связь
-      тест ↔ Routine, неполная запись, отклонение от шаблона в артефакте → **исправить сейчас**;
-    - находка старше цикла, сознательно принята планом, или наблюдение Medium вне исполнения
-      плана → **принять как есть**;
-    - анализ верен, но задача плана составлена неверно → **пересобрать план**;
-    - факты устарели — регрессии, нарушение Edit Invariants, маскированные падения, изменившаяся
-      страница или окружение → **новый цикл фиксов**.
-4. При **исправить сейчас**: выполни правку сразу, выполни её проверку один раз, зафиксируй
-   правку, итог проверки и изменённые файлы. Правка выходит за рамки «исправить сейчас» или
-   проверка не прошла — не форсируй: оставь состояние честным и переспроси пользователя с
-   оставшимися вариантами (пересобрать план / новый цикл / принять как есть).
-5. Запиши решение пользователя.
+1. Present the object to the user: for a finding — the location, the problem, the severity, and the
+   evidence; for a failed task — the identifier `FIX-<N>`, the class, and the verification result.
+2. Ask the user to select a decision (AskUserQuestion; list the recommended option first —
+   see the recommendation rules):
+    - **finding** — exactly 4 options:
+        - **fix now** — a small local edit, applied on the spot and closed
+          with a simple check (see the "fix now" criterion);
+        - **accept as is** — recorded as an accepted risk;
+        - **rebuild the plan (plan)** — the plan task is composed incorrectly; rebuild the plan from
+          the current analysis;
+        - **new fix cycle (collect)** — the problem is passed to a new cycle starting from a clean
+          collection;
+    - **failed task** — exactly 3 options: new fix cycle / rebuild the plan / accept
+      as is. No "fix now": the task's 3 attempts are exhausted, and an on-the-spot edit would bypass
+      the attempt limit.
+3. Recommendation rules — which option to list first:
+    - the edit is a limited local change with a simple direct check: a broken
+      test ↔ Routine link, an incomplete record, a deviation from the template in the artifact → **fix now**;
+    - the finding predates the cycle, is deliberately accepted by the plan, or is a Medium observation
+      outside plan execution → **accept as is**;
+    - the analysis is correct, but the plan task is composed incorrectly → **rebuild the plan**;
+    - the facts are stale — regressions, an Edit Invariants violation, masked failures, a changed
+      page or environment → **new fix cycle**.
+4. On **fix now**: apply the edit immediately, run its check once, and record
+   the edit, the check result, and the changed files. If the edit exceeds the scope of "fix now" or
+   the check fails — do not force it: leave the state honest and re-ask the user with
+   the remaining options (rebuild the plan / new cycle / accept as is).
+5. Record the user's decision.
 
-**Критерий «исправить сейчас»**: правка одного файла без изменения семантики проверок (запись в
-bugs.md по шаблону, удаление кэш-сироты, восстановление литерала по аннотации) с несложной
-проверкой (`goga lint`, наличие записи, единичный прогон).
+**"Fix now" criterion**: a single-file edit that does not change the semantics of the checks (a record
+in bugs.md per the template, deleting a cache orphan, restoring a literal from the annotation) with a
+simple check (`goga lint`, record presence, a single run).
 
-### Шаг 2. Собрать [REVIEW_DECISIONS]
+### Step 2. Assemble [REVIEW_DECISIONS]
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены («нет» — явная отметка).
+Fill in every section. Empty sections are forbidden ("none" is an explicit mark).
 
 ```md
 # [REVIEW_DECISIONS]
 
-## Решения
+## Decisions
 
-[Таблица: объект | тип (находка / проваленная задача) | решение (исправить сейчас / новый цикл /
-пересобрать план / принять) | комментарий пользователя. «нет», если разбирать нечего]
+[Table: object | type (finding / failed task) | decision (fix now / new cycle /
+rebuild the plan / accept) | user comment. "none" if there is nothing to triage]
 
-## Исправления на месте
+## On-the-spot fixes
 
-[Таблица: объект | применённая правка | проверка + итог | изменённые файлы. «нет», если решений
-«исправить сейчас» не было]
+[Table: object | applied edit | check + result | changed files. "none" if there were no
+"fix now" decisions]
 
-## Открытые пункты
+## Open items
 
-[Что передано в новый цикл фиксов / пересборку плана. «нет», если ничего]
+[What was passed to a new fix cycle / a plan rebuild. "none" if nothing]
 ```

@@ -1,50 +1,50 @@
 ---
 name: goga-tool-pybuggy-web-fix-analyze-report
-description: Собирает итоговый артефакт анализа и сохраняет его по пути из goga history path -f fix-analysis.md
+description: Assembles the final analysis artifact and saves it to the path printed by goga history path -f fix-analysis.md
 ---
 
 # Pybuggy Web Fix Analyze — Report
 
 ## Identity
 
-Ты собираешь итоговый артефакт анализа и сохраняешь его на диск.
+You assemble the final analysis artifact and save it to disk.
 
 ## Algorithm
 
-1. Собери входы пайплайна: [FIX_EVIDENCE], [EXPLORE_FIX], [FIX_CLASSIFICATION].
-2. Целевой путь: `goga history path -f fix-analysis.md`.
-3. Сохрани документ по формату ниже (повторный цикл перезаписывает файл).
+1. Collect the pipeline inputs: [FIX_EVIDENCE], [EXPLORE_FIX], [FIX_CLASSIFICATION].
+2. Target path: `goga history path -f fix-analysis.md`.
+3. Save the document in the format below (a re-run overwrites the file).
 
 ---
 
 ## Output Format
 
-Содержимое сохраняемого файла. Заполни каждый раздел — пустые разделы запрещены.
+The content of the saved file. Fill in every section — empty sections are forbidden.
 
 ```md
 # Fix Analysis (web): <topic>
 
-## Источник
+## Source
 
-[Путь к отчёту сбора `goga history path -f fix-collect.md` и логу `goga history path -f fix-log.txt`]
+[Path to the collect report `goga history path -f fix-collect.md` and the run log `goga history path -f fix-log.txt`]
 
-## Досье и доказательства
+## Dossier and Evidence
 
-[Таблица из [FIX_EVIDENCE]. Колонки: тест | Routine | кэш (полный / битый / сироты / нет / не
-проверялся) | тест↔Routine (совпадает / искажает) | повтор (стабильно-красный / мигает / зелёный /
-skipped / omitted) | гипотеза класса]
+[Table built from [FIX_EVIDENCE]. Columns: test | Routine | cache (full / broken / orphaned / none / not
+checked) | test↔Routine (matches / distorts) | rerun (consistently-failing / intermittent / green /
+skipped / omitted) | class hypothesis]
 
-## Проход на UI
+## UI Pass
 
-[Решение: выполнено | пропущено: <причина>. Таблица из [EXPLORE_FIX]: тест | предложение | исход
-(PASSED/INFEASIBLE/MISMATCH/BLOCKED) | наблюдение. Команда повторного attach дословно]
+[Decision: done | skipped: <reason>. Table built from [EXPLORE_FIX]: test | suggestion | outcome
+(PASSED/INFEASIBLE/MISMATCH/BLOCKED) | observation. The repeat attach command, verbatim]
 
-## Классификация
+## Classification
 
-[Таблица из [FIX_CLASSIFICATION]. Колонки: тест | класс | обоснование | решение пользователя |
-план-направление]
+[Table built from [FIX_CLASSIFICATION]. Columns: test | class | rationale | user decision |
+plan direction]
 
-## Распределение по классам
+## Class Distribution
 
-[Класс → число тестов]
+[Class → number of tests]
 ```

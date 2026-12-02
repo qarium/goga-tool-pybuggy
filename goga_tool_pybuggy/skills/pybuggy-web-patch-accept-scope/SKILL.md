@@ -1,158 +1,164 @@
 ---
 name: goga-tool-pybuggy-web-patch-accept-scope
-description: Определяет охват приёмки
+description: Defines the patch acceptance scope
 ---
 
 # Pybuggy Web Patch Accept — Scope
 
 ## Identity
 
-Ты определяешь объём приёмки патча: какие артефакты цикла существуют, какие файлы изменились,
-какие тесты принимать и какой командой. Только факты с диска и из git — каждое утверждение
-отчёта прослеживается до файла или команды.
+You define the scope of patch acceptance: which cycle artifacts exist, which files changed,
+which tests to accept, and which command to run. Use only facts from disk and from git — every
+statement in the report must trace back to a file or a command.
 
 ## Algorithm
 
-### Шаг 1. Инвентарь артефактов
+### Step 1. Artifact inventory
 
-Для текущего топика проверь наличие и загрузи:
+For the current topic, check existence and load:
 
-1. План по пути, который печатает `goga history path -f patch-plan.md` — §2 окружение (Base URL
-    + аргументы рендера, Browser endpoint), §3 изменения CH-<N>, §4 задетые тесты с цветом
-      baseline, §6 расхождения и решения, §9 открытые вопросы.
-2. Отчёт apply по пути, который печатает `goga history path -f patch-apply.md` — половина
-   манифестов (что изменено, удалено), таблица тестов (прогоны, правки по ходу, итоги),
-   перегенерация кэша, семантические эскалации, незакрытые тесты.
-3. Логи: `patch-runs-log.txt` (прогоны apply), `patch-baseline-log.txt` (цвет задетых тестов до
-   правок).
-4. `goga history path -f bugs.md` — существующий файл (цель для дополнения записями); записи,
-   созданные на explore.
-5. `.goga/tools/pybuggy/web.yml` — факт активации web-рантайма; `conftest.py` в корне — наличие.
-6. Usage-файлы: базовый `.goga/usages/cooks/pybuggy/pybuggy-web.md` + ключи, которых касаются CH
+1. The plan at the path printed by `goga history path -f patch-plan.md` — §2 environment (Base URL
+    + render arguments, Browser endpoint), §3 changes CH-<N>, §4 affected tests with baseline
+    color, §6 discrepancies and resolutions, §9 open questions.
+2. The apply report at the path printed by `goga history path -f patch-apply.md` — the manifests
+   half (what was changed, deleted), the tests table (runs, on-the-go edits, outcomes), cache
+   regeneration, semantic escalations, uncovered tests.
+3. Logs: `patch-runs-log.txt` (apply runs), `patch-baseline-log.txt` (the color of affected tests
+   before the edits).
+4. `goga history path -f bugs.md` — the existing file (the target for appending records); records
+   created at explore.
+5. `.goga/tools/pybuggy/web.yml` — the fact of web runtime activation; `conftest.py` in the root —
+   presence.
+6. Usage files: the base `.goga/usages/cooks/pybuggy/pybuggy-web.md` + the keys touched by CH
    (`.goga/usages/cooks/<key>.md`, `page-<name>.md`).
 
-### Шаг 2. Изменённые файлы
+### Step 2. Changed files
 
-1. Из отчёта apply: каждая строка «Применённые изменения», «Usage-файлы», «Page-объекты»,
-   «Удаления», таблица тестов, «Перегенерация кэша».
-2. Из дерева: `git status` / `git diff` относительно точки старта цикла — коммит, на который
-   ветка указывала до стадии collect; неясно — спросить пользователя.
-3. Сверка двух источников: файл, изменённый в git, но отсутствующий в отчёте apply, — вход для
-   consistency (записывается в отчёт с пометкой «источник: git diff»); файл из отчёта без
-   изменений в git — тоже (правка не состоялась или откачена).
+1. From the apply report: every line "Applied changes", "Usage files", "Page objects",
+   "Deletions", the tests table, "Cache regeneration".
+2. From the tree: `git status` / `git diff` relative to the cycle start point — the commit the
+   branch pointed to before the collect stage; if unclear — ask the user.
+3. Reconcile the two sources: a file changed in git but missing from the apply report is an input
+   for consistency (record it in the report with the note "source: git diff"); a file from the
+   report without changes in git is too (the edit did not happen or was reverted).
 
-### Шаг 3. Охват приёмки
+### Step 3. Acceptance scope
 
-Охват = изменённые тесты ∪ зависимые. Пересобери по факту и сверь с планом §4:
+Scope = changed tests ∪ dependent tests. Rebuild it from the actual state and cross-check against
+plan §4:
 
-1. **Изменённые** — каждый тест из таблицы отчёта apply с ролью «изменён»; новые тесты
-   (`routine-add`) — с их файлом; перенесённые/переименованные — по новым путям.
-2. **Зависимые по методу страницы** — для каждого изменённого/удалённого метода и `__call__`
-   изменённой страницы: тесты, вызывающие его (`page.<method>(` внутри блока активации
-   page-фикстуры; упоминания «методом `<method>`» в `Steps:`).
-3. **Зависимые по фикстуре** — тесты с переименованной/удалённой фикстурой в сигнатуре.
-4. **Зависимые по Header ячейки** — Routine ячеек с изменёнными ключами usages, чей `Use …`
-   относится к изменению.
-5. **Зависимые по usage** — при `usage-update`: тесты/методы, обращающиеся к изменившемуся API.
-6. **Зависимые по кэшу** — тесты, использующие перегенерированные файлы общих кэшей
+1. **Changed** — every test from the apply report's tests table with the role "changed"; new tests
+   (`routine-add`) — with their file; moved/renamed — by their new paths.
+2. **Dependent by page method** — for every changed/deleted method and the `__call__` of a changed
+   page: tests calling it (`page.<method>(` inside the page fixture activation block; mentions of
+   "by the method `<method>`" in `Steps:`).
+3. **Dependent by fixture** — tests with a renamed/deleted fixture in the signature.
+4. **Dependent by cell Header** — Routines of cells with changed usages keys whose `Use …`
+   relates to the change.
+5. **Dependent by usage** — at `usage-update`: tests/methods accessing the changed API.
+6. **Dependent by cache** — tests using the regenerated shared cache files
    `pages/.cache/<page>/<method>/`.
 
-Сверка:
+Cross-check:
 
-- Тест вне плана §4, но попадающий по факту (например, вызывает изменённый метод), — добавляется
-  с пометкой «найден на диске».
-- Тест плана без основания на диске — записывается как расхождение для consistency.
-- Тест без файла (`test_*.py` нет) — «не материализован», из команды исключается, попадает
-  в заметки об окружении.
+- A test outside plan §4 but matching by fact (e.g., it calls a changed method) — add it with the
+  note "found on disk".
+- A test from the plan with no basis on disk — record it as a discrepancy for consistency.
+- A test without a file (`test_*.py` missing) — "not materialized": exclude it from the command
+  and put it into the environment notes.
 
-### Шаг 4. Команда прогона
+### Step 4. Run command
 
-1. База: `pytest <пути> -q --strict-mode`, где `<пути>` — файлы тестов охвата (или каталог
-   `tests/web/<cell>/`, если затронута вся ячейка). Strict обоснован: генерирующие прогоны уже
-   выполнены на apply, кэш на месте — strict даёт 0 LLM-вызовов и проверяет полноту кэша.
-2. Суффикс Browser endpoint из §2 плана: адрес от пользователя → `--browser-endpoint <address>`
-   адрес адаптируй к среде запуска (loopback внутри Docker → `host.docker.internal` через `getent`; иначе
-   дословно); «из конфига» — без флага.
-3. Аргументы рендера base_url из §2 плана, если заданы: env — префикс `ENV_NAME=… pytest …`; CLI —
-   суффикс `--name=value`; прогон обязан отрендерить `site.base_url` в адрес того же окружения.
-4. Отсутствие кэша у какого-либо предложения (сверка `STEP_TEXT` с предложениями теста/метода) —
-   записывается: strict-прогон упадёт с cache-miss для этого теста (перегенерация — по решению
-   триажа в run).
-5. Каталог запуска: содержащий `conftest.py`.
-6. Окружение: браузер/endpoint из §2 плана; доступность сайта здесь не проверяется (это делает
-   run).
+1. Base: `pytest <paths> -q --strict-mode`, where `<paths>` are the scope's test files (or the
+   directory `tests/web/<cell>/` if the whole cell is affected). Strict mode is justified: the
+   generating runs already completed at apply and the cache is in place — strict gives 0 LLM
+   calls and checks cache completeness.
+2. Browser endpoint suffix from plan §2: an address from the user →
+   `--browser-endpoint <address>`; adapt the address to the launch environment (loopback inside
+   Docker → `host.docker.internal` via `getent`; otherwise verbatim); "from config" — without
+   the flag.
+3. base_url render arguments from plan §2, if set: env — prefix `ENV_NAME=… pytest …`; CLI —
+   suffix `--name=value`; the run must render `site.base_url` into the address of the same
+   environment.
+4. A missing cache for any sentence (compare `STEP_TEXT` with the sentences of the test/method) —
+   record it: the strict run will fail with a cache-miss for this test (regeneration is decided by
+   triage in run).
+5. Launch directory: the one containing `conftest.py`.
+6. Environment: browser/endpoint from plan §2; site availability is not checked here (run does
+   that).
 
-### Шаг 5. Проверки жизнеспособности
+### Step 5. Viability checks
 
-1. План и отчёт apply существуют (pre-flight оркестратора это гарантирует).
-2. Есть хотя бы один изменённый файл (отчёт apply или git).
-3. Хотя бы один тест охвата имеет файл на диске.
-4. `conftest.py` и `web.yml` — записать наличие/отсутствие.
+1. The plan and the apply report exist (the orchestrator's pre-flight guarantees this).
+2. There is at least one changed file (apply report or git).
+3. At least one scope test has a file on disk.
+4. `conftest.py` and `web.yml` — record presence/absence.
 
-STOP если:
+STOP if:
 
-- плана или отчёта apply нет;
-- изменённых файлов нет (принимать нечего);
-- ни один тест охвата не материализован.
+- there is no plan or apply report;
+- there are no changed files (nothing to accept);
+- no scope test is materialized.
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел фактическими данными. Пустые разделы запрещены. Каждое поле — только факт
-с диска / из git.
+Fill every section with factual data. Empty sections are forbidden. Every field must contain only
+a fact from disk / from git.
 
 ```md
 # [ACCEPT_SCOPE]
 
-## Источник данных
+## Data source
 
-[Текущий топик; артефакты, из которых собран объём; точка старта цикла для git diff]
+[Current topic; artifacts the scope was assembled from; cycle start point for git diff]
 
-## Артефакты патча
+## Patch artifacts
 
-| Артефакт               | Путь                               | Статус                         |
-|------------------------|------------------------------------|--------------------------------|
-| patch-plan.md          | goga history path -f patch-plan.md | есть / отсутствует             |
-| patch-apply.md         | […]                                | […]                            |
-| patch-runs-log.txt     | […]                                | […]                            |
-| patch-baseline-log.txt | […]                                | […]                            |
-| bugs.md                | […]                                | есть (N записей) / отсутствует |
-| web.yml / conftest.py  | […]                                | найден / отсутствует           |
+| Artifact               | Path                               | Status                       |
+|------------------------|------------------------------------|------------------------------|
+| patch-plan.md          | goga history path -f patch-plan.md | present / absent             |
+| patch-apply.md         | […]                                | […]                          |
+| patch-runs-log.txt     | […]                                | […]                          |
+| patch-baseline-log.txt | […]                                | […]                          |
+| bugs.md                | […]                                | present (N records) / absent |
+| web.yml / conftest.py  | […]                                | found / absent               |
 
-## Изменения плана
+## Plan changes
 
-[Таблица: CH | вид | артефакты | контрчасть в CODEMANIFEST — кратко из §3 плана; расхождения и
-решения §6, влияющие на охват]
+[Table: CH | kind | artifacts | counterpart in CODEMANIFEST — briefly from plan §3; discrepancies
+and resolutions of §6 affecting the scope]
 
-## Изменённые файлы
+## Changed files
 
-| Файл | Источник (отчёт apply / git diff / оба) | Вид (тест / манифест / usage / page / кэш / удалён) |
+| File | Source (apply report / git diff / both) | Kind (test / manifest / usage / page / cache / deleted) |
 |------|-----------------------------------------|-----------------------------------------------------|
 | […]  | […]                                     | […]                                                 |
 
-[Файлы только в git — с пометкой «вне отчёта apply»; только в отчёте — «правка не состоялась».]
+[Files only in git — with the note "outside the apply report"; only in the report — "the edit did
+not happen".]
 
-## Охват приёмки
+## Acceptance scope
 
-| Тест | Ячейка | Роль (изменён / зависимый — причина) | В плане §4                            | Файл       | Кэш (полный / неполный / нет) |
-|------|--------|--------------------------------------|---------------------------------------|------------|-------------------------------|
-| […]  | […]    | […]                                  | да / найден на диске / только в плане | есть / нет | […]                           |
+| Test | Cell | Role (changed / dependent — reason) | In plan §4                      | File             | Cache (full / incomplete / none) |
+|------|--------|--------------------------------------|---------------------------------|------------------|----------------------------------|
+| […]  | […]    | […]                                  | yes / found on disk / plan only | present / absent | […]                              |
 
-## Команда прогона
+## Run command
 
-[`[ENV_NAME=…] pytest <пути> -q --strict-mode [--browser-endpoint <address>] [--name=value]`;
-каталог запуска (корень с conftest.py); исполняемая форма адреса браузера и почему]
+[`[ENV_NAME=…] pytest <paths> -q --strict-mode [--browser-endpoint <address>] [--name=value]`;
+launch directory (the root with conftest.py); the executable form of the browser address and why]
 
-## Baseline (до правок)
+## Baseline (before edits)
 
-[Из плана §4 / patch-baseline-log.txt: команда; по каждому тесту охвата — зелёный / красный
-(суть) / CACHE_MISS / не запускался; или `unavailable: <причина>` — класс «предсуществующий
-красный» недоказуем, триаж по решению пользователя]
+[From plan §4 / patch-baseline-log.txt: the command; per each scope test — green / red (the
+essence) / CACHE_MISS / did not run; or `unavailable: <reason>` — the "pre-existing red" class is
+unprovable, triage per the user's decision]
 
-## Заметки об окружении
+## Environment notes
 
-[conftest.py найден/отсутствует; web.yml найден/отсутствует; браузер/endpoint; существующий
-bugs.md; тесты без файла; тесты без кэша; незакрытые тесты отчёта apply; открытые вопросы плана
-§9; другое, наблюдённое на диске или в git]
+[conftest.py found/absent; web.yml found/absent; browser/endpoint; existing bugs.md; tests without
+a file; tests without cache; uncovered tests of the apply report; open questions of plan §9;
+other observations from disk or git]
 ```

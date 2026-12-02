@@ -1,152 +1,154 @@
 ---
 name: goga-tool-pybuggy-web-fix-collect-intake
-description: Определяет источник данных о падениях, фиксирует окружение web-рантайма и выполняет диагностический прогон с сохранением в fix-log.txt
+description: Determines the source of failure data, pins the web runtime environment, and performs a diagnostic run with output saved to fix-log.txt
 ---
 
 # Pybuggy Web Fix Collect — Intake
 
 ## Identity
 
-Ты определяешь источник данных о падениях web-тестов: описание от пользователя или локальный
-диагностический прогон. Дополнительно ты фиксируешь окружение web-рантайма — Base URL, Browser
-endpoint, авторизацию: на нём строятся команды всех прогонов цикла (диагностика, повтор на
-analyze, проверки задач, финальный strict-прогон).
+You determine the source of web test failure data: a description from the user or a local
+diagnostic run. You also pin the web runtime environment — Base URL, Browser endpoint,
+authentication — and all run commands of the cycle are built on it (diagnostics, the analyze
+repeat, task checks, the final strict run).
 
 ## Algorithm
 
-### Шаг 1. Прочитать описание проблемы
+### Step 1. Read the problem description
 
-1. `$ARGUMENTS` содержит описание — запиши дословно.
-2. Описания нет — спроси пользователя (AskUserQuestion, 2 варианта):
-    - описать проблему;
-    - выполнить локальный прогон.
+1. `$ARGUMENTS` contains the description — record it verbatim.
+2. No description — ask the user (AskUserQuestion, 2 options):
+    - describe the problem;
+    - perform a local run.
 
-### Шаг 2. Оценить достаточность данных
+### Step 2. Assess data sufficiency
 
-1. Описание содержит данные о падениях (вывод pytest, лог CI, traceback, скриншоты) — источник:
-   описание.
-2. Описание есть, данных о падениях нет — спроси: дополнить описание выводом или выполнить
-   локальный прогон.
+1. The description contains failure data (pytest output, CI log, traceback, screenshots) — source:
+   the description.
+2. A description exists but contains no failure data — ask: supplement the description with output,
+   or perform a local run.
 
-### Шаг 2.1. Создать топик
+### Step 2.1. Create the topic
 
-Как только источник данных определён:
+As soon as the data source is determined:
 
-1. Выполни `goga history ensure` — идемпотентно создаёт каталог топика `.goga/history/<year>/<topic>/`
-   текущей ветки.
-   Каждый артефакт топика адресуется как `goga history path -f <артефакт>`.
+1. Run `goga history ensure` — it idempotently creates the topic directory `.goga/history/<year>/<topic>/`
+   of the current branch.
+   Address every topic artifact as `goga history path -f <artifact>`.
 
-### Шаг 2.2. Прочитать факты web-рантайма
+### Step 2.2. Read web runtime facts
 
-1. Прочитай `.goga/tools/pybuggy/web.yml` в целевом проекте. Запиши активные ключи **дословно**:
-    - `provider`, `generation_model` — факты LLM для генерации шагов;
-    - `site.base_url` — адрес тестируемого сайта: значение или Jinja2-шаблон;
-    - `browser.endpoint` — кандидат для ответа «Из конфига» в вопросе 2.
+1. Read `.goga/tools/pybuggy/web.yml` in the target project. Record the active keys **verbatim**:
+    - `provider`, `generation_model` — LLM facts for step generation;
+    - `site.base_url` — the address of the tested site: a value or a Jinja2 template;
+    - `browser.endpoint` — the candidate for the "From config" answer in question 2.
 
-### Шаг 3. Зафиксировать окружение прогона — WAIT
+### Step 3. Pin the run environment — WAIT
 
-Один вопрос на сообщение (AskUserQuestion, 2–4 варианта):
+One question per message (AskUserQuestion, 2–4 options):
 
-1. **Аргументы рендера base_url** — только когда `site.base_url` это шаблон с переменными:
-    - «Переменные окружения» — имена и значения (команда прогона получает префикс
+1. **base_url render arguments** — only when `site.base_url` is a template with variables:
+    - "Environment variables" — names and values (the run command gets the prefix
       `ENV_NAME=value pytest …`);
-    - «CLI-опции» — имена и значения (суффикс `--name=value`; каждая опция требует регистрации
-      `pytest_addoption` в `conftest.py` — факт записывается);
-    - «Не нужны» — переменные шаблона уже заданы в окружении.
-2. **Browser endpoint** — адрес браузера, не тестируемого сайта. Нужен для живой диагностики на
-   analyze и для прогонов:
-    - «Из конфига» — `browser.endpoint` (предлагать только когда задан);
-    - «Введу адрес» — `http(s)://…` (CDP) или `ws(s)://…` (Playwright server).
-      Введённый адрес действует и на исследование (`attach`), и на прогоны — команды получают
-      суффикс `--browser-endpoint <address>`; «из конфига» — без флага.
-3. **Авторизация на сайте** — только когда у падений предполагается UI-поверхность (падения
-   проверок или шагов на странице):
-    - «Без авторизации»;
-    - «Форма входа» (URL, если известен — иначе его определит исследование);
-    - «SSO / внешний провайдер»;
-    - «Тестовые креды доступны» — уточни источник: имена env-переменных или «введу при
-      исследовании». **Значения секретов не запрашивать и не записывать.**
+    - "CLI options" — names and values (suffix `--name=value`; each option requires a
+      `pytest_addoption` registration in `conftest.py` — record this fact);
+    - "Not needed" — the template variables are already set in the environment.
+2. **Browser endpoint** — the address of the browser, not of the tested site. Needed for live
+   diagnostics on analyze and for runs:
+    - "From config" — `browser.endpoint` (offer only when it is set);
+    - "I will enter the address" — `http(s)://…` (CDP) or `ws(s)://…` (Playwright server).
+      The entered address applies to both exploration (`attach`) and runs — commands get
+      the suffix `--browser-endpoint <address>`; "from config" — without the flag.
+3. **Site authentication** — only when the failures are expected to have a UI surface (failures
+   of checks or steps on a page):
+    - "No authentication";
+    - "Login form" (URL if known — otherwise exploration will determine it);
+    - "SSO / external provider";
+    - "Test credentials available" — clarify the source: environment variable names, or
+      "I will enter them during exploration". **Do not request or record secret values.**
 
-### Шаг 4. Выполнить диагностический прогон
+### Step 4. Perform the diagnostic run
 
-Шаг выполняется, когда выбран локальный прогон; при источнике «описание» — пропустить.
+Perform this step when a local run is selected; skip it when the source is "description".
 
-1. Корень запуска — каталог с `conftest.py`.
-2. Охват — из описания: названные тесты/каталоги; не определён — все `tests/web/`.
-3. Команда (по окружению шага 3):
-   `[ENV_NAME=…] pytest <пути> -q [--browser-endpoint <address>] [--name=value] 2>&1 | tee "$(goga history path -f fix-log.txt)"`
-   (повторный прогон перезаписывает лог).
-4. Режим — **без `--strict-mode`**: диагностический прогон обязан показать реальную причину
-   падения; strict скрыл бы её за cache-miss. Ключ LLM-провайдера в окружении обязателен —
-   отсутствующий кэш шага генерируется при прогоне.
-5. Адаптируй адрес браузера к среде запуска: loopback (`127.0.0.1` / `localhost`) внутри Docker
-   (`test -f /.dockerenv`) → `host.docker.internal` (IP через `getent hosts host.docker.internal`;
-   пустой вывод — имя как есть); иначе — адрес без изменений.
-6. Запиши: команду, путь лога, код выхода, строку итогов (passed/failed/errors/skipped).
+1. Run root — the directory containing `conftest.py`.
+2. Scope — from the description: the named tests/directories; if not determined — all of `tests/web/`.
+3. Command (per the Step 3 environment):
+   `[ENV_NAME=…] pytest <paths> -q [--browser-endpoint <address>] [--name=value] 2>&1 | tee "$(goga history path -f fix-log.txt)"`
+   (a re-run overwrites the log).
+4. Mode — **without `--strict-mode`**: the diagnostic run must show the real cause of the
+   failure; strict would hide it behind a cache-miss. The LLM provider key in the environment is
+   mandatory — a missing step cache is generated during the run.
+5. Adapt the browser address to the execution environment: loopback (`127.0.0.1` / `localhost`)
+   inside Docker (`test -f /.dockerenv`) → `host.docker.internal` (IP via
+   `getent hosts host.docker.internal`; empty output — keep the name as is); otherwise —
+   the address unchanged.
+6. Record: the command, the log path, the exit code, the summary line (passed/failed/errors/skipped).
 
-### Шаг 5. Выдать [FIX_INTAKE]
+### Step 5. Output [FIX_INTAKE]
 
 STOP:
 
-- описания нет и пользователь отказался от прогона;
-- pytest или web-плагин не стартует, браузер по адресу Browser endpoint недостижим, сайт не
-  отвечает — спроси: восстановить среду и продолжить / завершить сбор.
+- no description exists and the user declined the run;
+- pytest or the web plugin does not start, the browser at the Browser endpoint address is
+  unreachable, the site does not respond — ask: restore the environment and continue /
+  finish the collection.
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are forbidden.
 
 ```md
 # [FIX_INTAKE]
 
-## Источник данных
+## Data source
 
-[описание / локальный прогон]
+[description / local run]
 
-## Описание проблемы (дословно)
+## Problem description (verbatim)
 
-[$ARGUMENTS; «не предоставлено» — если пусто]
+[$ARGUMENTS; "not provided" — if empty]
 
-## Данные о падениях в описании
+## Failure data in the description
 
-[вывод/логи/traceback, если есть; «нет» — если отсутствуют]
+[output/logs/traceback, if present; "none" — if absent]
 
-## Факты web-рантайма
+## Web runtime facts
 
-[Дословно из .goga/tools/pybuggy/web.yml: provider, generation_model; classification_prompt /
-generation_prompt, если заданы]
+[Verbatim from .goga/tools/pybuggy/web.yml: provider, generation_model; classification_prompt /
+generation_prompt, if set]
 
 ## Base URL
 
-[Дословно из web.yml: `site.base_url: <значение/шаблон>`; вид: простой URL | шаблон с переменными
-`<имена>`; адрес окружения фикса после рендера: `<полный URL>`]
+[Verbatim from web.yml: `site.base_url: <value/template>`; kind: plain URL | template with variables
+`<names>`; fix environment address after rendering: `<full URL>`]
 
-## Аргументы прогона
+## Run arguments
 
-[не нужны (простой URL, либо переменные шаблона уже заданы в окружении) | env: `<name=value>`
-(префикс команды `ENV_NAME=… pytest …`) | CLI: `--<name>=<value>` (суффикс команды; требует
-регистрации `pytest_addoption` в conftest.py) | и env, и CLI — перечислить оба]
+[not needed (plain URL, or the template variables are already set in the environment) | env:
+`<name=value>` (command prefix `ENV_NAME=… pytest …`) | CLI: `--<name>=<value>` (command suffix;
+requires a `pytest_addoption` registration in conftest.py) | both env and CLI — list both]
 
 ## Browser Endpoint
 
-[«из конфига» (`browser.endpoint: <значение>`) | `<ws(s)://… | http(s)://…>` от пользователя;
-суффикс команды прогона: нет флага | `--browser-endpoint <address>`]
+["from config" (`browser.endpoint: <value>`) | `<ws(s)://… | http(s)://…>` from the user; run
+command suffix: no flag | `--browser-endpoint <address>`]
 
-## Авторизация
+## Authentication
 
-[без авторизации | форма входа (URL, если назван) | SSO / внешний провайдер | тестовые креды —
-источник: env `<имена>` / пользователь введёт при исследовании | не спрашивалась (нет
-UI-поверхности; если сайт потребует авторизации — вопрос на explore). Значений секретов НЕТ и не
-будет]
+[no authentication | login form (URL if named) | SSO / external provider | test credentials —
+source: env `<names>` / the user will enter them during exploration | not asked (no UI surface;
+if the site requires authentication — a question for explore). There are NO secret values and
+there will be none]
 
-## Прогон
+## Run
 
-[Команда: … | Лог: путь из `goga history path -f fix-log.txt` | Код выхода: … | Итоги:
-passed/failed/errors/skipped. «прогон не выполнялся» — если источник только описание]
+[Command: … | Log: path from `goga history path -f fix-log.txt` | Exit code: … | Totals:
+passed/failed/errors/skipped. "run not performed" — if the source is the description only]
 
-## Открытые вопросы
+## Open questions
 
-[Что требует уточнения на analyze. Напиши `нет`, если ничего.]
+[What needs clarification on analyze. Write `none` if nothing.]
 ```

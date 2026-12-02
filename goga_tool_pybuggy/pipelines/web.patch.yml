@@ -7,18 +7,18 @@ description: "Pybuggy Web-test patch lifecycle"
   communication: true
   prompt: |
     Constraints:
-      - Не открывай страницы и не исследуй сайт, пока пользователь не назвал, что патчить
-      - Пайплайн выполняется внутри Docker. Тайминг: ограничение действует только на шаге explore,
-        при подключении к браузерной сессии — после того как intake записал ответ Browser Endpoint
-        в [INTAKE_REPORT]; не подключаться в начале стадии. Подключение к этому адресу
-        (ws(s)://-адрес подключается через --endpoint= вместо --cdp=). Два случая:
-          1) внешний адрес — без переписывания, подключаться как есть:
+      - Don't open pages or explore the site until the user names what to patch
+      - The pipeline runs inside Docker. Timing: this applies only at the explore step, when
+        bootstrapping the browser session — after the intake step has recorded the Browser
+        Endpoint answer in [INTAKE_REPORT]; do not attach at stage start. Attach to that address
+        (a ws(s):// address takes --endpoint= instead of --cdp=). Two cases:
+          1) remote address — no rewriting, attach as is:
             PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
-              playwright-cli -s=pybuggy-explore attach --cdp="<адрес>"
-          2) loopback-адрес (127.0.0.1 / localhost — браузер на хосте Docker; то же, когда адрес
-             уже содержит host.docker.internal) — переписать его для доступа к хосту из
-             контейнера, затем подключиться:
-            ADDR="<адрес>"
+              playwright-cli -s=pybuggy-explore attach --cdp="<address>"
+          2) loopback address (127.0.0.1 / localhost — a browser on the Docker host; same when the
+          address already says host.docker.internal) — rewrite it to reach the host from the
+          container, then attach:
+            ADDR="<address>"
             ADDR="${ADDR//127.0.0.1/host.docker.internal}"
             ADDR="${ADDR//localhost/host.docker.internal}"
             IP="$(getent hosts host.docker.internal 2>/dev/null | awk '{print $1; exit}')"

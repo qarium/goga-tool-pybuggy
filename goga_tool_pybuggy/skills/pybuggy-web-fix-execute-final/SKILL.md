@@ -1,55 +1,54 @@
 ---
 name: goga-tool-pybuggy-web-fix-execute-final
-description: Финальный strict-прогон всех тестов топика и отчёт исполнения по пути из goga history path -f fix-execute.md
+description: Final strict run of all the topic's tests and the execution report at the path from goga history path -f fix-execute.md
 ---
 
 # Pybuggy Web Fix Execute — Final
 
 ## Identity
 
-Ты выполняешь финальный прогон всех тестов топика после исполнения плана и собираешь отчёт
-исполнения.
+You perform the final run of all the topic's tests after executing the plan and assemble the execution report.
 
 ## Algorithm
 
-1. Выполни финальный strict-прогон всех тестов топика:
-   `[ENV_NAME=…] pytest <пути всех ячеек топика> -q --strict-mode [--browser-endpoint <address>] [--name=value] 2>&1 | tee "$(goga history path -f fix-log-final.txt)"`
-   (повторный прогон перезаписывает лог; окружение — из «Окружения прогона»
-   `goga history path -f fix-collect.md`). Пул ячеек — объединение ячеек из
-   `goga history path -f fix-plan.md` и `goga history path -f fix-collect.md`; зафиксируй итоги
+1. Perform the final strict run of all the topic's tests:
+   `[ENV_NAME=…] pytest <paths of all the topic's cells> -q --strict-mode [--browser-endpoint <address>] [--name=value] 2>&1 | tee "$(goga history path -f fix-log-final.txt)"`
+   (a repeated run overwrites the log; the environment comes from the "Run Environment" section of
+   `goga history path -f fix-collect.md`). The cell pool is the union of the cells from
+   `goga history path -f fix-plan.md` and `goga history path -f fix-collect.md`; record the totals
    (passed/failed/errors/skipped).
-   Strict обоснован: генерирующие прогоны выполнены исполнителями задач; strict даёт 0 LLM-вызовов
-   и проверяет полноту кэша. Cache-miss финального прогона — честный факт для ревью, здесь не
-   чинится.
-2. Собери результаты всех задач: статусы `done`/`failed` из [FIX_TASK_RESULT] исполнителей.
-3. Сохрани `goga history path -f fix-execute.md` по формату ниже.
+   Strict mode is justified: the generation runs were performed by the task executors; strict mode performs
+   0 LLM calls and checks cache completeness. A cache miss in the final run is an honest fact for review and is
+   not fixed here.
+2. Collect the results of all tasks: the `done`/`failed` statuses from the executors' [FIX_TASK_RESULT].
+3. Save `goga history path -f fix-execute.md` according to the format below.
 
 ---
 
 ## Output Format
 
-Содержимое сохраняемого файла. Заполни каждый раздел.
+The content of the saved file. Fill in every section.
 
 ```md
 # Fix Execute (web): <topic>
 
-## Источник
+## Source
 
 [`goga history path -f fix-plan.md`]
 
-## Задачи
+## Tasks
 
-[Таблица: FIX-<N> | класс | статус (done/failed) | результат проверки | изменённые файлы]
+[Table: FIX-<N> | class | status (done/failed) | check result | changed files]
 
-## Финальный прогон
+## Final run
 
-[Команда (strict) | лог `goga history path -f fix-log-final.txt` | итоги passed/failed/errors/skipped]
+[Command (strict) | log `goga history path -f fix-log-final.txt` | totals passed/failed/errors/skipped]
 
-## Изменённые файлы
+## Changed files
 
-[Полный список: test_*.py, CODEMANIFEST, pages/**, usage, кэш, `bugs.md`]
+[Full list: test_*.py, CODEMANIFEST, pages/**, usage, cache, `bugs.md`]
 
-## Итог
+## Summary
 
-[done X, failed Y — вход для стадии review]
+[done X, failed Y — input for the review stage]
 ```

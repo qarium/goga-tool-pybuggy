@@ -1,65 +1,65 @@
 ---
 name: goga-tool-pybuggy-web-fix-collect-report
-description: Собирает отчёт сбора и сохраняет его по пути из goga history path -f fix-collect.md
+description: Assemble the collect report and save it to the path printed by `goga history path -f fix-collect.md`
 ---
 
 # Pybuggy Web Fix Collect — Report
 
 ## Identity
 
-Ты собираешь итоговый артефакт стадии сбора из результатов шагов и сохраняешь его на диск.
+You assemble the final artifact of the collect stage from the step results and save it to disk.
 
 ## Algorithm
 
-1. Собери входы: [FIX_INTAKE], [FIX_FAILURES].
-2. Целевой путь: `goga history path -f fix-collect.md`.
-3. Сохрани документ по формату ниже (повторный цикл перезаписывает файл).
-4. Перенеси окружение прогона из [FIX_INTAKE] в раздел «Окружение прогона» артефакта —
-   последующие стадии (analyze/plan/execute/review) читают окружение только из этого раздела.
-5. Полные трейсбеки остаются в логе `goga history path -f fix-log.txt` — отчёту нужен только
-   путь к логу.
+1. Collect the inputs: [FIX_INTAKE], [FIX_FAILURES].
+2. Target path: `goga history path -f fix-collect.md`.
+3. Save the document in the format below (a re-run overwrites the file).
+4. Transfer the run environment from [FIX_INTAKE] to the "Run Environment" section of the artifact —
+   the subsequent stages (analyze/plan/execute/review) read the environment only from this section.
+5. Keep full tracebacks in the log `goga history path -f fix-log.txt` — the report needs only the
+   path to the log.
 
 ---
 
 ## Output Format
 
-Содержимое сохраняемого файла. Заполни каждый раздел.
+The content of the saved file. Fill in every section.
 
 ```md
 # Fix Report (web): <topic>
 
-## Источник данных
+## Data Source
 
-[описание / локальный прогон]
+[description / local run]
 
-## Окружение прогона
+## Run Environment
 
-[Web runtime: дословно из web.yml (provider, generation_model) | Base URL: `site.base_url`
-дословно, аргументы рендера, адрес после рендера | Browser endpoint: «из конфигура»
-(`browser.endpoint: <значение>`) / `<address>`; суффикс команды: нет флага /
-`--browser-endpoint <address>` | Авторизация: механизм + источник креденшалов (env-имена /
-пользователь); без значений секретов — из [FIX_INTAKE]. Последующие стадии читают окружение
-только из этого раздела]
+[Web runtime: verbatim from web.yml (provider, generation_model) | Base URL: `site.base_url`
+verbatim, render arguments, address after rendering | Browser endpoint: "from configuration"
+(`browser.endpoint: <value>`) / `<address>`; command suffix: no flag /
+`--browser-endpoint <address>` | Authorization: mechanism + source of credentials (env variable
+names / user); no secret values — from [FIX_INTAKE]. The subsequent stages read the environment
+only from this section]
 
-## Описание проблемы (дословно)
+## Problem Description (verbatim)
 
-[Из [FIX_INTAKE]; «не предоставлено», если отсутствует]
+[from [FIX_INTAKE]; "not provided" if missing]
 
-## Прогон
+## Run
 
-[Команда: … | Лог: путь из `goga history path -f fix-log.txt` | Код выхода: … | Итоги: passed X,
-failed Y, errors Z, skipped W. «прогон не выполнялся», если источник — только описание]
+[Command: … | Log: the path printed by `goga history path -f fix-log.txt` | Exit code: … | Totals: passed X,
+failed Y, errors Z, skipped W. "no run was performed" if the source was description-only]
 
-## Упавшие тесты
+## Failed Tests
 
-[Таблица: тест | ячейка (tests/web/<cell>/) | файл | исход (FAILED/ERROR/SKIPPED) | категория |
-суть. «нет падений», если пусто]
+[Table: test | cell (tests/web/<cell>/) | file | outcome (FAILED/ERROR/SKIPPED) | category |
+summary. "no failures" if empty]
 
-## Полные трейсбеки
+## Full Tracebacks
 
-[лог `goga history path -f fix-log.txt` или «в данных описания, см. выше»]
+[the log `goga history path -f fix-log.txt` or "in the description data, see above"]
 
-## Итоги
+## Totals
 
-[N упавших/замаскированных тестов, распределение по категориям | «нет падений»]
+[N failed/masked tests, distribution by category | "no failures"]
 ```

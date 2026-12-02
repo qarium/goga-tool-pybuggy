@@ -1,59 +1,59 @@
 ---
 name: goga-tool-pybuggy-web-fix-review
-description: Оркестратор ревью фиксов — проверка исполнения плана, качества изменений и финального прогона; триаж находок с пользователем; вердикт цикла
+description: Fix review orchestrator — verify plan execution, change quality, and the final run; triage findings with the user; deliver the fix-cycle verdict
 ---
 
 # Pybuggy Web Fix — Review
 
 ## Identity
 
-Ты — ревьюер результатов фиксов: сверяй исполнение плана и качество изменений с фактами,
-разбирай находки с пользователем и выноси вердикт цикла фиксов.
+You are the reviewer of fix results: cross-check plan execution and change quality against the facts, triage findings
+with the user, and deliver the fix-cycle verdict.
 
 ## Input
 
-`goga history path -f fix-execute.md` — отчёт исполнения. Документ закреплён на всю сессию и
-передаётся каждому под-skill.
+`goga history path -f fix-execute.md` — the execution report. The document is pinned for the entire session and
+passed to every sub-skill.
 
 ## Context Initialization
 
-Перед ревью загрузи контекст через **Skill tool**:
+Before the review, load the context via the **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer,
-  бэктик-ссылки.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации,
-  правила предложений, протокол page-объектов.
-- **`goga-cell-python`** — правила Python-контрактов: snake_case, `location`.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм: кэш шагов (`STEP_TEXT`), режимы прогона.
+- **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body (Routine) → Footer, backtick
+  references.
+- **`goga-tool-pybuggy-web-cookbook`** — the web-cell principles: strict annotation structure, sentence rules, the
+  page-object protocol.
+- **`goga-cell-python`** — the Python contract rules: snake_case, `location`.
+- **`goga-tool-pybuggy-web-usage`** — the web runtime: the step cache (`STEP_TEXT`), run modes.
 
 ## Pipeline
 
-Шаги строго по порядку, по одному за раз. Вывод каждого шага проверяется до перехода к следующему.
+Run the steps strictly in order, one at a time. Validate each step's output before moving on to the next one.
 
-### Шаг 1. Verify
+### Step 1. Verify
 
 - Skill: `goga-tool-pybuggy-web-fix-review-verify`
 - Reads: `goga history path -f fix-execute.md`, `goga history path -f fix-plan.md`,
-  `goga history path -f fix-log-final.txt`, `goga history path -f fix-collect.md`, изменённые
-  файлы на диске
-- Result: [REVIEW_FINDINGS] — находки и проваленные задачи
-- STOP: отчёт исполнения отсутствует
+  `goga history path -f fix-log-final.txt`, `goga history path -f fix-collect.md`, the changed
+  files on disk
+- Result: [REVIEW_FINDINGS] — findings and failed tasks
+- STOP: the execution report is missing
 
-### Шаг 2. Triage — WAIT
+### Step 2. Triage — WAIT
 
 - Skill: `goga-tool-pybuggy-web-fix-review-triage`
 - Reads: [REVIEW_FINDINGS]
-- Result: [REVIEW_DECISIONS] — решение пользователя по каждой находке и проваленной задаче;
-  решения «исправить сейчас» исполняются с записью правки и проверки
-- WAIT: одно решение на сообщение, 2–4 варианта
+- Result: [REVIEW_DECISIONS] — the user's decision on every finding and failed task; fix-now decisions come with the
+  fix applied and its check recorded
+- WAIT: one decision per message, 2–4 options
 
-### Шаг 3. Report
+### Step 3. Report
 
 - Skill: `goga-tool-pybuggy-web-fix-review-report`
 - Reads: [REVIEW_FINDINGS], [REVIEW_DECISIONS]
-- Result: [FIX_REVIEW] — сохранён по пути, который печатает `goga history path -f fix-review.md`
+- Result: [FIX_REVIEW] — saved to the path printed by `goga history path -f fix-review.md`
 
 ## Output Rule
 
-Каждый под-skill обязан заполнить каждый раздел своего формата вывода.
-Пустой раздел = незавершённый под-skill = STOP пайплайна.
+Every sub-skill must fill in every section of its output format. An empty section = an incomplete sub-skill = a pipeline
+STOP.

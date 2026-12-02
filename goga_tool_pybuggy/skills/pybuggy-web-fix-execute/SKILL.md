@@ -1,37 +1,38 @@
 ---
 name: goga-tool-pybuggy-web-fix-execute
-description: Исполнение плана фиксов — задачи диспетчеризуются по классу, проверка на каждую задачу, финальный strict-прогон
+description: Fix-plan execution — tasks dispatched by class, per-task verification, final strict run
 ---
 
 # Pybuggy Web Fix — Execute
 
 ## Identity
 
-Ты — исполнитель плана фиксов: выполняй задачи утверждённого плана в порядке раздела «Порядок
-исполнения», диспетчеризуй каждую задачу по классу на соответствующего исполнителя и записывай
-исход каждой проверки.
+You are the fix-plan executor: run the approved plan's tasks in the order of the
+"Execution Order" section, dispatch each task by class to the matching executor, and record
+the outcome of every check.
 
 ## Input
 
-`goga history path -f fix-plan.md` — утверждённый план. Документ закреплён на всю сессию и передаётся каждому под-skill.
+`goga history path -f fix-plan.md` — the approved plan. The document is pinned for the entire session and passed to
+every sub-skill.
 
 ## Context Initialization
 
-Перед исполнением загрузи контекст через **Skill tool**:
+Before execution, load the context via the **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации,
-  правила предложений (одно действие, видимые имена, без локаторов и секретов).
-- **`goga-cell-python`** — правила Python-контрактов: snake_case, `location`.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм: `page.step` / `page.expect` / `page.group`,
-  активация `page_<name>()`, `@generation_prompt`, кэш шагов, режимы прогона.
+- **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body (Routine) → Footer.
+- **`goga-tool-pybuggy-web-cookbook`** — web-cell principles: the strict annotation structure and
+  sentence rules (one action, visible names, no locators or secrets).
+- **`goga-cell-python`** — Python contract rules: snake_case, `location`.
+- **`goga-tool-pybuggy-web-usage`** — the web runtime: `page.step` / `page.expect` / `page.group`,
+  `page_<name>()` activation, `@generation_prompt`, the step cache, run modes.
 
 ## Pipeline
 
-Исполняй задачи строго в порядке раздела «Порядок исполнения» плана. Для каждой задачи вызывай
-исполнителя её класса:
+Execute tasks strictly in the order defined by the plan's "Execution Order" section. For each task, invoke
+the class-specific executor:
 
-| Класс задачи   | Skill                                     |
+| Task class     | Skill                                     |
 |----------------|-------------------------------------------|
 | `environment`  | `goga-tool-pybuggy-web-fix-execute-env`   |
 | `cache-defect` | `goga-tool-pybuggy-web-fix-execute-cache` |
@@ -40,45 +41,47 @@ description: Исполнение плана фиксов — задачи ди�
 | `test-defect`  | `goga-tool-pybuggy-web-fix-execute-test`  |
 | `app-bug`      | `goga-tool-pybuggy-web-fix-execute-bug`   |
 
-Правила цикла:
+Loop rules:
 
-- каждая задача завершается своей проверкой из плана; исполнитель возвращает статус `done`
-  (проверка пройдена) или `failed`;
-- лимит попыток — 3 на задачу, для каждого класса. Одна попытка = один вызов исполнителя
-  (действия + проверка); исполнитель выполняет ровно одну попытку за вызов и никогда не повторяет
-  действия или проверку внутри себя;
-- каждый вызов исполнителя получает задачу и номер попытки (1 при первом вызове); при `failed`
-  с оставшимися попытками — повторный вызов исполнителя той же задачи с номером попытки, причиной
-  предыдущей неудачи и сделанным: следующая попытка обязана скорректировать действия, а не
-  повторять их вслепую;
-- при `failed` после 3-й попытки задача закрывается как окончательно `failed`: повторные вызовы
-  этой задачи запрещены; зафиксируй исчерпание попыток и продолжай оставшиеся задачи;
-- после последней задачи вызови `goga-tool-pybuggy-web-fix-execute-final` — финальный
-  strict-прогон и отчёт `goga history path -f fix-execute.md`;
-- STOP: среда прогона недоступна (pytest/web-плагин не стартует, браузер по адресу Browser
-  endpoint недостижим, сайт не отвечает) и задача `environment` исчерпала 3 попытки — проверки
-  остальных задач ненадёжны; зафиксируй стоп для стадии review.
+- every task ends with its check from the plan; the executor returns status `done`
+  (check passed) or `failed`;
+- the attempt budget is 3 per task, for every class. One attempt = one executor call
+  (actions + check); the executor performs exactly one attempt per call and never repeats
+  actions or the check internally;
+- each executor call receives the task and the attempt number (1 on the first call); on `failed`
+  with attempts remaining, re-invoke the same task's executor, passing the attempt number, the
+  previous failure reason, and the work already done: the next attempt must correct the actions,
+  not repeat them blindly;
+- on `failed` after the 3rd attempt, close the task as permanently `failed`: further calls of
+  this task are forbidden; record the attempt exhaustion and continue with the remaining tasks;
+- after the last task, invoke `goga-tool-pybuggy-web-fix-execute-final` — the final
+  strict run and the report `goga history path -f fix-execute.md`;
+- STOP: the run environment is unavailable (pytest/the web plugin fails to start, the browser
+  at the Browser endpoint address is unreachable, the site does not respond) and the
+  `environment` task has exhausted its 3 attempts — the checks of the remaining tasks are
+  unreliable; record the stop for the review stage.
 
 ## Output Rule
 
-Каждый под-skill обязан заполнить каждый раздел своего формата вывода.
-Пустой раздел = незавершённый под-skill = STOP пайплайна.
+Every sub-skill must fill in every section of its output format.
+An empty section = an incomplete sub-skill = a pipeline STOP.
 
 ## Edit Invariants
 
 ### ALWAYS
 
-- исполнять только действия, определённые задачами утверждённого плана
-- брать окружение прогона из раздела «Окружение прогона» `goga history path -f fix-collect.md`:
-  префикс `ENV_NAME=…`, суффикс `--browser-endpoint <address>` / `--name=value`
-- держать лимит попыток: максимум 3 на задачу; после третьей неудачной попытки задача закрыта
-  как `failed`, повторы запрещены
-- вносить изменённое предложение синхронно во все места: `Steps:` аннотации CODEMANIFEST,
-  строковый литерал `test_*.py`; предложение метода — дополнительно `pages/**` и usage
-  `page-<name>.md`
-- мутация кэша — только удаление файла устаревшего предложения и пересоздание одним non-strict
-  прогоном; кэш руками не редактируется
-- выполнять прогоны этой стадии **без** `--strict-mode` (strict — финальный прогон и приёмка)
-- держать тело теста линейным; без `pytest.skip`/skip-маркеров/`xfail`
-- не удалять существующие Routine; не трогать базовый блок Header
-- записывать изменённые файлы по каждой задаче
+- execute only the actions defined by the approved plan's tasks
+- take the run environment from the "Run Environment" section of
+  `goga history path -f fix-collect.md`: the `ENV_NAME=…` prefix, the
+  `--browser-endpoint <address>` / `--name=value` suffix
+- keep the attempt limit: at most 3 per task; after the third failed attempt the task is closed
+  as `failed`, repeats are forbidden
+- apply a changed sentence synchronously to every place: the `Steps:` annotations of the
+  CODEMANIFEST, the string literal in `test_*.py`; a method's sentence — additionally
+  `pages/**` and the `page-<name>.md` usage
+- cache mutation is limited to deleting the stale sentence's file and recreating it with a single
+  non-strict run; never edit the cache by hand
+- run this stage's runs **without** `--strict-mode` (strict is the final run and acceptance)
+- keep the test body linear; no `pytest.skip`/skip markers/`xfail`
+- do not delete existing Routines; do not touch the base Header block
+- record the changed files for every task

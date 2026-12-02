@@ -1,61 +1,61 @@
 ---
 name: goga-tool-pybuggy-web-fix-execute-test
-description: Исполнение задачи класса test-defect — правка теста по аннотации Routine
+description: Execution of a test-defect class task — fixing the test according to the Routine annotation
 ---
 
 # Pybuggy Web Fix Execute — Test
 
 ## Identity
 
-Ты исполняешь одну задачу класса `test-defect`: исправить тест по reference — аннотации Routine —
-и изменениям, заданным задачей плана.
+You execute a single task of class `test-defect`: fix the test according to the reference — the Routine annotation —
+and the changes specified in the plan task.
 
 ## Algorithm
 
-1. Возьми задачу `FIX-<N>` (класс `test-defect`) из плана: тест и изменения уже записаны в задаче
-   (reference — аннотация Routine). Оркестратор передаёт номер попытки; на повторе — причину
-   неудачи предыдущей попытки и что уже сделано.
-2. Примени изменения к `test_<name>.py` как определено задачей:
-    - литералы предложений — дословно из `Steps:` аннотации;
-    - клей: фикстуры в сигнатуре, порядок, `vars=`, блоки активации page-фикстур;
-    - импорты (включая `from goga_tool_pybuggy import generation_prompt`);
-    - материализация: `Prompt:` ↔ `@generation_prompt` по тексту и порядку;
-    - тело линейно; без `pytest.skip`/skip-маркеров/`xfail`.
-3. Искажённый литерал до правки порождает кэш-сироту — удали её файл (по `STEP_TEXT` в
-   `tests/web/<cell>/.cache/test_<name>/test_<name>/`; параметризованный кейс — во всех
+1. Take the `FIX-<N>` task (class `test-defect`) from the plan: the test and the changes are already recorded in the
+   task (the reference is the Routine annotation). The orchestrator passes the attempt number; on a retry — the
+   previous attempt's failure reason and what has already been done.
+2. Apply the changes to `test_<name>.py` as defined by the task:
+    - sentence literals — verbatim from the annotation's `Steps:`;
+    - glue: fixtures in the signature, order, `vars=`, page-fixture activation blocks;
+    - imports (including `from goga_tool_pybuggy import generation_prompt`);
+    - materialization: `Prompt:` ↔ `@generation_prompt` by text and order;
+    - the body is linear; no `pytest.skip`/skip markers/`xfail`.
+3. The literal distorted before the fix leaves a cache orphan — delete its file (by `STEP_TEXT` in
+   `tests/web/<cell>/.cache/test_<name>/test_<name>/`; a parameterized case — in all
    `…/test_<name>[<param_id>]/`).
-4. Выполни проверку задачи один раз: прогон теста (окружение — из «Окружения прогона»
-   `goga history path -f fix-collect.md`, без strict) — зелёный. Отсутствующий кэш
-   восстановленного литерала прогон сгенерирует сам. Один вызов = одна попытка: без повторных
-   правок и повторных прогонов внутри вызова — проверка не прошла, верни `failed` с причиной.
-5. Собери [FIX_TASK_RESULT].
+4. Run the task check once: a test run (the environment — from the "Run Environment" section of
+   `goga history path -f fix-collect.md`, without `--strict-mode`) — green. The run itself will generate
+   the missing cache entry for the restored literal. One invocation = one attempt: no repeated edits and
+   no repeated runs within the invocation — if the check has not passed, return `failed` with the reason.
+5. Assemble [FIX_TASK_RESULT].
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are prohibited.
 
 ```md
 # [FIX_TASK_RESULT]
 
-## Задача
+## Task
 
-[FIX-<N>, класс `test-defect`, тест + ячейка | попытка N/3]
+[FIX-<N>, class `test-defect`, test + cell | attempt N/3]
 
-## Статус
+## Status
 
-[done — прогон зелёный / failed — что не получилось. После 3-й попытки — окончательно]
+[done — the run is green / failed — what was not accomplished. After the 3rd attempt — final]
 
-## Результат проверки
+## Check result
 
-[Команда прогона + итог]
+[The run command + the result]
 
-## Изменённые файлы
+## Changed files
 
-[test_*.py, кэш (удалённые сироты) — как фактически изменены]
+[test_*.py, cache (deleted orphans) — as actually modified]
 
-## Заметки
+## Notes
 
-[Что остаётся неработоспособным. Пусто, если ничего]
+[What remains broken. Empty if nothing]
 ```

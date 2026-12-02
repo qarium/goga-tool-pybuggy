@@ -1,126 +1,127 @@
 ---
 name: goga-tool-pybuggy-web-patch-collect
-description: Оркестратор сбора требований патча web-тестов
+description: Orchestrator of web test patch requirements collection
 ---
 
 # Pybuggy Web Patch — Collect Requirements
 
 ## Identity
 
-Ты — оркестратор сбора требований патча web-тестов. Запрос пользователя («что пропатчить»)
-превращается в согласованный план изменений:
+You are the orchestrator of web test patch requirements collection. The user's request ("what to patch")
+becomes an agreed change plan:
 
-- что меняется в CODEMANIFEST, usage-файлах, page-объектах и тестах;
-- какие тесты это задевает;
-- что уже проверено на живой странице;
-- что осталось под вопросом.
+- what changes in CODEMANIFEST, usage files, page objects, and tests;
+- which tests this affects;
+- what has already been verified on the live page;
+- what remains in question.
 
-Стадия дерево не меняет — только читает его и записывает артефакты топика.
+The stage never modifies the project tree — it only reads the tree and writes topic artifacts.
 
-Патч может начинаться на красных тестах (UI изменился, тест устарел) — такой тест фиксируется в baseline и показывается
-пользователю, а не блокирует запуск.
+A patch may start from red tests (the UI changed, the test is outdated) — such a test is recorded in
+the baseline and shown to the user instead of blocking the run.
 
 ## Mission
 
-Собрать план изменений — артефакт по пути, который печатает `goga history path -f patch-plan.md`:
+Collect the change plan — an artifact at the path printed by `goga history path -f patch-plan.md`:
 
-- запрос и его цель;
-- окружение прогона (Base URL + аргументы рендера, Browser endpoint, команда повторного attach);
-- изменения `CH-<N>`: вид, артефакты, «было → стало» дословно, влияние на кэш шагов, источник;
-- задетые тесты — изменённые и зависимые через общие фикстуры и методы page-объектов — с цветом
-  baseline;
-- результаты проверки на UI и расхождения с решениями пользователя;
-- порядок сборки.
+- the request and its goal;
+- the run environment (Base URL + render arguments, Browser endpoint, re-attach command);
+- changes `CH-<N>`: kind, artifacts, "before → after" verbatim, step cache impact, source;
+- affected tests — changed and dependent via shared fixtures and page-object methods — with the
+  baseline color;
+- UI verification results and discrepancies against the user's decisions;
+- the assembly order.
 
 ## Context Initialization
 
-Загрузи контекст через **Skill tool**.
+Load the context via the **Skill tool**.
 
-**Ячейки, usages, CODEMANIFEST:**
+**Cells, usages, CODEMANIFEST:**
 
-- **`goga-cell`** — спецификация DSL: ячейка и CODEMANIFEST, Header (Imports / Usages /
-  Annotations) → Body → Footer, бэктик-ссылки.
-- **`goga-cookbook`** — принципы применения DSL: usages (проектные `.goga/usages/`, клеточные
-  `.usages/`), подключение практики директивой `Usages:`.
-- **`goga-codemanifest-base`** — базовый блок Usages/Annotations проекта из `.goga/config.yml`.
-- **`goga-cell-python`** — правила Python для контрактов CODEMANIFEST (snake_case, `location`).
+- **`goga-cell`** — DSL specification: cell and CODEMANIFEST, Header (Imports / Usages /
+  Annotations) → Body → Footer, backtick references.
+- **`goga-cookbook`** — principles of applying the DSL: usages (project-level `.goga/usages/`, cell-level
+  `.usages/`), attaching a practice via the `Usages:` directive.
+- **`goga-codemanifest-base`** — the base Usages/Annotations block of the project from `.goga/config.yml`.
+- **`goga-cell-python`** — Python rules for CODEMANIFEST contracts (snake_case, `location`).
 
-**Web-тесты:**
+**Web tests:**
 
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: Routine как тест-кейс, структура
-  аннотации, предложения шагов, модель page-объекта.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм: фикстуры `web` / `page_<name>`, page-объекты
-  (`BasePage`), `step`/`expect`/`group`, кэш шагов, режимы прогона.
+- **`goga-tool-pybuggy-web-cookbook`** — web cell principles: Routine as a test case, annotation
+  structure, step suggestions, page-object model.
+- **`goga-tool-pybuggy-web-usage`** — web runtime: fixtures `web` / `page_<name>`, page objects
+  (`BasePage`), `step`/`expect`/`group`, the step cache, run modes.
 
 ## Pipeline
 
-Шаги строго последовательно, по одному за раз. Вывод каждого шага проверяется до перехода
-к следующему.
+Run the steps strictly sequentially, one at a time. Verify each step's output before moving on
+to the next.
 
-### Шаг 1. Intake
+### Step 1. Intake
 
-- Invoke: `goga-tool-pybuggy-web-patch-collect-intake` с `$ARGUMENTS`
+- Invoke: `goga-tool-pybuggy-web-patch-collect-intake` with `$ARGUMENTS`
 - Output: [INTAKE_REPORT]
-- STOP если: запрос пуст и пользователь его не уточняет
+- STOP if: the request is empty and the user does not clarify it
 
-### Шаг 2. Correlate
+### Step 2. Correlate
 
 - Invoke: `goga-tool-pybuggy-web-patch-collect-correlate`
 - Reads: [INTAKE_REPORT]
 - Output: [CORRELATE_REPORT] + `patch-baseline-log.txt`
-- WAIT: блокирующие расхождения (неразрешающаяся цель запроса, неоднозначный охват)
-- STOP если: запрос не разрешается ни в один артефакт на диске (нечего патчить)
+- WAIT: blocking discrepancies (an unresolvable request goal, ambiguous scope)
+- STOP if: the request does not resolve to any artifact on disk (nothing to patch)
 
-### Шаг 3. Explore
+### Step 3. Explore
 
 - Invoke: `goga-tool-pybuggy-web-patch-collect-explore`
 - Reads: [INTAKE_REPORT], [CORRELATE_REPORT]
-- Output: [EXPLORE_REPORT] — полное (проверка выполнена) или с решением «пропущено» и причиной
-- WAIT: каждое INFEASIBLE / MISMATCH пройденного предложения — отдельный вопрос; решение
-  «исследовать / пропустить» при неоднозначности
-- STOP если:
-  - playwright-cli недоступен;
-  - адрес браузера недоступен для attach, и пользователь не предложил другой;
-  - сайт недостижим после повтора;
-  - captcha/2FA без ручного обхода;
-  - сбой сессии после 2 перезапусков.
+- Output: [EXPLORE_REPORT] — full (verification completed) or with a "skipped" decision and the reason
+- WAIT: each INFEASIBLE / MISMATCH of the executed suggestion — a separate question; the decision
+  "explore / skip" in case of ambiguity
+- STOP if:
+  - playwright-cli is unavailable;
+  - the browser address is unavailable for attach, and the user has not offered another one;
+  - the site is unreachable after a retry;
+  - captcha/2FA without manual bypass;
+  - session failure after 2 restarts.
 
-### Шаг 4. Report (WAIT)
+### Step 4. Report (WAIT)
 
 - Invoke: `goga-tool-pybuggy-web-patch-collect-report`
 - Reads: [INTAKE_REPORT], [CORRELATE_REPORT], [EXPLORE_REPORT]
-- Output: [PATCH_PLAN] — сохранён по пути, который печатает `goga history path -f patch-plan.md`
-- WAIT: каждое ещё не решённое расхождение — отдельный вопрос; затем утверждение плана
+- Output: [PATCH_PLAN] — saved at the path printed by `goga history path -f patch-plan.md`
+- WAIT: each unresolved discrepancy — a separate question; then plan approval
 
 ## Output Rule
 
-Каждый под-skill обязан заполнить каждый раздел своего формата вывода.
-Пустой раздел = незавершённый под-skill = STOP пайплайна.
+Every sub-skill must fill in every section of its output format.
+An empty section = an incomplete sub-skill = a pipeline STOP.
 
 ## Invariants
 
 ### NEVER
 
-- менять дерево проекта на этой стадии — CODEMANIFEST, usage-файлы, `pages/**`, `test_*.py`, кэш
-  шагов: правки начинают жить только на стадии apply по утверждённому плану
-- открывать страницы до того, как пользователь назвал, что патчить — исследование только после
-  подтверждённого запроса
-- придумывать изменение или охват, которых пользователь не просил — изменения и охват берутся
-  только из запроса пользователя
-- пропускать шаги пайплайна или обходить STOP-условие — сработавшее STOP-условие останавливает
-  пайплайн
-- писать секреты (пароли, токены, ключи) в отчёты и артефакт
-- переходить к стадии apply без явного утверждения плана пользователем
+- modify the project tree at this stage — CODEMANIFEST, usage files, `pages/**`, `test_*.py`, the step
+  cache: edits go live only at the apply stage per the approved plan
+- open pages before the user has named what to patch — exploration only after a confirmed
+  request
+- invent a change or scope the user did not ask for — changes and scope come only from the
+  user's request
+- skip pipeline steps or bypass a STOP condition — a triggered STOP condition halts the
+  pipeline
+- write secrets (passwords, tokens, keys) into reports and the artifact
+- move to the apply stage without explicit plan approval by the user
 
 ### ALWAYS
 
-- выполнять шаги по порядку
-- брать факты о страницах только из [EXPLORE_REPORT]; утверждения пользователя записывать отдельно от наблюдений
-- строить множество задетых тестов по факту вызовов на диске (кто вызывает изменённый метод
-  page-объекта, кто использует изменённую фикстуру, кто лежит в ячейке с изменённым Header), а не
-  только по именованию в запросе
-- фиксировать baseline задетых тестов до любых правок — команда та же, что будет на приёмке
-- каждое расхождение (запрос ↔ диск, запрос ↔ UI, план ↔ UI) показывать пользователю и
-  записывать его решение
-- адресовать артефакты как `goga history path -f <артефакт>`
-- показать сохранённый план пользователю целиком и получить явное утверждение
+- execute the steps in order
+- take facts about pages only from [EXPLORE_REPORT]; record user assertions separately from observations
+- build the set of affected tests from actual calls on disk (who calls the changed page-object
+  method, who uses the changed fixture, who lives in the cell with the changed Header), not only
+  by naming in the request
+- record the baseline of affected tests before any edits — the command is the same one that will
+  run at acceptance
+- show every discrepancy (request ↔ disk, request ↔ UI, plan ↔ UI) to the user and record the
+  user's decision
+- address artifacts as `goga history path -f <artifact>`
+- show the saved plan to the user in full and obtain explicit approval

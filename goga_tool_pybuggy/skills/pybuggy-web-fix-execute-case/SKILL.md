@@ -1,65 +1,65 @@
 ---
 name: goga-tool-pybuggy-web-fix-execute-case
-description: Исполнение задачи класса case-defect — исправление аннотации Routine и теста
+description: Execution of a case-defect class task — fixing the Routine annotation and the test
 ---
 
 # Pybuggy Web Fix Execute — Case
 
 ## Identity
 
-Ты исполняешь одну задачу класса `case-defect`: исправить аннотацию Routine (reference) и тест
-по изменениям, заданным задачей плана.
+You execute a single task of class `case-defect`: fix the Routine annotation (the reference) and the test
+according to the changes specified in the plan task.
 
 ## Algorithm
 
-1. Возьми задачу `FIX-<N>` (класс `case-defect`) из плана: ячейка, противоречие аннотации и
-   изменения уже записаны в задаче. Оркестратор передаёт номер попытки; на повторе — причину
-   неудачи предыдущей попытки и что уже сделано.
-2. Исполни шаги задачи в порядке:
-    1. **Routine**: переписать затронутые разделы аннотации под текущий контракт (наблюдения
-       эксплора анализа, usage `page-<name>.md`); правила структуры — как у drift-задач:
-       Purpose → `Precondition:` → (`Data:`) → (`Prompt:`) → `Steps:` → (`Use …`), пустая строка
-       между разделами; одно действие на предложение; адресация видимыми именами.
-    2. **Тест**: обновить `test_<name>.py` по исправленной аннотации — литералы дословно, клей,
-       материализация.
-    3. **Кэш**: удалить файлы кэша изменённых предложений (по `STEP_TEXT`; параметризованные
-       кейсы — во всех `…/test_<name>[<param_id>]/`).
-    4. **Прогон 1 (генерация)** — команда по окружению из «Окружения прогона»
-       `goga history path -f fix-collect.md`, без `--strict-mode`.
-    5. **Прогон 2 (повтор)** — та же команда.
-3. Выполни проверки задачи: `goga lint` ячейки; оба прогона зелёные; кэш изменённых предложений
-   пересоздан.
-4. Один вызов = одна попытка: проверки выполняются ровно один раз, без внутренних повторов —
-   проверка не прошла, верни `failed` с причиной.
-5. `done` — только если все проверки прошли.
-6. Собери [FIX_TASK_RESULT].
+1. Take the `FIX-<N>` task (class `case-defect`) from the plan: the cell, the annotation contradiction, and
+   the changes are already recorded in the task. The orchestrator passes the attempt number; on a retry —
+   the previous attempt's failure reason and what has already been done.
+2. Execute the task steps in order:
+    1. **Routine**: rewrite the affected sections of the annotation to match the current contract (the explore
+       observations of the analysis, the usage `page-<name>.md`); the structure rules are the same as for
+       drift tasks: Purpose → `Precondition:` → (`Data:`) → (`Prompt:`) → `Steps:` → (`Use …`), a blank
+       line between sections; one action per sentence; addressing by visible names.
+    2. **Test**: update `test_<name>.py` according to the corrected annotation — literals verbatim, glue,
+       materialization.
+    3. **Cache**: delete the cache files of the changed sentences (keyed by `STEP_TEXT`; parameterized
+       cases — in all `…/test_<name>[<param_id>]/`).
+    4. **Run 1 (generation)** — the command per the environment from the "Run Environment" section of
+       `goga history path -f fix-collect.md`, without `--strict-mode`.
+    5. **Run 2 (repeat)** — the same command.
+3. Run the task checks: `goga lint` of the cell; both runs green; the cache of the changed sentences
+   recreated.
+4. One invocation = one attempt: the checks are executed exactly once, with no internal repeats — if a
+   check has not passed, return `failed` with the reason.
+5. `done` — only if all checks have passed.
+6. Assemble [FIX_TASK_RESULT].
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are prohibited.
 
 ```md
 # [FIX_TASK_RESULT]
 
-## Задача
+## Task
 
-[FIX-<N>, класс `case-defect`, ячейка | попытка N/3]
+[FIX-<N>, class `case-defect`, cell | attempt N/3]
 
-## Статус
+## Status
 
-[done — все проверки прошли / failed — какая проверка и почему. После 3-й попытки — окончательно]
+[done — all checks passed / failed — which check and why. After the 3rd attempt — final]
 
-## Результат проверки
+## Check result
 
-[Итог `goga lint`; команда прогона 1 и итог; команда прогона 2 и итог; сверка `STEP_TEXT`]
+[`goga lint` result; the run 1 command and its result; the run 2 command and its result; the `STEP_TEXT` verification]
 
-## Изменённые файлы
+## Changed files
 
-[CODEMANIFEST, test_*.py, usage, кэш — как фактически изменены]
+[CODEMANIFEST, test_*.py, usage, cache — as actually modified]
 
-## Заметки
+## Notes
 
-[Что остаётся неработоспособным. Пусто, если ничего]
+[what is still broken. Leave empty if nothing]
 ```

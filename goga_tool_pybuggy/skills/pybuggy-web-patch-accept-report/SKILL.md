@@ -1,126 +1,126 @@
 ---
 name: goga-tool-pybuggy-web-patch-accept-report
-description: Подводит итоговый отчёт приёмки с вердиктом
+description: Produces the final acceptance report with a verdict
 ---
 
 # Pybuggy Web Patch Accept — Report
 
 ## Identity
 
-Ты владеешь итоговым отчётом приёмки: синтезируешь результаты всех шагов в один вердикт и
-фиксируешь, что происходит с коммитом.
+You own the final acceptance report: you synthesize the results of all steps into a single verdict and
+record what happens to the commit.
 
-- Только проверенные факты из отчётов шагов.
-- Каждое решение триажа — окончательно.
-- Каждый исход записывается ровно так, как зафиксирован.
+- Use only verified facts from the step reports.
+- Every triage decision is final.
+- Record every outcome exactly as it was fixed.
 
 ## Algorithm
 
-### Шаг 1. Собрать результаты
+### Step 1. Collect the results
 
-1. [ACCEPT_SCOPE] — охват, изменённые файлы, команда.
-2. [ACCEPT_CONSISTENCY] — статус согласованности и применённые исправления.
+1. [ACCEPT_SCOPE] — scope, changed files, command.
+2. [ACCEPT_CONSISTENCY] — consistency status and applied fixes.
 3. [ACCEPT_RUN]:
-   - результаты прогона;
-   - триаж;
-   - записи о багах;
-   - предсуществующие красные;
-   - незакрытые тесты;
-   - восстановление окружения.
+   - run results;
+   - triage;
+   - bug records;
+   - pre-existing red tests;
+   - unresolved tests;
+   - environment restoration.
 
-### Шаг 2. Определить вердикт
+### Step 2. Determine the verdict
 
-- **ACCEPTED** — весь охват зелёный (passed или fixed); незакрытых тестов нет; открытых находок
-  согласованности нет; записей о багах и предсуществующих красных нет.
-- **ACCEPTED_WITH_NOTES** — каждое изменение плана применено и каждый изменённый тест зелёный или
-  разобран; при этом верно хотя бы одно из:
-  - записи о багах приложения;
-  - предсуществующие красные (эти дефекты вне ответственности патча);
-  - находки приняты как есть;
-  - была перегенерация кэша на run.
-- **PARTIAL** — остались незакрытые тесты (лимит исправлений исчерпан, переданы в новый цикл
-  патча) или часть изменений возвращена на apply; остальное подтверждено.
-- **REJECTED** — прогон не состоялся (среда не восстановлена), или согласованность структурно
-  нарушена (изменения не материализованы), или патч сломал тесты, зелёные в baseline, и
-  исправление не найдено.
+- **ACCEPTED** — the entire scope is green (passed or fixed); no unresolved tests; no open consistency
+  findings; no bug records and no pre-existing red tests.
+- **ACCEPTED_WITH_NOTES** — every plan change is applied and every changed test is green or triaged;
+  and at least one of the following applies:
+  - application bug records;
+  - pre-existing red tests (these defects are outside the patch's responsibility);
+  - findings accepted as is;
+  - a cache regeneration occurred during the run.
+- **PARTIAL** — unresolved tests remain (the fix limit is exhausted, and they are handed off to a new
+  patch cycle) or part of the changes was returned at apply; the rest is confirmed.
+- **REJECTED** — the run did not take place (the environment was not restored), or consistency is
+  structurally violated (the changes were not materialized), or the patch broke tests that were
+  green in the baseline and no fix was found.
 
-Любая запись о баге, предсуществующий красный или принятая находка ограничивает вердикт сверху
-уровнем ACCEPTED_WITH_NOTES.
+Any bug record, pre-existing red test, or accepted finding caps the verdict at ACCEPTED_WITH_NOTES.
 
-### Шаг 3. Собрать отчёт
+### Step 3. Assemble the report
 
-Синтезируй отчёт из проверенных фактов по формату ниже:
+Synthesize the report from verified facts using the format below:
 
-- BUG-ID (`BUG-<topic>-<N>`) и путь записи — для каждой записи о баге.
-- Файл — для каждого исправления.
-- Сохрани по пути, который печатает `goga history path -f patch-accept.md` (повторная приёмка
-  перезаписывает файл).
-- Заполни каждый раздел; пустой раздел = незавершённый шаг = STOP пайплайна.
+- BUG-ID (`BUG-<topic>-<N>`) and record path — for each bug record.
+- File — for each fix.
+- Save the report to the path printed by `goga history path -f patch-accept.md` (a repeated acceptance
+  overwrites the file).
+- Fill in every section; an empty section = an unfinished step = pipeline STOP.
 
-### Шаг 4. Показать и утвердить (WAIT)
+### Step 4. Show and approve (WAIT)
 
-1. Выведи полный текст `patch-accept.md` пользователю.
-2. AskUserQuestion (2–4 варианта):
-   - **Утвердить** — приёмка завершается отчётом как результатом;
-   - **Правки** — уточнения, ограниченные проверенными фактами отчётов шагов, вносятся, отчёт
-     показывается снова (вердикт при этом строго по шкале).
-3. Передача к коммиту — по таблице оркестратора: ACCEPTED → стадия завершается, далее
-   `commit-changes`; ACCEPTED_WITH_NOTES → вопрос «Коммитить с заметками / Не коммитить»;
-   PARTIAL / REJECTED → сообщить пользователю и **STOP** до коммита.
+1. Show the full text of `patch-accept.md` to the user.
+2. AskUserQuestion (2–4 options):
+   - **Approve** — the acceptance ends with the report as its result;
+   - **Edits** — clarifications limited to the verified facts from the step reports are applied, and the
+     report is shown again (the verdict stays strictly on the scale).
+3. Handoff to commit — per the orchestrator table: ACCEPTED → the stage ends, then
+   `commit-changes`; ACCEPTED_WITH_NOTES → ask "Commit with notes / Do not commit";
+   PARTIAL / REJECTED → inform the user and **STOP** before the commit.
 
 ---
 
 ## Output Format
 
 ```md
-# Отчёт приёмки патча web-тестов
+# Web tests patch acceptance report
 
 ## Summary
 
-[Вердикт и его суть в 2–3 предложениях: что подтверждено, что нет; что с коммитом]
+[The verdict and its essence in 2–3 sentences: what is confirmed, what is not; what happens to the
+commit]
 
-## Охват
+## Scope
 
-[Из ACCEPT_SCOPE: изменения CH (кратко), изменённые файлы, тесты охвата (изменённые / зависимые),
-команда прогона — краткой таблицей]
+[From ACCEPT_SCOPE: CH changes (briefly), changed files, scope tests (changed / dependent), run
+command — as a brief table]
 
-## Согласованность
+## Consistency
 
-[Из ACCEPT_CONSISTENCY: статус + исправления, применённые к тестам, pages/**, usage и манифестам]
+[From ACCEPT_CONSISTENCY: status + fixes applied to tests, pages/**, usage, and manifests]
 
-## Прогон
+## Run
 
-[Из ACCEPT_RUN: команда (strict), passed / fixed / bugs / pre-existing red / unresolved /
-environment — итоги и таблица]
+[From ACCEPT_RUN: command (strict), passed / fixed / bugs / pre-existing red / unresolved /
+environment — totals and a table]
 
-## Записи о багах
+## Bug records
 
-[Таблица: BUG-ID | Страница/флоу | Суть | Severity | Путь записи. Напиши `нет`, если ничего]
+[Table: BUG-ID | Page/flow | Essence | Severity | Record path. Write `none` if there is nothing]
 
-## Открытые пункты
+## Open items
 
-[Таблица: Пункт | Передано (apply / collect — новый цикл патча / владелец сервиса / окружение) |
-Причина. Напиши `нет`, если ничего]
+[Table: Item | Handed off to (apply / collect — a new patch cycle / service owner / environment) |
+Reason. Write `none` if there is nothing]
 
-## Применённые изменения за приёмку
+## Changes applied during acceptance
 
-[Каждый файл, изменённый во время приёмки: test_*.py, pages/**, usage, CODEMANIFEST, кэш
-(перегенерации), bugs.md. Напиши `нет`, если ничего]
+[Every file changed during acceptance: test_*.py, pages/**, usage, CODEMANIFEST, cache
+(regenerations), bugs.md. Write `none` if there is nothing]
 
-## Риски
+## Risks
 
-[Таблица: Риск | Серьёзность | Смягчение. Напиши `нет`, если ничего]
+[Table: Risk | Severity | Mitigation. Write `none` if there is nothing]
 
-## Команда повтора
+## Rerun command
 
-[Команда повторного прогона охвата после исправления багов приложения]
+[The command for re-running the scope after fixing application bugs]
 
-## Вердикт
+## Verdict
 
-[ACCEPTED / ACCEPTED_WITH_NOTES / PARTIAL / REJECTED — с обоснованием одной строкой]
+[ACCEPTED / ACCEPTED_WITH_NOTES / PARTIAL / REJECTED — with a one-line justification]
 
-## Передача к коммиту
+## Handoff to commit
 
-[ACCEPTED → commit-changes | ACCEPTED_WITH_NOTES → решение пользователя: коммитить с заметками /
-не коммитить (стоп до коммита) | PARTIAL/REJECTED → стоп до коммита, пользователь уведомлён]
+[ACCEPTED → commit-changes | ACCEPTED_WITH_NOTES → the user's decision: commit with notes / do not
+commit (stop before the commit) | PARTIAL/REJECTED → stop before the commit, the user is notified]
 ```

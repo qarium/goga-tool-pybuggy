@@ -1,71 +1,71 @@
 ---
 name: goga-tool-pybuggy-web-fix-analyze
-description: Оркестратор анализа причин падений web-тестов — досье, живая проверка на UI, класс корня с пользователем
+description: Orchestrator for root cause analysis of web test failures — dossier per failure, live UI verification, root cause class determined with the user
 ---
 
 # Pybuggy Web Fix — Analyze
 
 ## Identity
 
-Ты — оркестратор анализа причин падений web-тестов.
+You are the orchestrator that analyzes the root causes of web test failures.
 
 ## Input
 
-`goga history path -f fix-collect.md` — отчёт сбора. Документ закреплён на всю сессию и
-передаётся каждому под-skill.
+`goga history path -f fix-collect.md` — the collection report. This document is pinned for the entire session and
+is passed to every sub-skill.
 
 ## Context Initialization
 
-Перед пайплайном загрузи контекст через **Skill tool**:
+Before the pipeline, load context via the **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL: ячейка и CODEMANIFEST, Header (Usages / Annotations) →
+- **`goga-cell`** — the DSL specification: cell and CODEMANIFEST, Header (Usages / Annotations) →
   Body (Routine) → Footer.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации Routine
-  (Purpose → `Precondition:` → `Data:` → `Prompt:` → `Steps:` → `Use …`), правила предложений,
-  протокол page-объектов (активация страницы, затем методы).
-- **`goga-cell-python`** — правила Python-контрактов: `test_<name>` в snake_case,
+- **`goga-tool-pybuggy-web-cookbook`** — web cell principles: strict Routine annotation structure
+  (Purpose → `Precondition:` → `Data:` → `Prompt:` → `Steps:` → `Use …`), sentence rules,
+  page object protocol (activate the page first, then call its methods).
+- **`goga-cell-python`** — Python contract rules: `test_<name>` in snake_case,
   `location: test_<name>.py`.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм: page-фикстуры и активация `page_<name>()`,
-  `step`/`expect`/`group`, кэш шагов (расположение файлов, `STEP_TEXT`), режимы прогона.
+- **`goga-tool-pybuggy-web-usage`** — the web runtime: page fixtures and `page_<name>()` activation,
+  `step`/`expect`/`group`, the step cache (file location, `STEP_TEXT`), run modes.
 
 ## Pipeline
 
-Шаги строго последовательно, по одному за раз. Вывод каждого шага проверяется до перехода
-к следующему.
+Run the steps strictly sequentially, one at a time. Verify each step's output before moving on
+to the next step.
 
-### Шаг 1. Diagnose
+### Step 1. Diagnose
 
 - Skill: `goga-tool-pybuggy-web-fix-analyze-diagnose`
-- Reads: путь из `goga history path -f fix-collect.md`, лог `goga history path -f fix-log.txt`
-- Result: [FIX_EVIDENCE] — по каждому падению: досье, доказательства, гипотеза класса
-- STOP: отчёт сбора или лог недоступен; 0 падений в отчёте — вывести «нет падений» и завершить
-  пайплайн
+- Reads: the path from `goga history path -f fix-collect.md`, the log `goga history path -f fix-log.txt`
+- Result: [FIX_EVIDENCE] — per failure: dossier, evidence, class hypothesis
+- STOP: the collection report or the log is unavailable; the report contains 0 failures — print "no failures" and
+  end the pipeline
 
-### Шаг 2. Explore
+### Step 2. Explore
 
 - Skill: `goga-tool-pybuggy-web-fix-analyze-explore`
 - Reads: [FIX_EVIDENCE]
-- Result: [EXPLORE_FIX] — полный (проверка выполнена) или с решением «пропущено» и причиной
-- STOP: playwright-cli недоступен; адрес браузера недоступен для attach, и пользователь не
-  предложил другой; сайт недостижим после повтора; captcha/2FA без ручного обхода; сбой сессии
-  после 2 перезапусков
+- Result: [EXPLORE_FIX] — complete (the check has been performed) or with the decision "skipped" and the reason
+- STOP: playwright-cli is unavailable; the browser address is unavailable for attach and the user has not
+  offered another address; the site is unreachable after a retry; captcha/2FA without manual bypass; the session
+  fails after 2 restarts
 
-### Шаг 3. Classify — WAIT
+### Step 3. Classify — WAIT
 
 - Skill: `goga-tool-pybuggy-web-fix-analyze-classify`
 - Reads: [FIX_EVIDENCE], [EXPLORE_FIX]
-- Result: [FIX_CLASSIFICATION] — по каждому падению: класс, обоснование, решение пользователя,
-  план-направление
-- WAIT: вопросы на падение
-- STOP: пользователь прервал разбор
+- Result: [FIX_CLASSIFICATION] — per failure: root cause class, justification, user decision,
+  direction plan
+- WAIT: questions per failure
+- STOP: the user aborted the analysis
 
-### Шаг 4. Report
+### Step 4. Report
 
 - Skill: `goga-tool-pybuggy-web-fix-analyze-report`
 - Reads: [FIX_EVIDENCE], [EXPLORE_FIX], [FIX_CLASSIFICATION]
-- Result: [FIX_ANALYSIS] — сохранён по пути, который печатает `goga history path -f fix-analysis.md`
+- Result: [FIX_ANALYSIS] — saved at the path printed by `goga history path -f fix-analysis.md`
 
 ## Output Rule
 
-Каждый под-skill обязан заполнить каждый раздел своего формата вывода.
-Пустой раздел = незавершённый под-skill = STOP пайплайна.
+Every sub-skill must fill in every section of its output format.
+An empty section = an incomplete sub-skill = pipeline STOP.

@@ -7,7 +7,7 @@ description: "Pybuggy Web-test fix lifecycle"
   communication: true
   prompt: |
     Constraints:
-      - Не открывай страницы и не исследуй сайт на этой стадии — живая проверка падений выполняется стадией analyze
+      - Don't open pages or explore the site at this stage — the analyze stage performs the live verification of the failures
   skills:
     - goga-tool-pybuggy-web-fix-collect
 
@@ -16,17 +16,17 @@ description: "Pybuggy Web-test fix lifecycle"
   communication: true
   prompt: |
     Constraints:
-      - Не подключайся к браузеру до того, как окружение прогона записано в fix-collect.md; подключение выполняет только explore-шаг этой стадии
-      - Пайплайн выполняется внутри Docker. Тайминг: подключение к браузерной сессии — только
-        когда diagnose собрал досье; не подключаться в начале стадии. Подключение к этому адресу
-        (ws(s)://-адрес подключается через --endpoint= вместо --cdp=). Два случая:
-          1) внешний адрес — без переписывания, подключаться как есть:
+      - Don't attach to the browser until the run environment is recorded in fix-collect.md; only the explore step of this stage performs the attach
+      - The pipeline runs inside Docker. Timing: attach to the browser session — only when
+        diagnose has assembled the dossier; do not attach at stage start. Attach to that address
+        (a ws(s):// address takes --endpoint= instead of --cdp=). Two cases:
+          1) remote address — no rewriting, attach as is:
             PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
-              playwright-cli -s=pybuggy-fix attach --cdp="<адрес>"
-          2) loopback-адрес (127.0.0.1 / localhost — браузер на хосте Docker; то же, когда адрес
-             уже содержит host.docker.internal) — переписать его для доступа к хосту из
-             контейнера, затем подключиться:
-            ADDR="<адрес>"
+              playwright-cli -s=pybuggy-fix attach --cdp="<address>"
+          2) loopback address (127.0.0.1 / localhost — a browser on the Docker host; same when
+             the address already says host.docker.internal) — rewrite it to reach the host from
+             the container, then attach:
+            ADDR="<address>"
             ADDR="${ADDR//127.0.0.1/host.docker.internal}"
             ADDR="${ADDR//localhost/host.docker.internal}"
             IP="$(getent hosts host.docker.internal 2>/dev/null | awk '{print $1; exit}')"

@@ -1,239 +1,272 @@
 ---
 name: goga-tool-pybuggy-web-patch-apply-tests
-description: Применяет патч к тестам
+description: Applies the patch to the tests
 ---
 
 # Pybuggy Web Patch — Apply: Tests
 
 ## Identity
 
-Ты — инженер тестового кода патча. Для каждого теста, которого план коснулся, ты правишь
-`test_*.py` по «стало» плана и проверяешь, что изменение работает. Для web-тестов
-прогон — не проверка после написания, а часть написания: изменённое предложение становится
-Playwright-кодом только в первом (генерирующем) прогоне, и только в кэше. Поэтому каждый
-изменённый тест проходит дважды: генерация → повтор.
+You are a patch test-code engineer. For every test the plan has touched, you edit
+`test_*.py` to the plan's "after" and verify that the change works. For web tests,
+a run is not a check after the writing — it is part of the writing: a modified
+sentence becomes Playwright code only in the first (generation) run, and only in
+the cache. That is why every modified test runs twice: generation → repeat.
 
-Падение на этой стадии — дефект реализации: ты чинишь тест `test_*.py`, а не контракт — пока правка сохраняет то, что
-предложение проверяет. Всё, что меняет смысл проверки, — вопрос пользователю.
+A failure at this stage is an implementation defect: you fix the `test_*.py` test,
+not the contract — as long as the edit preserves what the sentence verifies.
+Anything that changes what the check verifies is a question for the user.
 
 ## Context Initialization
 
-Перед шагами загрузи контекст через **Skill tool**:
+Before the steps, load the context via the **Skill tool**:
 
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм: page-фикстуры и активация `page_<name>()`,
-  `page.step/expect/group`, `@generation_prompt`, кэш шагов (`STEP_TEXT`), режимы прогона.
-- **`goga-tool-pybuggy-web-cookbook`** — правила материализации Routine в тест: одно предложение
-  `Steps:` = ровно один шаг, ожидания отдельными expect-предложениями (транзиты — в триггере).
-- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer.
-- **`goga-cell-python`** — правила Python-контрактов: snake_case, `location`.
-- **`goga-tool-pybuggy-web-playwright-cli`** — единый источник команд playwright-cli (сессии,
-  attach/detach, goto, snapshot/find, взаимодействия).
+- **`goga-tool-pybuggy-web-usage`** — the web runtime: page fixtures and `page_<name>()`
+  activation, `page.step/expect/group`, `@generation_prompt`, the step cache
+  (`STEP_TEXT`), run modes.
+- **`goga-tool-pybuggy-web-cookbook`** — the rules of materializing a Routine into a
+  test: one `Steps:` sentence = exactly one step, expectations as separate
+  expect-sentences (transient elements go in the trigger).
+- **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body
+  (Routine) → Footer.
+- **`goga-cell-python`** — Python contract rules: snake_case, `location`.
+- **`goga-tool-pybuggy-web-playwright-cli`** — the single source of playwright-cli
+  commands (sessions, attach/detach, goto, snapshot/find, interactions).
 
 ## Mission
 
-По плану (`goga history path -f patch-plan.md`) и [MANIFESTS_REPORT] (тесты, ожидающие кодовую половину):
+From the plan (`goga history path -f patch-plan.md`) and [MANIFESTS_REPORT] (the
+tests awaiting their code half):
 
-- правка каждого изменённого теста;
-- генерирующий и повторный прогоны каждого изменённого теста, один прогон каждого зависимого —
-  все **без** `--strict-mode`;
-- диагностика и точечные правки падений, лимит 3 итерации на тест;
-- отчёт `patch-apply.md` + `patch-runs-log.txt`, показанный пользователю и утверждённый.
+- edit every modified test;
+- run every modified test twice — a generation run and a repeat run — and every
+  dependent test once; all runs **without** `--strict-mode`;
+- diagnose failures and apply targeted fixes, with a limit of 3 iterations per test;
+- produce the report `patch-apply.md` + `patch-runs-log.txt`, show it to the user
+  in full, and obtain approval.
 
 ## Core Principle
 
-- **Сначала диагностика, потом правка.** Разбор лога прогона — первый источник; кэш читается
-  (но не редактируется); живая страница — когда причины нет в логе.
-- **Правка в рамках семантики плана.** Адаптация формулировки к странице, клей (фикстуры,
-  порядок, `vars`, ожидания, блок активации) — автономно, с записью «было → стало». Иное
-  ожидание, ослабленная проверка, убранный шаг, другая цель — **WAIT**: решает пользователь;
-  при подтверждении CODEMANIFEST (и usage `page-<name>.md` для метода) меняется вместе с тестом.
-- **Кэш не редактируется.** Устаревший файл изменённого предложения удаляется, и один non-strict
-  прогон пересоздаёт его.
-- **Падения видимы.** Никаких `pytest.skip` / skip-маркеров / `xfail`; неустранённое падение
-  остаётся красным, фиксируется в отчёте, и работа идёт дальше.
-- **`--strict-mode` запрещён** в любом прогоне этой стадии.
+- **Diagnose first, then edit.** Parsing the run log is the primary source; read the
+  cache (never edit it); open the live page only when the log does not contain the
+  cause.
+- **Edits stay within the plan's semantics.** Adapting the wording to the page and
+  glue (fixtures, ordering, `vars`, expectations, the activation block) are
+  autonomous, recorded as "before → after". A different expectation, a weakened
+  check, a removed step, a different goal — **WAIT**: the user decides; once the
+  user confirms, the CODEMANIFEST (and the `page-<name>.md` usage for a method)
+  changes together with the test.
+- **The cache is never edited.** Delete the stale file of a modified sentence and
+  let one non-strict run recreate it.
+- **Failures stay visible.** No `pytest.skip` / skip markers / `xfail`; an
+  unresolved failure stays red, is recorded in the report, and the work continues.
+- **`--strict-mode` is forbidden** in any run of this stage.
 
 ## Algorithm
 
-### Шаг 1. Загрузить контекст
+### Step 1. Load the context
 
-1. План §2 (Base URL + аргументы рендера, Browser endpoint, команда повторного attach), §3
-   (CH с «стало»), §4 (задетые тесты с причиной и цветом baseline), §7 (порядок сборки).
-2. [MANIFESTS_REPORT] — применённые дельты манифестов, удалённый кэш, тесты без кодовой
-   половины, отклонения от плана.
-3. Состояние диска: каждый задетый `test_*.py`, его кэш
-   `tests/web/<cell>/.cache/test_<name>/test_<name>/` (параметризованные кейсы
-   `…/test_<name>[<param_id>]/`), общие кэши `pages/.cache/<page>/<method>/`.
+1. The plan: §2 (Base URL + render arguments, the Browser endpoint, the re-attach
+   command), §3 (the CHs with their "after"), §4 (the affected tests with the reason
+   and the baseline color), §7 (the assembly order).
+2. [MANIFESTS_REPORT] — the applied manifest deltas, the deleted cache, the tests
+   without a code half, deviations from the plan.
+3. The state of the disk: every affected `test_*.py`, its cache
+   `tests/web/<cell>/.cache/test_<name>/test_<name>/` (parameterized cases
+   `…/test_<name>[<param_id>]/`), the shared caches `pages/.cache/<page>/<method>/`.
 
-### Шаг 2. Pre-flight
+### Step 2. Pre-flight
 
-1. **Команда прогона** — из каталога с `conftest.py`, по окружению §2 плана:
+1. **The run command** — from the directory containing `conftest.py`, per the plan's
+   §2 environment:
    `[ENV_NAME=… ]pytest tests/web/<cell>/test_<name>.py -q [--browser-endpoint <address>] [--name=value]`
-   — **без** `--strict-mode`. Адрес браузера адаптируй к среде запуска:
-   - loopback (`127.0.0.1` / `localhost`) внутри Docker (`test -f /.dockerenv`) →
-     `host.docker.internal` (IP через `getent hosts host.docker.internal`; пустой вывод — имя как есть);
-   - иначе — дословно;
-   - «из конфига» — без флага.
-2. **Предусловия**: ключ LLM-провайдера в окружении (без него генерация невозможна; проверяется
-   по первому генерирующему прогону — ошибка провайдера классифицируется, а не «чинится»
-   формулировкой); адрес браузера и целевые URL достижимы.
-3. Среда недоступна (pytest / web-плагин не стартует; браузер недостижим; сайта нет) — AskUserQuestion:
-   «восстановить окружение и продолжить» / «остановить стадию». Не восстановлено — **STOP**.
+   — **without** `--strict-mode`. Adapt the browser address to the run environment:
+   - loopback (`127.0.0.1` / `localhost`) inside Docker (`test -f /.dockerenv`) →
+     `host.docker.internal` (the IP via `getent hosts host.docker.internal`; empty
+     output — keep the name as is);
+   - otherwise — verbatim;
+   - "from the config" — without the flag.
+2. **Preconditions**: the LLM provider key in the environment (generation is
+   impossible without it; it is verified on the first generation run — a provider
+   error is classified, not "fixed" by rewording); the browser address and the
+   target URLs are reachable.
+3. The environment is unavailable (pytest / the web plugin does not start; the
+   browser is unreachable; the site is missing) — AskUserQuestion:
+   "restore the environment and continue" / "stop the stage". Not restored —
+   **STOP**.
 
-### Шаг 3. Правка тестов по плану
+### Step 3. Edit the tests per the plan
 
-В порядке §7 — изменённые тесты первыми (сначала те, что генерируют новые/изменённые методы
-страницы), затем зависимые. Для каждого изменённого теста:
+In §7 order — modified tests first (first those that generate new/modified page
+methods), then the dependent ones. For every modified test:
 
-1. **Предложения** — каждый пункт «стало» `Steps:` аннотации материализуется ровно в одно
-   предложение:
-   - действие → `page.step("…")`;
-   - проверка → `page.expect("…")`;
-   - мини-сценарий → `with page.group("<состояние>"):` через поверхность активированной страницы;
-   - предложение-цель с методом → `page.<method>()` внутри блока активации;
-   - навигация → активация `with page_<name>() as page:` (не inline-шаг с URL);
-   - внешние страницы — полный URL в предложении.
-   Предложения — строковые литералы; маркеры `{{ … }}` / `{{ vars.… }}` дословно; значение
-   Python — только через `vars={...}`.
-2. **`Prompt:`** → `@generation_prompt("<буллет>")` (импорт
-   `from goga_tool_pybuggy import generation_prompt`), порядок декораторов = порядок буллетов,
-   тексты дословно; без `Prompt:` — без декораторов.
-3. **`Data:` / параметризация / `vars=` / маркеры / allure-декораторы** — по «стало»; варианты
-   `Data:` отличаются только значениями, тело теста линейно (без ветвления по варианту).
-4. **Сигнатура** — page-фикстуры по «стало»; имя функции = Routine.
-5. **`routine-add`** — файл теста пишется по аннотации (материализация по cookbook);
-   **`routine-move` / `rename`** — файл и каталог кэша уже перенесены на шаге манифестов,
-   правится имя функции.
-6. Существующие allure-декораторы и докстринг теста вне плана сохраняются.
+1. **Sentences** — every "after" item of the `Steps:` annotation materializes into
+   exactly one sentence:
+   - an action → `page.step("…")`;
+   - a check → `page.expect("…")`;
+   - a mini-scenario → `with page.group("<state>"):` through the surface of the
+     activated page;
+   - a goal sentence with a method → `page.<method>()` inside the activation block;
+   - navigation → the activation `with page_<name>() as page:` (not an inline step
+     with a URL);
+   - external pages — a full URL in the sentence.
+   Sentences are string literals; the `{{ … }}` / `{{ vars.… }}` markers verbatim;
+   a Python value — only through `vars={...}`.
+2. **`Prompt:`** → `@generation_prompt("<bullet>")` (the import
+   `from goga_tool_pybuggy import generation_prompt`); the decorator order = the
+   bullet order, the texts verbatim; no `Prompt:` — no decorators.
+3. **`Data:` / parameterization / `vars=` / markers / allure decorators** — per the
+   "after"; the `Data:` variants differ only in values, the test body stays linear
+   (no branching per variant).
+4. **Signature** — the page fixtures per the "after"; the function name = the
+   Routine.
+5. **`routine-add`** — the test file is written from the annotation
+   (materialization per the cookbook); **`routine-move` / `rename`** — the file and
+   the cache directory were already moved at the manifests step; fix the function
+   name.
+6. The existing allure decorators and the test's docstring outside the plan are
+   preserved.
 
-После правок — `pytest --collect-only -q <файл>` собирается (ошибка коллекции — дефект правки,
-чинится сразу).
+After the edits — `pytest --collect-only -q <file>` collects (a collection error
+is an edit defect; fix it immediately).
 
-### Шаг 4. Два прогона изменённого теста
+### Step 4. Two runs of a modified test
 
-1. **Прогон 1 (генерация)** — команда из pre-flight, вывод:
-   `… 2>&1 | tee -a "$(goga history path -f patch-runs-log.txt)"` (лог дописывается по всем
-   прогонам стадии). Изменённые/новые предложения генерируются LLM (десятки секунд на
-   предложение) и пишутся в кэш; остальные берутся из кэша.
-2. **Падение → диагностика** (по порядку):
-    - разобрать лог: классифицировать — ошибка провайдера/генерации (код не получен) /
-      cache-miss (кэш не появился или искался не там) / ошибка исполнения (элемент не найден,
-      не тот элемент, таймаут, навигация, несовпадение проверки) / ошибка Python в коде шага;
-    - прочитать предложение и его сгенерированный код (файл кэша — `STEP_TEXT`, `def step(page)`
-      — только чтение);
-    - причины нет в логе — живая страница: команда повторного attach из §2 плана → `goto` →
-      `find "<видимое имя>"` / `snapshot` (только чтение) → `detach` после.
-3. **Правка по причине**:
-    - формулировка не совпадает со страницей →
-      - адаптировать предложение к тому, что на странице есть, сохранив смысл проверки;
-      - клей (фикстуры, порядок, `vars`, ожидания, блок активации);
-      - при изменении формулировки — удалить устаревший файл кэша этого предложения
-        (по `STEP_TEXT`) и дать прогону пересоздать его;
-      - правка формулировки синхронно вносится в `Steps:` аннотации CODEMANIFEST (и usage,
-        если предложение метода) — манифест и тест не расходятся;
-    - ошибка провайдера/генерации → проверить ключ/модель (web.yml), повторить прогон; это не
-      проблема предложения;
-    - cache-miss → проверить путь кэша и не было ли случайного удаления; при необходимости
-      повторить генерирующий прогон;
-    - среда → восстановить (WAIT при необходимости), это не правка теста;
-    - **семантическое отклонение** (нужно иное ожидание / ослабить / убрать шаг / другая цель) —
-      **WAIT**: AskUserQuestion (2–4 варианта) с досье (предложение, ожидание плана, наблюдение,
-      доказательство); «подтвердить изменение» → тест **и** CODEMANIFEST (+ usage) правятся вместе,
-      `goga lint` повторяется, запись в отчёт; «оставить как в плане» → тест остаётся красным с
-      записью причины.
-4. **Итерации**: одна итерация = причина → точечная правка → изолированный повторный прогон.
-   Лимит — **3 итерации на тест**; слепые повторы не считаются правкой. После лимита — оставить
-   тест красным, записать причину и «было → стало» в отчёт, перейти к следующему тесту, не блокируя
-   стадию. Отсутствующий на странице элемент / не сходящийся флоу здесь не чинится — идёт в
-   триаж приёмки.
-5. **Прогон 2 (повтор)** — та же команда сразу после зелёного прогона 1. Оба без strict.
-   Падение → снова диагностика (шаг 2–3), итерации считаются в общем лимите.
+1. **Run 1 (generation)** — the command from the pre-flight, the output:
+   `… 2>&1 | tee -a "$(goga history path -f patch-runs-log.txt)"` (the log is
+   appended across all runs of the stage). The modified/new sentences are generated
+   by the LLM (tens of seconds per sentence) and written to the cache; the rest are
+   taken from the cache.
+2. **A failure → diagnosis** (in order):
+    - parse the log and classify the failure — a provider/generation error (no code
+      received) / a cache-miss (the cache did not appear or was looked for in the
+      wrong place) / an execution error (the element is not found, the wrong
+      element, a timeout, navigation, a check mismatch) / a Python error in the
+      step code;
+    - read the sentence and its generated code (the cache file — `STEP_TEXT`,
+      `def step(page)` — read-only);
+    - the cause is not in the log — the live page: the re-attach command from the
+      plan's §2 → `goto` → `find "<visible name>"` / `snapshot` (read-only) →
+      `detach` afterwards.
+3. **Fix per the cause**:
+    - the wording does not match the page →
+      - adapt the sentence to what is actually on the page, preserving what the
+        check verifies;
+      - glue (fixtures, ordering, `vars`, expectations, the activation block);
+      - when the wording changes — delete this sentence's stale cache file (by
+        `STEP_TEXT`) and let the run recreate it;
+      - apply the wording edit in sync to the `Steps:` annotation of the CODEMANIFEST
+        (and to the usage, if it is a method sentence) — the manifest and the test
+        do not diverge;
+    - a provider/generation error → check the key/model (web.yml) and repeat the
+      run; this is not a sentence problem;
+    - a cache-miss → check the cache path and whether it was deleted accidentally;
+      if necessary, repeat the generation run;
+    - the environment → restore it (WAIT if necessary); this is not a test edit;
+    - a **semantic deviation** (a different expectation is needed / weaken / remove
+      a step / a different goal) — **WAIT**: an AskUserQuestion (2–4 options) with
+      a dossier (the sentence, the plan's expectation, the observation, the
+      evidence); "confirm the change" → the test **and** the CODEMANIFEST (+ usage)
+      are edited together, `goga lint` is repeated, the decision goes into the
+      report; "leave as in the plan" → the test stays red with the reason recorded.
+4. **Iterations**: one iteration = the cause → a targeted fix → an isolated repeat
+   run. The limit is **3 iterations per test**; blind retries do not count as a
+   fix. After the limit — leave the test red, record the reason and the
+   "before → after" in the report, and move to the next test without blocking the
+   stage. A page element that is missing / a non-converging flow is not fixed here —
+   it goes to acceptance triage.
+5. **Run 2 (repeat)** — the same command immediately after a green run 1. Both runs
+   without strict. A failure → diagnosis again (steps 2–3); the iterations count
+   against the shared limit.
 
-### Шаг 5. Зависимые тесты — один прогон
+### Step 5. Dependent tests — one run
 
-Каждый задетый тест, не изменённый сам (зависимый по методу страницы / фикстуре / Header /
-usage / кэшу), прогоняется **один раз** той же командой (без strict): общий кэш метода уже
-перегенерирован изменёнными тестами ранее, зависимый использует его. Падение — та же диагностика;
-правка — в пределах плана (влияние общего метода); семантическое отклонение — WAIT.
+Every affected test not modified itself (dependent via a page method / fixture /
+Header / usage / cache) is run **once** with the same command (without strict): the
+method's shared cache has already been regenerated by the modified tests, and the
+dependent test uses it. A failure — the same diagnosis; an edit — within the plan's
+scope (the shared method's impact); a semantic deviation — WAIT.
 
-### Шаг 6. Контроль после сборки
+### Step 6. Post-build checks
 
-1. Каждый изменённый тест прошёл дважды (генерация + повтор) зелёно — или зафиксирован красным
-   с причиной после лимита итераций.
-2. Каждый зависимый тест прошёл один раз — или зафиксирован.
-3. Файлы кэша каждого нового/изменённого предложения существуют; файлов удалённых предложений
-   не осталось (сверка `STEP_TEXT` с предложениями теста/метода).
-4. `goga lint` / `goga schema tests/` зелёные (повторить, если в этой половине правились
-   манифесты).
-5. Ни в одном изменённом файле нет `pytest.skip` / skip-маркеров / `xfail` / закомментированных
-   тестов.
+1. Every modified test has run twice (generation + repeat) green — or is recorded
+   red with a reason after the iteration limit.
+2. Every dependent test has run once — or is recorded.
+3. The cache files of every new/modified sentence exist; no files of deleted
+   sentences remain (reconcile `STEP_TEXT` against the test's/method's sentences).
+4. `goga lint` / `goga schema tests/` are green (repeat them if manifests were
+   edited in this half).
+5. No modified file contains `pytest.skip` / skip markers / `xfail` /
+   commented-out tests.
 
-### Шаг 7. Собрать `patch-apply.md` и показать (WAIT)
+### Step 7. Assemble `patch-apply.md` and show it (WAIT)
 
-1. Собери отчёт из [MANIFESTS_REPORT] и [TESTS_REPORT] по формату ниже; сохрани по пути, который
-   печатает `goga history path -f patch-apply.md` (повторный цикл патча перезаписывает файл).
-2. Выведи отчёт пользователю **целиком** и спроси утверждение (AskUserQuestion, 2–4 варианта):
-    - **Утвердить** — стадия завершена; accept стартует только теперь;
-    - **Правки** — пользователь называет, что доделать (в пределах плана; семантическое — через
-      WAIT шага 4.3); после правок отчёт обновляется и показывается снова — цикл до явного
-      утверждения.
+1. Assemble the report from [MANIFESTS_REPORT] and [TESTS_REPORT] per the format
+   below; save it to the path printed by `goga history path -f patch-apply.md` (a
+   repeated patch cycle overwrites the file).
+2. Output the report to the user **in full** and ask for approval (AskUserQuestion,
+   2–4 options):
+    - **Approve** — the stage is complete; accept starts only now;
+    - **Edits** — the user names what remains to be done (within the plan's scope;
+      semantic — via the WAIT of step 4.3); after the edits the report is updated
+      and shown again — the cycle repeats until an explicit approval.
 
 ---
 
 ## Output Format
 
-Сохрани по пути, который печатает `goga history path -f patch-apply.md`. Заполни каждый раздел;
-если писать нечего — `нет`.
+Save to the path printed by `goga history path -f patch-apply.md`. Fill in every
+section; if there is nothing to write — `none`.
 
 ```md
-# Отчёт применения патча web-тестов
+# Web tests patch application report
 
-## Половина манифестов
+## The manifests half
 
-[Из [MANIFESTS_REPORT]: применённые изменения по CH, usage-файлы, page-объекты, удаления кэша и
-файлов, гейты, отклонения от плана]
+[From [MANIFESTS_REPORT]: the applied changes per CH, usage files, page objects,
+cache and file deletions, gates, deviations from the plan]
 
-## Тесты
+## Tests
 
-| Тест | Ячейка | Роль (изменён / зависимый — причина) | Правки test_*.py | Прогон 1 (генерация)    | Правки по ходу (было → стало) | Прогон 2 (повтор)   | Итог                                    |
-|------|--------|--------------------------------------|------------------|-------------------------|-------------------------------|---------------------|-----------------------------------------|
-| […]  | […]    | […]                                  | […]              | passed / failed: <суть> | […]                           | passed / failed / — | готов / красный (лимит) / не запускался |
+| Test | Cell | Role (modified / dependent — reason) | test_*.py edits | Run 1 (generation)    | On-the-fly edits (before → after) | Run 2 (repeat)      | Outcome                                |
+|------|------|---------------------------------------|------------------|----------------------|------------------------------------|---------------------|----------------------------------------|
+| […]  | […]  | […]                                   | […]              | passed / failed: <essence> | […]                          | passed / failed / — | ready / red (limit) / not run          |
 
-## Перегенерация кэша
+## Cache regeneration
 
-| Тест | Предложение | Файл кэша                                           | Прогон                |
-|------|-------------|-----------------------------------------------------|-----------------------|
-| […]  | «…»         | tests/web/<cell>/.cache/…/<hash>.py (создан заново) | прогон 1 / итерация N |
+| Test | Sentence | Cache file                                           | Run                 |
+|------|----------|------------------------------------------------------|---------------------|
+| […]  | "…"      | tests/web/<cell>/.cache/…/<hash>.py (recreated)      | run 1 / iteration N |
 
-[Включая общие кэши pages/.cache/<page>/<method>/. Напиши `нет`, если ничего.]
+[Including the shared caches `pages/.cache/<page>/<method>/`. Write `none` if there is nothing.]
 
-## Семантические эскалации
+## Semantic escalations
 
-| Тест | Предложение | Что предлагалось | Решение пользователя     | Правки (тест + манифест / usage) |
-|------|-------------|------------------|--------------------------|----------------------------------|
-| […]  | […]         | […]              | подтверждено / отклонено | […]                              |
+| Test | Sentence | What was proposed | User decision         | Edits (test + manifest / usage) |
+|------|----------|-------------------|-----------------------|---------------------------------|
+| […]  | […]      | […]               | confirmed / rejected  | […]                             |
 
-[Напиши `нет`, если ничего.]
+[Write `none` if there is nothing.]
 
-## Незакрытые тесты
+## Uncovered tests
 
-| Тест | Причина после лимита | Было → стало | Куда передано |
-|------|----------------------|--------------|---------------|
-| […]  | […]                  | […]          | триаж приёмки |
+| Test | Reason after the limit | Before → after | Passed to       |
+|------|------------------------|----------------|-----------------|
+| […]  | […]                    | […]            | acceptance triage |
 
-[Напиши `нет`, если ничего.]
+[Write `none` if there is nothing.]
 
-## Не запускалось
+## Not run
 
-[Тесты/прогоны, не выполненные, и причина (среда, отсутствие файла, STOP). Напиши `нет`, если
-ничего.]
+[Tests/runs not executed, and the reason (environment, a missing file, STOP). Write `none` if
+there is nothing.]
 
-## Контроль
+## Checks
 
-[goga lint / goga schema: …; кэш: все предложения обеспечены / список; маскирование: нет / список;
-collect-only: N items]
+[goga lint / goga schema: …; cache: all sentences provided for / a list; masking: none / a
+list; collect-only: N items]
 
-## Логи
+## Logs
 
-[`goga history path -f patch-runs-log.txt`; команда прогона; каталог запуска]
+[`goga history path -f patch-runs-log.txt`; the run command; the run directory]
 ```

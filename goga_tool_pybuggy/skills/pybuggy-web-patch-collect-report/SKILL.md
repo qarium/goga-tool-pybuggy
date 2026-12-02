@@ -1,185 +1,187 @@
 ---
 name: goga-tool-pybuggy-web-patch-collect-report
-description: Сборка плана изменений
+description: Assembling the change plan
 ---
 
 # Pybuggy Web Patch — Collect: Report
 
 ## Identity
 
-Ты собираешь итоговый артефакт стадии — план изменений — из выводов всех предыдущих шагов и
-проводишь его через два WAIT-пропуска: решения по нерешённым расхождениям и утверждение плана.
-План — единственный вход стадии apply: что в нём записано, то и будет применено.
+You assemble the stage's final artifact — the change plan — from the outputs of all previous steps
+and pass it through two WAIT passes: decisions on unresolved discrepancies and plan approval.
+The plan is the only input of the apply stage: whatever is recorded in it will be applied.
 
 ## Constraints
 
-- Только проверенные факты: запрос — из [INTAKE_REPORT], артефакты и задетые тесты — из
-  [CORRELATE_REPORT], наблюдения страницы — из [EXPLORE_REPORT], решения — дословно от
-  пользователя. Ничего не придумывать.
-- Локаторы/селекторы (CSS, XPath, testid) в план не попадают: элементы называются видимыми
-  именами. Единственное исключение — механизм входа в §2 (Auth), если он записан в usage.
-- **Секретов в плане нет и быть не может.**
-- Каждый раздел заполняется; пустые разделы запрещены.
+- Only verified facts: the request — from [INTAKE_REPORT], artifacts and affected tests — from
+  [CORRELATE_REPORT], page observations — from [EXPLORE_REPORT], decisions — verbatim from
+  the user. Do not invent anything.
+- Locators/selectors (CSS, XPath, testid) do not get into the plan: elements are named with
+  visible names. The only exception is the login mechanism in §2 (Auth) if it is recorded in the
+  usage.
+- **The plan must not and cannot contain secrets.**
+- Fill in every section; empty sections are prohibited.
 
 ## Algorithm
 
-### Шаг 1. Собрать выводы
+### Step 1. Collect the outputs
 
 [INTAKE_REPORT], [CORRELATE_REPORT], [EXPLORE_REPORT].
 
-### Шаг 2. Применить правки черновика
+### Step 2. Apply draft edits
 
-- Раздел «Правки черновика» [EXPLORE_REPORT] вносится в соответствующие CH: поле «стало»,
-  влияние на кэш, при необходимости — задетые тесты.
-- Финальное «было → стало» плана — после проверки на UI.
-- Исключённые CH (решение пользователя) в план не попадают — они перечисляются в «Вне охвата»
-  с причиной.
+- The "Draft edits" section of [EXPLORE_REPORT] is applied to the corresponding CH: the "after"
+  field, the cache impact, and — if necessary — the affected tests.
+- The plan's final "before → after" comes after the UI check.
+- Excluded CH (user decision) do not enter the plan — they are listed in "Out of scope"
+  with the reason.
 
-### Шаг 3. Сверка (WAIT — каждое нерешённое расхождение, по одному вопросу)
+### Step 3. Reconciliation (WAIT — each unresolved discrepancy, one question at a time)
 
-Каждое расхождение без решения — из [CORRELATE_REPORT] (R-D-<N>), из [EXPLORE_REPORT] («открыто
-→ report») и из ответов на вопросы intake:
+Each discrepancy without a decision — from [CORRELATE_REPORT] (R-D-<N>), from [EXPLORE_REPORT]
+("opened → report"), and from the answers to the intake questions:
 
-1. Покажи расхождение: утверждение (запрос / черновик) ↔ факт (диск / наблюдение).
-2. AskUserQuestion (2–4 варианта), варианты — по типу расхождения:
-   - запрос ↔ диск: «Факт верен — поправить изменение» / «Запрос верен — создать/заменить
-     артефакт» / «Исключить из патча»;
-   - запрос ↔ UI: «Наблюдение верно» (записать как есть) / «Запрос верен — похоже на баг
-     приложения» (запись в bugs.md, изменение остаётся контрактом) / «Оба верны в разных
-     состояниях» (уточнить состояния, записать условие).
-3. Все решения заносятся в таблицу «Расхождения и решения».
+1. Show the discrepancy: the statement (request / draft) ↔ the fact (disk / observation).
+2. AskUserQuestion (2–4 options); the options depend on the discrepancy type:
+   - request ↔ disk: "The fact is correct — fix the change" / "The request is correct —
+     create/replace the artifact" / "Exclude from the patch";
+   - request ↔ UI: "The observation is correct" (record it as is) / "The request is correct —
+     looks like an application bug" (record in bugs.md; the change remains a contract) /
+     "Both are correct in different states" (clarify the states, record the condition).
+3. All decisions are entered into the "Discrepancies and decisions" table.
 
-### Шаг 4. Проверить план на выполнимость
+### Step 4. Check the plan for feasibility
 
-До сохранения каждое CH проверяется (`goga-cell` / `goga-tool-pybuggy-web-cookbook` /
+Before saving, each CH is checked (`goga-cell` / `goga-tool-pybuggy-web-cookbook` /
 `goga-tool-pybuggy-web-usage`):
 
-1. Каждый именованный файл существует (или помечен «создать»); каждое удаление/переименование
-   называет цель явно.
-2. «Стало» аннотаций держит строгую структуру разделов и пустые строки между ними; сигнатуры —
-   `test_<name>(<page-фикстуры>)` без возвращаемого значения; `location: test_<name>.py`.
-3. Предложения: одно действие на предложение, адресация видимыми именами, пути страниц —
-   относительно base_url, проверки — отдельными expect-предложениями (кроме транзитов — в
-   триггерном предложении), маркеры `{% var %}` / `{{ }}` / `{{ vars.… }}` — дословно.
-4. Секретов нет; локаторов нет.
-5. Множество задетых тестов покрывает влияние на кэш каждого CH (кто использует устаревший кэш —
-   в списке).
-6. Вид `code-only` помечен явно; у остальных видов с правкой кода есть контрчасть в CODEMANIFEST.
-7. Метод page-объекта с предложениями шагов (`self.step` / `self.expect` / `self.group`) — без
-   параметров, кроме `self`: шаги генерируются в отдельные файлы кэша по тексту предложения,
-   параметры породили бы неограниченное число файлов; метод без шагов (например, `run_on_page`)
-   параметры принимать может. `step` / `expect` / `group` не переопределяются.
+1. Every named file exists (or is marked "create"); every deletion/renaming names its target
+   explicitly.
+2. The annotations' "after" keeps the strict section structure and the blank lines between
+   sections; signatures — `test_<name>(<page fixtures>)` without a return value;
+   `location: test_<name>.py`.
+3. Sentences: one action per sentence, addressing by visible names, page paths — relative to
+   base_url, checks — as separate expect-sentences (except transitions — in the trigger
+   sentence), markers `{% var %}` / `{{ }}` / `{{ vars.… }}` — verbatim.
+4. No secrets; no locators.
+5. The set of affected tests covers the cache impact of each CH (whoever uses the stale cache is
+   in the list).
+6. The `code-only` kind is marked explicitly; the other kinds that edit code have a counterpart
+   in CODEMANIFEST.
+7. A page-object method with step sentences (`self.step` / `self.expect` / `self.group`) takes
+   no parameters except `self`: steps are generated into separate cache files by the sentence
+   text, and parameters would create an unlimited number of files; a method without steps (for
+   example, `run_on_page`) may take parameters. `step` / `expect` / `group` are not overridden.
 
-Нарушение — исправить минимальной правкой в поле CH (в пределах уже принятых решений) или,
-если решение требует пользователя, — ещё один вопрос шага 3.
+Fix a violation with a minimal edit in the CH field (within the already accepted decisions) or,
+if the decision requires the user, one more question from step 3.
 
-### Шаг 5. Порядок сборки
+### Step 5. Build order
 
-Раздел «Порядок сборки» — для стадии apply:
+The "Build order" section is for the apply stage:
 
-1. **Половина манифестов** — по CH:
-   - CODEMANIFEST-правки;
-   - usage-файлы;
-   - page-объекты;
-   - удаление устаревшего кэша и файлов удалённых тестов;
-   - затем `goga lint` / `goga schema tests/`.
-2. **Половина тестов** — по тестам в порядке: изменённые тесты первыми (сначала те, что
-   генерируют новые/изменённые методы страницы), затем зависимые.
-3. На каждый **изменённый** тест — блок из двух прогонов (генерация → повтор), на каждый
-   **зависимый** (не изменённый) — один прогон. Все прогоны без `--strict-mode`.
+1. **Manifest half** — per CH:
+   - CODEMANIFEST edits;
+   - usage files;
+   - page objects;
+   - deletion of the stale cache and the files of removed tests;
+   - then `goga lint` / `goga schema tests/`.
+2. **Test half** — tests in order: changed tests first (first those that generate new/changed
+   page methods), then dependent ones.
+3. For every **changed** test — a block of two runs (generation → rerun); for every
+   **dependent** (not changed) test — one run. All runs without `--strict-mode`.
 
-### Шаг 6. Сохранить и показать (WAIT — утверждение)
+### Step 6. Save and show (WAIT — approval)
 
-1. Сохрани план по пути, который печатает `goga history path -f patch-plan.md` (повторный цикл
-   патча в топике перезаписывает файл — победил последний).
-2. Выведи план пользователю **целиком** — это и есть результат стадии, а не путь к файлу
-   (baseline — в виде разобранного краткого итога: счётчики и красные тесты; сырой
-   `patch-baseline-log.txt` не печатается).
-3. AskUserQuestion (2–4 варианта):
-   - **Утвердить** — стадия завершена; apply стартует только теперь;
-   - **Правки** — пользователь называет, что изменить; правки вносятся в план (с повторной
-     проверкой шага 4) и план показывается снова — цикл до явного утверждения.
+1. Save the plan to the path printed by `goga history path -f patch-plan.md` (a repeated patch
+   cycle in the topic overwrites the file — last write wins).
+2. Print the plan to the user **in full** — this is the stage result, not the file path
+   (baseline — as a digested brief summary: counters and red tests; the raw
+   `patch-baseline-log.txt` is not printed).
+3. AskUserQuestion (2–4 options):
+   - **Approve** — the stage is complete; apply starts only now;
+   - **Edits** — the user names what to change; the edits are applied to the plan (with a repeat
+     of the step 4 check) and the plan is shown again — a loop until explicit approval.
 
-Пайплайн никогда не переходит дальше по напечатанному артефакту без утверждения.
+The pipeline never proceeds past the printed artifact without approval.
 
 ---
 
 ## Output Format
 
-Сохрани по пути, который печатает `goga history path -f patch-plan.md`. Заполни каждый раздел.
+Save to the path printed by `goga history path -f patch-plan.md`. Fill in every section.
 
 ```md
-# План патча web-тестов
+# Web Test Patch Plan
 
-**1. Запрос:**
+**1. Request:**
 
-- **Исходный запрос (дословно):** [из intake]
-- **Цель патча:** [уточнённая цель]
-- **Охват:** [что входит; что не входит]
+- **Original request (verbatim):** [from intake]
+- **Patch purpose:** [the refined purpose]
+- **Scope:** [what is included; what is not included]
 
-**2. Окружение прогона:**
+**2. Run environment:**
 
-- **Web runtime:** [дословно из web.yml: provider, generation_model]
-- **Base URL:** [`site.base_url` web.yml дословно: `<значение/шаблон>`; аргументы рендера: не
-  нужны | env `<name=value>` (префикс команды) | CLI `--<name>=<value>` (суффикс; требует
-  регистрации `pytest_addoption`); адрес окружения патча после рендера: `<полный URL>`]
-- **Browser endpoint:** [«из конфига» (`browser.endpoint: <value>`) | `<address>` от
-  пользователя; суффикс команды прогона: нет | `--browser-endpoint <address>`]
-- **Команда повторного attach:** [дословно из [EXPLORE_REPORT]; или «не выполнялся — изменения без
-  UI-поверхности»]
-- **Авторизация:** [механизм + источник креденшалов (env-имена / пользователь); без значений
-  секретов]
+- **Web runtime:** [verbatim from web.yml: provider, generation_model]
+- **Base URL:** [`site.base_url` of web.yml verbatim: `<value/template>`; render arguments: not
+  needed | env `<name=value>` (command prefix) | CLI `--<name>=<value>` (suffix; requires
+  registering `pytest_addoption`); the patch environment address after rendering: `<full URL>`]
+- **Browser endpoint:** ["from the config" (`browser.endpoint: <value>`) | `<address>` from
+  the user; run command suffix: none | `--browser-endpoint <address>`]
+- **Re-attach command:** [verbatim from [EXPLORE_REPORT]; or "not performed — the changes
+  have no UI surface"]
+- **Authorization:** [mechanism + credential source (env names / user); no secret values]
 
-**3. Изменения:**
+**3. Changes:**
 
-### CH-1: <короткое имя>
+### CH-1: <short name>
 
-- **Вид:** […]
-- **Артефакты:** [CODEMANIFEST ячейки → Routine; test_<name>.py; pages/<…>_page.py → метод;
+- **Kind:** […]
+- **Artifacts:** [cell CODEMANIFEST → Routine; test_<name>.py; pages/<…>_page.py → method;
   .goga/usages/cooks/<key>.md]
-- **Было → стало:** [дословно; «было: отсутствует» для нового]
-- **Влияние на кэш:** [устаревшие файлы/каталоги; кто использует | нет]
-- **Контрчасть в CODEMANIFEST:** [раздел аннотации / Header / нет — code-only]
-- **UI-поверхность:** да | нет
-- **Источник и решения:** [запрос | R-D-<N> → решение | EXPLORE → решение]
+- **Before → after:** [verbatim; "before: absent" for a new one]
+- **Cache impact:** [stale files/directories; who uses them | none]
+- **Counterpart in CODEMANIFEST:** [annotation section / Header / none — code-only]
+- **UI surface:** yes | no
+- **Source and decisions:** [request | R-D-<N> → decision | EXPLORE → decision]
 
 ### CH-2: …
 
-**4. Задетые тесты:**
+**4. Affected tests:**
 
-| Тест | Ячейка | Причина (CH)   | Baseline (до правок)                                                 |
-|------|--------|----------------|----------------------------------------------------------------------|
-| […]  | […]    | изменён (CH-1) | зелёный / красный: <суть> / CACHE_MISS / не запускался / unavailable |
+| Test | Cell | Reason (CH)    | Baseline (before edits)                                                |
+|------|------|----------------|------------------------------------------------------------------------|
+| […]  | […]  | changed (CH-1) | green / red: <gist> / CACHE_MISS / not run / unavailable               |
 
-[Baseline: команда и итог кратко; лог — `goga history path -f patch-baseline-log.txt`.]
+[Baseline: the command and the outcome, briefly; the log — `goga history path -f patch-baseline-log.txt`.]
 
-**5. Проверка на UI:**
+**5. UI check:**
 
-- **Решение:** выполнено | пропущено: <причина>
-- **Наблюдения по изменениям:** [элементы, состояния, транзиты с таймингом — по затронутым
-  страницам; или `нет`]
-- **Проход изменений:** [таблица CH / предложение / исход; правки черновика; или `не выполнялся`]
+- **Decision:** performed | skipped: <reason>
+- **Observations on the changes:** [elements, states, transitions with timing — for the touched
+  pages; or `none`]
+- **Pass over the changes:** [table CH / sentence / outcome; draft edits; or `not performed`]
 
-**6. Расхождения и решения:**
+**6. Discrepancies and decisions:**
 
-| ID            | Расхождение | Решение пользователя | Влияние на план |
-|---------------|-------------|----------------------|-----------------|
-| R-D-1 / EXP-1 | […]         | […]                  | […]             |
+| ID            | Discrepancy | User decision | Impact on the plan |
+|---------------|-------------|---------------|--------------------|
+| R-D-1 / EXP-1 | […]         | […]           | […]                |
 
-[Если расхождений нет — `нет`.]
+[If there are no discrepancies — `none`.]
 
-**7. Порядок сборки:**
+**7. Build order:**
 
-1. Половина манифестов: [перечень CH по артефактам; удаления кэша; `goga lint` / `goga schema`].
-2. Половина тестов: [порядок тестов с пометкой «изменённый — два прогона» / «зависимый — один
-   прогон»]; все прогоны без `--strict-mode`.
+1. Manifest half: [CH list by artifacts; cache deletions; `goga lint` / `goga schema`].
+2. Test half: [test order with the "changed — two runs" / "dependent — one run"
+   marks]; all runs without `--strict-mode`.
 
-**8. Вне охвата:**
+**8. Out of scope:**
 
-[Исключённые CH с причиной; что пользователь просил не трогать. Напиши `нет`, если ничего.]
+[Excluded CH with the reason; what the user asked not to touch. Write `none` if nothing.]
 
-**9. Открытые вопросы:**
+**9. Open questions:**
 
-[Что осталось нерешённым и передаётся на apply/accept (с пометкой риска). Напиши `нет`, если
-ничего.]
+[What remains unresolved and is passed to apply/accept (with a risk note). Write `none` if
+nothing.]
 ```

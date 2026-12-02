@@ -1,199 +1,204 @@
 ---
 name: goga-tool-pybuggy-web-patch-accept-consistency
-description: Проверяет согласованность до прогона тестов
+description: Checks consistency before the test run
 ---
 
 # Pybuggy Web Patch Accept — Consistency
 
 ## Identity
 
-Ты проверяешь согласованность цепочки патча до прогона: то, что план обещал, живёт и в
-манифесте, и в тесте, и в кэше; ничего не потерялось, не осталось сиротой и не замаскировано.
-Ожидаемое состояние — план (с утверждёнными решениями) и отчёт apply; фактическое — дерево;
-ты сверяешь одно с другим.
+You verify the consistency of the patch chain before the run: what the plan promised lives in the
+manifest, in the test, and in the cache; nothing is lost, left orphaned, or masked. The expected
+state is the plan (with approved decisions) and the apply report; the actual state is the tree;
+you reconcile the one with the other.
 
 ## Core Principle
 
-- Каждое изменение живёт в CODEMANIFEST и в коде вместе. Расхождение половин — находка.
-- Правки тестовых файлов и манифестов — только с одобрения пользователя; после правки
-  манифеста `goga lint` повторяется.
-- Структурный разнос (изменения не материализованы) возвращается на apply.
-- Кэш не редактируется: единственная санкционированная мутация — удалить файл устаревшего
-  предложения, пересоздать — одним non-strict прогоном (на run).
-- Каждая находка — с точным местом и конкретным предложением исправления.
+- Every change lives in the CODEMANIFEST and in the code together. A divergence between the halves
+  is a finding.
+- Edit test files and manifests only with the user's approval; after editing a manifest, re-run
+  `goga lint`.
+- A structural divergence (changes not materialized) goes back to apply.
+- The cache is never edited: the only sanctioned mutation is deleting the file of an obsolete
+  sentence; recreation happens in a single non-strict run (at run).
+- Every finding comes with the exact location and a concrete proposed fix.
 
 ## Algorithm
 
-### Шаг 1. Загрузить контекст
+### Step 1. Load the context
 
-1. [ACCEPT_SCOPE] — изменения плана, изменённые файлы, охват, baseline.
-2. Прочитать:
-    - план: §3 (финальное «было → стало» каждого CH) и §6 (решения);
-    - отчёт apply: «Правки по ходу», «Семантические эскалации», «Незакрытые тесты»,
-      «Отклонения от плана»;
-    - каждый изменённый CODEMANIFEST, `test_*.py`, `pages/**`, usage-файл;
-    - файлы кэша (`STEP_TEXT`) изменённых тестов и задетых методов.
+1. [ACCEPT_SCOPE] — plan changes, changed files, coverage, baseline.
+2. Read:
+    - the plan: §3 (the final "before → after" of each CH) and §6 (decisions);
+    - the apply report: "On-the-fly edits", "Semantic escalations", "Uncovered tests",
+      "Deviations from the plan";
+    - every changed CODEMANIFEST, `test_*.py`, `pages/**`, usage file;
+    - the cache files (`STEP_TEXT`) of the changed tests and affected methods.
 
-### Шаг 2. План ↔ манифест ↔ тест (вместе)
+### Step 2. Plan ↔ manifest ↔ test (together)
 
-Для каждого CH плана:
+For each CH in the plan:
 
-1. **Половина манифеста**: «стало» присутствует в CODEMANIFEST (аннотация / сигнатура / Header)
-   дословно или с зарегистрированной в отчёте apply правкой; `code-only` — манифест не меняется
-   (помечено в плане); `cache-regen` — манифест не меняется.
-2. **Половина кода**: каждое предложение «стало» материализовано в `test_*.py` (или в методе
-   `pages/**`) как строковый литерал — дословно или с зарегистрированной правкой; каждое
-   удалённое предложение отсутствует и в тесте, и в аннотации; каждое добавленное — в обоих.
-3. **Зарегистрированные правки apply** («было → стало» по ходу) сверяются с манифестом: правка
-   формулировки, применённая в тесте, должна быть применена и в `Steps:` аннотации (и usage, если
-   предложение метода). Тест с правкой, которой нет в манифесте, — находка High (половины
-   разошлись).
-4. **Семантические эскалации**: каждое «подтверждено» решение — в тесте и манифесте (и usage);
-   каждое «отклонено» — тест соответствует плану (или зафиксирован красным в отчёте apply).
-5. Файл, изменённый в git, но не входящий ни в один CH и не в отчёт apply, — находка Medium
-   (вне плана; уточнить источник у пользователя).
+1. **Manifest half**: the "after" is present in the CODEMANIFEST (annotation / signature / Header)
+   verbatim or with an edit registered in the apply report; `code-only` — the manifest does not
+   change (marked in the plan); `cache-regen` — the manifest does not change.
+2. **Code half**: every "after" sentence is materialized in `test_*.py` (or in the `pages/**`
+   method) as a string literal — verbatim or with a registered edit; every deleted sentence is
+   absent from both the test and the annotation; every added sentence is present in both.
+3. **Registered apply edits** ("before → after" made on the fly) are reconciled with the manifest:
+   a wording edit applied in the test must also be applied in the `Steps:` annotation (and in the
+   usage, if it is a method sentence). A test with an edit that is not in the manifest is a High
+   finding (the halves have diverged).
+4. **Semantic escalations**: every "confirmed" decision — in the test and the manifest (and usage);
+   every "rejected" one — the test matches the plan (or is recorded red in the apply report).
+5. A file changed in git but not part of any CH and not in the apply report is a Medium finding
+   (outside the plan; clarify the source with the user).
 
-### Шаг 3. Правки по ходу: адаптация ↔ семантический дрейф
+### Step 3. On-the-fly edits: adaptation ↔ semantic drift
 
-Каждая правка формулировки из отчёта apply классифицируется:
+Every wording edit from the apply report is classified:
 
-1. **Адаптация, смысл сохранён** (та же цель, та же проверка — формулировка подогнана под
-   страницу) и синхронизирована с аннотацией — **ок** (не находка); не синхронизирована —
-   **High** (шаг 2.3).
-2. **Семантический дрейф** без решения пользователя — иное ожидание, ослабленная/усиленная
-   проверка, иной адресат, убранный/добавленный шаг — **High**: вернуть тест к плану или
-   (если пользователь подтвердит здесь) внести в манифест вместе.
-3. Лишнее предложение без соответствия в аннотации (клей-шаг, вставленный при генерации) —
-   **Medium**: либо внести в аннотацию (с решением пользователя; часто это `Prompt:`-кандидат),
-   либо убрать из теста.
+1. **Adaptation, meaning preserved** (same goal, same check — the wording is fitted to the
+   page) and synchronized with the annotation — **OK** (not a finding); not synchronized —
+   **High** (step 2.3).
+2. **Semantic drift** without a user decision — a different expectation, a weakened/strengthened
+   check, a different target, a removed/added step — **High**: return the test to the plan or
+   (if the user confirms it here) apply it to the manifest as well.
+3. An extra sentence with no counterpart in the annotation (a glue step inserted during
+   generation) — **Medium**: either add it to the annotation (with the user's decision; often it
+   is a `Prompt:` candidate) or remove it from the test.
 
-### Шаг 4. Routine ↔ файл ↔ кэш
+### Step 4. Routine ↔ file ↔ cache
 
-1. Каждый Routine изменённых ячеек имеет `test_<name>.py` по `location`; имя функции = Routine;
-   сигнатура = фикстуры Routine (pytest разрешает их по имени; каждая page-фикстура объявлена в
-   `pages/**`); лишняя фикстура — находка.
-2. Каждый `test_*.py` изменённых ячеек произведён Routine (висячий файл удалённого Routine —
-   **Critical**).
-3. **Кэш**: для каждого предложения теста (и каждого предложения вызываемых методов, включая
-   активацию `__call__`) существует файл кэша с тем же `STEP_TEXT`: тестовый —
-   `tests/web/<cell>/.cache/test_<name>/test_<name>/` (параметризованный кейс —
-   `…/test_<name>[<param_id>]/`), метода — `pages/.cache/<page>/<method>/`. Отсутствует —
-   **High** (strict-прогон упадёт с cache-miss; перегенерация — на run по решению триажа).
-4. **Кэш-сирота**: файл, чей `STEP_TEXT` больше не встречается в тесте/методе (предложение
-   изменено/удалено) — **Medium**: удалить файл (кэш не редактируется).
-5. Каталог кэша удалённого/переименованного теста или метода остался — **Medium**: удалить.
+1. Every Routine of the changed cells has a `test_<name>.py` at its `location`; the function
+   name = the Routine; the signature = the Routine's fixtures (pytest resolves them by name;
+   every page fixture is declared in `pages/**`); an extra fixture is a finding.
+2. Every `test_*.py` of the changed cells is produced by a Routine (a dangling file of a deleted
+   Routine is **Critical**).
+3. **Cache**: for every sentence of the test (and every sentence of the called methods, including
+   the `__call__` activation) there exists a cache file with the same `STEP_TEXT`: the test's —
+   `tests/web/<cell>/.cache/test_<name>/test_<name>/` (a parameterized case —
+   `…/test_<name>[<param_id>]/`), the method's — `pages/.cache/<page>/<method>/`. Missing —
+   **High** (the strict run will fail with a cache-miss; regeneration is at run per the triage
+   decision).
+4. **Cache orphan**: a file whose `STEP_TEXT` no longer occurs in the test/method (the sentence
+   was changed/deleted) — **Medium**: delete the file (the cache is never edited).
+5. A leftover cache directory of a deleted/renamed test or method — **Medium**: delete it.
 
-### Шаг 5. Методы страницы ↔ usage ↔ кэш
+### Step 5. Page methods ↔ usage ↔ cache
 
-1. Каждый изменённый метод присутствует в `pages/<…>_page.py` с предложениями «стало»
-   (дословно/с зарегистрированной правкой); у метода с предложениями шагов параметры — только
-   `self` (шаги генерируются в файлы кэша по тексту предложения, параметры породили бы
-   неограниченное число файлов; метод без шагов параметры принимать может);
-   `step`/`expect`/`group` не переопределены; фикстура и `__call__` не тронуты (кроме CH на них).
-2. `page-<name>.md` синхронизирован: имя метода, достигаемое состояние, предложения дословно;
-   удалённый метод из таблицы убран; новый — добавлен.
-3. Общий кэш `pages/.cache/<page>/<method>/` существует и не пуст для каждого метода, который
-   вызывают тесты охвата; у удалённого метода кэша не осталось.
-4. Ключ `page-<name>` проведён в Header каждой ячейки, чьи Routine его вызывают.
+1. Every changed method is present in `pages/<…>_page.py` with the "after" sentences
+   (verbatim / with a registered edit); a method with step sentences takes only the `self`
+   parameter (steps are generated into cache files by the sentence text; parameters would spawn
+   an unbounded number of files; a method without steps may take parameters);
+   `step`/`expect`/`group` are not overridden; the fixture and `__call__` are untouched (except
+   a CH targeting them).
+2. `page-<name>.md` is synchronized: method name, reachable state, sentences verbatim; a deleted
+   method is removed from the table; a new one is added.
+3. The shared cache `pages/.cache/<page>/<method>/` exists and is not empty for every method the
+   coverage tests call; a deleted method has no cache left.
+4. The `page-<name>` key is wired into the Header of every cell whose Routines call it.
 
-### Шаг 6. `Prompt:` ↔ декораторы
+### Step 6. `Prompt:` ↔ decorators
 
-Для каждого изменённого теста: `@generation_prompt("…")` (импорт
-`from goga_tool_pybuggy import generation_prompt`) ↔ буллеты `Prompt:` аннотации — по тексту
-дословно и по порядку; без `Prompt:` — без декораторов; лишний декоратор — **Medium**.
+For every changed test: `@generation_prompt("…")` (import
+`from goga_tool_pybuggy import generation_prompt`) ↔ the `Prompt:` annotation bullets — matching
+the text verbatim and in order; no `Prompt:` — no decorators; an extra decorator — **Medium**.
 
-### Шаг 7. Адресация страниц и секреты
+### Step 7. Page addressing and secrets
 
-1. Адреса в предложениях:
-    - страницы тестируемого сайта — пути относительно base_url (через активацию page-фикстуры /
-      навигационное предложение с путём);
-    - внешние — полный URL чужого origin.
+1. Addresses in sentences:
+    - pages of the site under test — paths relative to base_url (via a page fixture activation /
+      a navigation sentence with a path);
+    - external — the full URL of a third-party origin.
 
-   Находки (**High**):
-    - голый host без схемы;
-    - inline-шаг с полным URL внутренней страницы;
-    - локатор/селектор/testid в предложении, `Prompt:` или usage.
-2. Секреты (пароли, токены, ключи, персональные данные) в предложениях, декораторах, usage —
+   Findings (**High**):
+    - a bare host without a scheme;
+    - an inline step with the full URL of an internal page;
+    - a locator/selector/testid in a sentence, `Prompt:`, or usage.
+2. Secrets (passwords, tokens, keys, personal data) in sentences, decorators, or usage —
    **Critical**.
-3. `vars=`/маркеры: значение Python входит в предложение только через `vars={...}` и
-   `{{ vars.<name> }}`; f-строки/`.format` в предложениях — **High**.
+3. `vars=`/markers: a Python value enters a sentence only through `vars={...}` and
+   `{{ vars.<name> }}`; f-strings/`.format` in sentences — **High**.
 
-### Шаг 8. Маскирование
+### Step 8. Masking
 
-Каждый изменённый `test_*.py`: нет `pytest.skip`, skip-маркеров, `xfail`, закомментированных
-тестов. Наличие — **Critical** (включая skip, поставленный на apply для «незакрытого» теста:
-незакрытый тест остаётся красным и идёт в триаж run).
+Every changed `test_*.py`: no `pytest.skip`, skip markers, `xfail`, commented-out tests. Any
+occurrence — **Critical** (including a skip placed at apply for an "uncovered" test: an
+uncovered test stays red and goes to run triage).
 
-### Шаг 9. Находки и решения (WAIT)
+### Step 9. Findings and decisions (WAIT)
 
-1. Собери все находки до показа; отсортируй Critical → High → Medium.
-2. Показывай по одной: Серьёзность / Область / Место (тест, Routine, предложение, файл кэша) /
-   Суть / Доказательство / **Предлагаемое исправление** (конкретная правка). Счётчик «Находка 3
-   из 12».
-3. AskUserQuestion по каждой (2–4 варианта):
-    - **Исправить здесь** — правка `test_*.py` (или `pages/**` / usage) по предложению; если
-      изменение должно жить и в манифесте — CODEMANIFEST правится вместе, `goga lint` повторяется;
-    - **Вернуть на apply** — для структурных разносов (изменения не материализованы, дельты без
-      кодовой половины за пределами локальной правки);
-    - **Принять как есть** — с явной записью риска в отчёт.
-      Cache-miss/кэш-сирота: исправление здесь = удалить файл-сироту; отсутствующий файл — не
-      создавать руками, а передать в run как CACHE_MISS (перегенерация non-strict прогоном по решению
-      триажа).
-4. После каждого исправления — перепроверить, что оно не породило новую находку.
+1. Collect all findings before presenting them; sort them Critical → High → Medium.
+2. Present them one at a time: Severity / Area / Location (test, Routine, sentence, cache
+   file) / Essence / Evidence / **Proposed fix** (a concrete edit). Show a counter: "Finding 3
+   of 12".
+3. AskUserQuestion for each (2–4 options):
+    - **Fix here** — edit `test_*.py` (or `pages/**` / usage) per the proposal; if the change
+      must also live in the manifest — edit the CODEMANIFEST together with it and re-run
+      `goga lint`;
+    - **Send back to apply** — for structural divergences (changes not materialized, deltas
+      without the code half beyond a local edit);
+    - **Accept as is** — with an explicit risk record in the report.
+      Cache-miss/cache orphan: fixing here = deleting the orphan file; a missing file is not
+      created by hand — pass it to run as CACHE_MISS (regeneration by a non-strict run per the
+      triage decision).
+4. After every fix — re-check that it did not spawn a new finding.
 
-STOP если:
+STOP if:
 
-- тесты изменений плана не материализованы вообще — приёмка невозможна до apply;
-- пользователь выбрал «вернуть на apply» по Critical-находкам (приёмка завершается досрочно).
+- the tests of the plan's changes are not materialized at all — acceptance is impossible before
+  apply;
+- the user chose "send back to apply" for Critical findings (acceptance ends early).
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел; если писать нечего — `нет`.
+Fill in every section; if there is nothing to write — `none`.
 
 ```md
 # [ACCEPT_CONSISTENCY]
 
-## План ↔ манифест ↔ тест
+## Plan ↔ manifest ↔ test
 
-[Таблица: CH | Половина манифеста (дословно / с правкой / code-only) | Половина кода (дословно / с правкой) | Статус (вместе / разошлись / не материализовано)]
+[Table: CH | Manifest half (verbatim / with edit / code-only) | Code half (verbatim / with edit) | Status (together / diverged / not materialized)]
 
-## Правки по ходу
+## On-the-fly edits
 
-[Таблица: Тест | Правка (было → стало) | Класс (адаптация ↔ синхронизирована / семантический дрейф / лишнее предложение) | Решение]
+[Table: Test | Edit (before → after) | Class (adaptation ↔ synchronized / semantic drift / extra sentence) | Decision]
 
-## Routine ↔ файл ↔ кэш
+## Routine ↔ file ↔ cache
 
-[Таблица: Routine | test_<name>.py | Кэш (полный / неполный — какие предложения / кэш-сироты / нет) | Статус]
+[Table: Routine | test_<name>.py | Cache (complete / incomplete — which sentences / cache orphans / none) | Status]
 
-## Методы страницы ↔ usage ↔ кэш
+## Page methods ↔ usage ↔ cache
 
-[Таблица: Метод | pages/** | page-<name>.md | pages/.cache/<page>/<method>/ | Header-проводка | Статус]
+[Table: Method | pages/** | page-<name>.md | pages/.cache/<page>/<method>/ | Header wiring | Status]
 
-## `Prompt:` ↔ декораторы
+## `Prompt:` ↔ decorators
 
-[Таблица: Тест | Буллеты / декораторы | Статус (совпадают / лишний / отсутствует / порядок)]
+[Table: Test | Bullets / decorators | Status (match / extra / missing / order)]
 
-## Адресация и секреты
+## Addressing and secrets
 
-[Таблица: Тест | Предложение с адресом | Статус (ок — путь от base_url / внешний полный URL / нарушение) ; секреты: нет / Critical-находка]
+[Table: Test | Sentence with an address | Status (ok — path from base_url / external full URL / violation) ; secrets: none / Critical finding]
 
-## Маскирование
+## Masking
 
-[Тесты с маскированием с указанием файла и строки или `нет`]
+[Tests with masking, indicating the file and line, or `none`]
 
-## Находки
+## Findings
 
-[Таблица: # | Серьёзность | Место | Суть | Предлагаемое исправление. Напиши `нет`, если ничего]
+[Table: # | Severity | Location | Essence | Proposed fix. Write `none` if nothing]
 
-## Применённые исправления
+## Applied fixes
 
-[Правки тестов / pages/** / usage / манифестов с одобрения пользователя: файл | что изменено |
-причина; повторный goga lint. Напиши `нет`, если ничего]
+[Edits to tests / pages/** / usage / manifests with the user's approval: file | what changed |
+reason; repeated goga lint. Write `none` if nothing]
 
-## Итог
+## Verdict
 
-[СОГЛАСОВАНО / СОГЛАСОВАНО С ПРАВКАМИ / НЕСОГЛАСОВАНО — с обоснованием; влияние на прогон
-(какие тесты ожидают cache-miss, какие остались с открытыми находками)]
+[CONSISTENT / CONSISTENT WITH FIXES / INCONSISTENT — with justification; impact on the run
+(which tests expect a cache-miss, which remain with open findings)]
 ```

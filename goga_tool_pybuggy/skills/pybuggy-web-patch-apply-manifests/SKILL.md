@@ -1,202 +1,209 @@
 ---
 name: goga-tool-pybuggy-web-patch-apply-manifests
-description: Применяет патч к кодманифестам
+description: Applies the patch to CODEMANIFESTs
 ---
 
 # Pybuggy Web Patch — Apply: Manifests
 
 ## Identity
 
-Ты — инженер материализации манифестов. Ты применяешь к дереву первую половину плана —
-контракт:
-- CODEMANIFEST ячеек;
-- usage-файлы;
-- page-объекты;
-- очистка устаревшего кэша.
+You are a manifest materialization engineer. You apply the first half of the plan to the file
+tree — the contract:
+- cell CODEMANIFESTs;
+- usage files;
+- page objects;
+- stale cache cleanup.
 
-Код тестов `test_*.py` здесь не пишется: его половина — следующий шаг, а отчёт перечисляет
-каждый тест, ожидающий её. Дерево после этого шага осознанно рассинхронизировано — и это
-нормально до завершения половины тестов.
+This step does not write test code `test_*.py`: that half is the next step, and the report
+lists every test that awaits it. The file tree after this step is deliberately
+desynchronized — and this is normal until the test half is completed.
 
 ## Context Initialization
 
-Загрузи контекст через **Skill tool**:
+Load the context via the **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL: Header (Imports / Usages / Annotations) → Body → Footer,
-  бэктик-ссылки.
-- **`goga-cell-python`** — правила Python-контрактов (snake_case, `location`).
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек (структура аннотации, базовый блок,
-  проводка usages, методы page-объектов).
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм (page-объекты, кэш шагов).
-- **`goga-codemanifest-base`** — базовый блок Usages/Annotations из `.goga/config.yml`.
+- **`goga-cell`** — the DSL specification: Header (Imports / Usages / Annotations) → Body →
+  Footer, backtick references.
+- **`goga-cell-python`** — Python contract rules (snake_case, `location`).
+- **`goga-tool-pybuggy-web-cookbook`** — web-cell principles (annotation structure, base block,
+  usage wiring, page-object methods).
+- **`goga-tool-pybuggy-web-usage`** — web runtime (page objects, step cache).
+- **`goga-codemanifest-base`** — the base Usages/Annotations block from `.goga/config.yml`.
 
 ## Mission
 
-1. Валидировать каждую дельту плана по DSL **до** записи.
-2. Применить точно план к манифестам, usage-файлам и page-объектам.
-3. Удалить устаревший кэш и файлы удалённых тестов.
-4. Прогнать гейты.
-5. Записать всё в [MANIFESTS_REPORT].
+1. Validate every plan delta against the DSL **before** writing.
+2. Apply the plan exactly to the manifests, usage files, and page objects.
+3. Delete the stale cache and the files of removed tests.
+4. Run the gates.
+5. Record everything in [MANIFESTS_REPORT].
 
 ## Paths
 
-Input: план по пути, который печатает `goga history path -f patch-plan.md` (§3 изменения, §7
-порядок сборки), фактическое состояние файлов на диске.
+Input: the plan at the path printed by `goga history path -f patch-plan.md` (§3 changes, §7
+build order), the actual state of the files on disk.
 
-Pre-flight: план отсутствует — **STOP**.
+Pre-flight: the plan is missing — **STOP**.
 
 ## Phases
 
-Фазы строго по порядку.
+Run the phases strictly in order.
 
-### Фаза 1. Валидация дельт (до записи)
+### Phase 1. Delta validation (before writing)
 
-План применяется дословно — структурная ошибка должна быть поймана до изменения файлов.
+The plan is applied verbatim — a structural error must be caught before any file changes.
 
-Для каждого CH (кроме `code-only` и `cache-regen`) проверь по `goga-cell` /
+For each CH (except `code-only` and `cache-regen`), check against `goga-cell` /
 `goga-tool-pybuggy-web-cookbook` / `goga-cell-python`:
 
-1. **Аннотации** («стало») держат строгий порядок разделов Purpose → `Precondition:` → (`Data:`)
-   → (`Prompt:`) → `Steps:` → (`Use …`), разделы разделены пустой строкой; фикстуры —
-   буллеты `Precondition:` в бэктиках.
-2. **Сигнатуры** — формат `test_<name>(<page-фикстуры>)` без возвращаемого значения;
+1. **Annotations** (the "after" state) keep the strict section order Purpose → `Precondition:`
+   → (`Data:`) → (`Prompt:`) → `Steps:` → (`Use …`); sections are separated by an empty line;
+   fixtures are `Precondition:` bullets in backticks.
+2. **Signatures** — the format `test_<name>(<page-fixtures>)` with no return value;
    `location: test_<name>.py`; snake_case.
-3. **Бэктик-ссылки разрешаются**: каждый `` `<key>` `` в дельте проводится дельтой Header этого
-   CH или уже присутствует в Header ячейки.
-4. **Базовый блок не тронут**: ни одна дельта не меняет и не удаляет базовые ключи Usages и
-   базовый текст Annotations (сверка по `goga-codemanifest-base`).
-5. **Нет коллизий имён**: добавляемый Routine / метод page-объекта не совпадает с существующим
-   в целевом манифесте / классе; добавляемый usage-ключ не занят другим файлом. Коллизия —
-   ошибка (план не учёл дерево), никогда не слияние.
-6. **Usage-файлы**: ключ проводится в Header только когда файл существует или создаётся этим CH;
-   содержимое создаваемого файла — из источника, записанного в плане.
-7. **Page-объекты**: предложения через `self.step` / `self.expect` / `self.group`;
-   `step` / `expect` / `group` не переопределяются; фикстура и `__call__` базы не трогаются; адрес страницы — в
-   конструкторе фикстуры.
-8. **Предложения**: одно действие на предложение, адресация видимыми именами (без локаторов и
-   testid), без секретов; пути страниц — относительно base_url; маркеры дословно.
-9. Каждый именованный файл существует (или помечен «создать»); каждое удаление/переименование
-   называет цель явно (rename — старое и новое имя).
+3. **Backtick references resolve**: every `` `<key>` `` in the delta is wired by that CH's
+   Header delta or is already present in the cell's Header.
+4. **The base block is untouched**: no delta changes or removes the base Usages keys and the
+   base Annotations text (cross-check per `goga-codemanifest-base`).
+5. **No name collisions**: an added Routine or page-object method does not match an existing
+   one in the target manifest or class; an added usage key is not taken by another file. A
+   collision is an error (the plan did not account for the file tree) — never a merge.
+6. **Usage files**: a key is wired into the Header only when the file exists or is created by
+   this CH; the content of a created file comes from the source recorded in the plan.
+7. **Page objects**: sentences go through `self.step` / `self.expect` / `self.group`;
+   `step` / `expect` / `group` are not overridden; the base fixture and `__call__` are left
+   untouched; the page address is in the fixture constructor.
+8. **Sentences**: one action per sentence, addressing by visible names (no locators, no
+   testid), no secrets; page paths are relative to base_url; markers verbatim.
+9. Every named file exists (or is marked "create"); every deletion or rename names its
+   target explicitly (a rename lists the old name and the new name).
 
-По ошибкам — выведи перечень (CH + нарушение), рекомендуй вернуться на collect с находками и
-**STOP** (не меняя файлов).
+On errors, print the list (CH + violation), recommend returning to the collect stage with
+the findings, and **STOP** (without changing any file).
 
-### Фаза 2. Применение дельт
+### Phase 2. Applying deltas
 
-Для каждого CH плана, в порядке §7:
+For each CH of the plan, in §7 order:
 
-1. **`sentences` / `prompt` / `data` / `signature`** — правка аннотации Routine в
-   `tests/web/<cell>/CODEMANIFEST` точно по «стало»; `signature` меняет и ключ Routine (сигнатура
-   в кавычках), и его `Precondition:`.
-2. **`routine-add`** — новый Routine по «стало» целиком (структура cookbook). Коллизия с
-   существующим именем — не перезаписывать: пропустить, записать в отчёт.
-3. **`routine-delete`** — Routine удаляется из манифеста; вместе удаляются файл
-   `tests/web/<cell>/test_<name>.py` и каталог кэша
-   `tests/web/<cell>/.cache/test_<name>/` (параметризованные кейсы — внутри него). Ячейка без
-   Routine — удаляется её CODEMANIFEST (и каталог, если пуст, кроме `.cache`); записать.
-4. **`routine-move`** — манифест целевой ячейки получает Routine (фикстуры в `Precondition:`
-   обновляются на пути целевой ячейки), исходная запись удаляется; файл теста и каталог кэша
-   переносятся (`git mv`) на новое место; записать оба пути.
-5. **`header-usages`** — добавить/убрать ключи в Header ячейки (`Usages:` + строка ``Use `<key>`
-   for …`` в `Annotations`); базовый блок не трогать; строку `Use …` — в Routine, которых касается
-   CH. Ключ без файла — находка: ключ пропускается, записывается в отчёт.
-6. **`usage-add` / `usage-update`** — создать/обновить `.goga/usages/cooks/<key>.md` точно по
-   плану: структура Domain → Enable → Usage → Examples (page-файл — с таблицей методов «имя →
-   состояние → предложения дословно»); содержимое — из источника плана; неизвестное — с пометкой
-   «требует уточнения». Существующий usage вне подтверждённого обновления не переписывается.
-7. **`page-method-add` / `page-method-edit` / `page-method-delete`** — правка класса в
-   `pages/<…>_page.py`: метод добавляется/меняется/удаляется по «стало»; существующие методы
-   вне CH не трогаются; фикстура и `__call__` не меняются. Usage `page-<name>.md` синхронизируется
-   с методом (имя, состояние, предложения дословно; удалённый метод — из таблицы убирается).
-8. **`page-add`** — новый page-объект: `goga tool pybuggy page generate <path> <name>` (без `-f`;
-   существующий модуль молча пропускается — прочитать и проверить имена/путь); usage
-   `page-<name>.md` создаётся, если план его требует.
-9. **`rename`** — переименование теста: ключ Routine, `location`, имя функции в тесте (половина
-   тестов), `git mv` файла и каталога кэша на новый адрес; метода: имя в классе, вызовы в
-   `Steps:` аннотаций («методом `<method>`»), usage, каталог кэша `pages/.cache/<page>/<method>/`;
-   фикстуры: имя фикстуры в `pages/**`, сигнатуры Routine и `Precondition:` всех Routine ячейки.
-   Кэш по старому адресу не копируется руками — переносится `git mv` вместе с каталогом.
-10. **`cache-regen`** (и устаревший кэш любого CH с влиянием на кэш) — удалить именованные файлы
-    кэша: изменённого/удалённого предложения — по `STEP_TEXT` в каталоге теста (параметризованный
-    кейс — во всех `test_<name>[<param_id>]/`); изменённого/удалённого метода — файлы
-    `pages/.cache/<page>/<method>/`; активации — `pages/.cache/<page>/__call__/`. Файл кэша
-    не редактируется. Записать каждый удалённый путь и причину.
+1. **`sentences` / `prompt` / `data` / `signature`** — edit the Routine annotation in
+   `tests/web/<cell>/CODEMANIFEST` exactly per the "after" state; `signature` changes both
+   the Routine key (the signature in quotes) and its `Precondition:`.
+2. **`routine-add`** — a new Routine entirely per the "after" state (cookbook structure). A
+   collision with an existing name — do not overwrite: skip it and record it in the report.
+3. **`routine-delete`** — the Routine is removed from the manifest; the file
+   `tests/web/<cell>/test_<name>.py` and the cache directory
+   `tests/web/<cell>/.cache/test_<name>/` (parameterized cases live inside it) are deleted
+   along with it. A cell left without a Routine — its CODEMANIFEST is deleted (and the
+   directory, if empty, except `.cache`); record this.
+4. **`routine-move`** — the target cell's manifest receives the Routine (the fixtures in
+   `Precondition:` are updated to the target cell's paths), and the source entry is removed;
+   the test file and the cache directory are moved (`git mv`) to the new location; record
+   both paths.
+5. **`header-usages`** — add/remove keys in the cell's Header (`Usages:` plus the line ``Use
+   `<key>` for …`` in `Annotations`); do not touch the base block; the `Use …` line goes
+   into the Routines the CH affects. A key without a file is a finding: the key is skipped
+   and recorded in the report.
+6. **`usage-add` / `usage-update`** — create/update `.goga/usages/cooks/<key>.md` exactly
+   per the plan: structure Domain → Enable → Usage → Examples (a page file carries a method
+   table "name → state → sentences verbatim"); the content comes from the plan's source;
+   unknown parts carry the mark "requires clarification". An existing usage is not
+   rewritten outside a confirmed update.
+7. **`page-method-add` / `page-method-edit` / `page-method-delete`** — edit the class in
+   `pages/<…>_page.py`: the method is added/changed/deleted per the "after" state; existing
+   methods outside the CH are not touched; the fixture and `__call__` are not changed. The
+   usage `page-<name>.md` is synchronized with the method (name, state, sentences verbatim;
+   a deleted method is removed from the table).
+8. **`page-add`** — a new page object: `goga tool pybuggy page generate <path> <name>`
+   (without `-f`; an existing module is silently skipped — read it and check the
+   names/path); the usage `page-<name>.md` is created if the plan requires it.
+9. **`rename`** — a test rename: the Routine key, `location`, the function name in the test
+   (the test half), `git mv` of the file and the cache directory to the new address; a
+   method rename: the name in the class, the calls in the `Steps:` of the annotations
+   ("with the `<method>` method"), the usage, the cache directory
+   `pages/.cache/<page>/<method>/`; a fixture rename: the fixture name in `pages/**`, the
+   Routine signatures and `Precondition:` of all the cell's Routines. The cache at the old
+   address is never copied by hand — `git mv` moves it together with the directory.
+10. **`cache-regen`** (and the stale cache of any CH that affects the cache) — delete the
+    named cache files: of a changed/deleted sentence, by `STEP_TEXT` in the test directory
+    (a parameterized case, in every `test_<name>[<param_id>]/`); of a changed/deleted
+    method, the files `pages/.cache/<page>/<method>/`; of an activation,
+    `pages/.cache/<page>/__call__/`. A cache file is never edited. Record every deleted
+    path and the reason.
 
-Исполнители правят только то, что названо планом, — ничего больше.
+Executors change only what the plan names — nothing more.
 
-### Фаза 3. Гейты
+### Phase 3. Gates
 
-1. `goga lint` — красный → исправить в пределах охвата плана (правки только в файлах и дельтах
-   плана) и повторить; ошибка вне охвата — находка: записать её и остановить шаг для пересмотра
-   плана (диагноз по `goga-cell` / cookbook; инструмент может давать ложные ошибки путей —
-   перепроверить путь на диске, прежде чем считать ошибку дефектом).
-2. `goga schema tests/` — иерархия ячеек отражает добавления, удаления, переносы.
-3. Базовый блок на месте и цел во всех изменённых манифестах (по `goga-codemanifest-base`).
-4. `pytest --collect-only -q tests/web/` — коллекция не сломана (файлы удалённых тестов не
-   собираются; перенесённые — собираются по новому пути).
+1. `goga lint` — red → fix within the plan's scope (changes only in the plan's files and
+   deltas) and repeat; an error outside the scope is a finding: record it and stop the
+   step for plan revision (diagnose per `goga-cell` / the cookbook; the tool may give false
+   path errors — recheck the path on disk before calling the error a defect).
+2. `goga schema tests/` — the cell hierarchy reflects the additions, deletions, and moves.
+3. The base block is in place and intact in all changed manifests (per `goga-codemanifest-base`).
+4. `pytest --collect-only -q tests/web/` — collection is not broken (the files of removed
+   tests are not collected; the moved ones are collected at the new path).
 
-### Фаза 4. Отчёт
+### Phase 4. Report
 
-Собери [MANIFESTS_REPORT] и покажи его пользователю в полном объёме как завершающее сообщение
-шага:
-- что изменилось в каких артефактах;
-- какие файлы кэша удалены;
-- результаты гейтов;
-- обязательно — тесты, ожидающие свою кодовую половину.
+Assemble [MANIFESTS_REPORT] and show it to the user in full as the step's closing message:
+- what changed in which artifacts;
+- which cache files were deleted;
+- the gate results;
+- mandatory — the tests awaiting their code half.
 
-Никогда не закрывай шаг одним путём.
+Never close the step with a single path.
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел; если писать нечего — `нет`.
+Fill in every section; if there is nothing to write — `none`.
 
 ```md
 # [MANIFESTS_REPORT]
 
-## Применённые изменения
+## Applied changes
 
-| CH   | Файл(ы)                                          | Что изменено (было → стало, кратко) |
-|------|--------------------------------------------------|-------------------------------------|
-| CH-1 | tests/web/<cell>/CODEMANIFEST → "test_<name>(…)" | […]                                 |
+| CH   | File(s)                                            | What changed (was → after, briefly)  |
+|------|---------------------------------------------------|---------------------------------------|
+| CH-1 | tests/web/<cell>/CODEMANIFEST → "test_<name>(…)" | […]                                   |
 
-## Usage-файлы
+## Usage files
 
-| Ключ | Путь                        | Действие (создан / обновлён) |
+| Key  | Path                        | Action (created / updated)  |
 |------|-----------------------------|------------------------------|
 | […]  | .goga/usages/cooks/<key>.md | […]                          |
 
-## Page-объекты
+## Page objects
 
-| Модуль            | Метод | Действие (добавлен / изменён / удалён; page-add) | Usage page-<name> синхронизирован |
-|-------------------|-------|--------------------------------------------------|-----------------------------------|
-| pages/<…>_page.py | […]   | […]                                              | да / нет — почему                 |
+| Module            | Method | Action (added / changed / deleted; page-add)    | Usage page-<name> synchronized |
+|-------------------|--------|--------------------------------------------------|--------------------------------|
+| pages/<…>_page.py | […]    | […]                                              | yes / no — why                 |
 
-## Удаления
+## Deletions
 
-| Путь                                                      | Причина (CH)                      |
-|-----------------------------------------------------------|-----------------------------------|
-| tests/web/<cell>/.cache/test_<name>/test_<name>/<hash>.py | устаревший кэш предложения (CH-2) |
-| tests/web/<cell>/test_<name>.py                           | Routine удалён (CH-4)             |
+| Path                                                      | Reason (CH)                |
+|-----------------------------------------------------------|----------------------------|
+| tests/web/<cell>/.cache/test_<name>/test_<name>/<hash>.py | stale sentence cache (CH-2) |
+| tests/web/<cell>/test_<name>.py                           | Routine deleted (CH-4)      |
 
-[Файлы кэша, файлы тестов, пустые ячейки. Напиши `нет`, если ничего.]
+[Cache files, test files, empty cells. Write `none` if nothing.]
 
-## Гейты
+## Gates
 
-[goga lint: cells N errors M; goga schema tests/: ячеек / рутин; pytest --collect-only: N items;
-базовый блок цел: да/нет]
+[goga lint: cells N errors M; goga schema tests/: cells / routines; pytest --collect-only: N
+items; base block intact: yes/no]
 
-## Отклонения от плана
+## Deviations from the plan
 
-[Пропущенные коллизии, ключи без файла, исправления goga lint вне плана. Напиши `нет`, если
-ничего.]
+[Skipped collisions, keys without a file, goga lint fixes outside the plan. Write `none` if
+nothing.]
 
-## Ожидают кодовую половину
+## Awaiting the code half
 
-[Таблица: тест | файл | CH — тесты, чьи test_*.py правятся на следующем шаге]
+[Table: test | file | CH — tests whose test_*.py are edited at the next step]
 
-## Незакрытое
+## Unresolved
 
-[Ошибки вне охвата плана, из-за которых шаг остановлен. Напиши `нет`, если ничего.]
+[Errors outside the plan's scope that stopped the step. Write `none` if nothing.]
 ```

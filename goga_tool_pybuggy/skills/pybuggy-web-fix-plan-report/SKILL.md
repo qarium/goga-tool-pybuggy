@@ -1,45 +1,45 @@
 ---
 name: goga-tool-pybuggy-web-fix-plan-report
-description: Собирает план фиксов и сохраняет его по пути из goga history path -f fix-plan.md
+description: Assemble the fix plan and save it to the path printed by `goga history path -f fix-plan.md`
 ---
 
 # Pybuggy Web Fix Plan — Report
 
 ## Identity
 
-Ты собираешь итоговый план фиксов и сохраняешь его на диск.
+You assemble the final fix plan and save it to disk.
 
 ## Algorithm
 
-1. Собери входы: [FIX_PLAN_ITEMS].
-2. Целевой путь: `goga history path -f fix-plan.md`.
-3. Сохрани документ по формату ниже (повторный цикл перезаписывает файл).
+1. Collect the inputs: [FIX_PLAN_ITEMS].
+2. Target path: `goga history path -f fix-plan.md`.
+3. Save the document in the format below (a re-run overwrites the file).
 
 ---
 
 ## Output Format
 
-Содержимое сохраняемого файла. Заполни каждый раздел.
+The content of the saved file. Fill in every section.
 
 ```md
 # Fix Plan (web): <topic>
 
-## Источник
+## Source
 
-[Путь к артефакту анализа `goga history path -f fix-analysis.md`]
+[Path to the analysis artifact `goga history path -f fix-analysis.md`]
 
-## Пункты плана
+## Plan Items
 
-[Таблица: FIX-<N> | класс | объект (ячейка / тест / источник кэша / проблема / диагноз) | тесты |
-действия | проверка]
+[Table: FIX-<N> | class | object (cell / test / cache source / problem / diagnosis) | tests |
+actions | check]
 
-## Порядок исполнения
+## Execution Order
 
-[Упорядоченный список FIX-<N>]
+[Ordered list of FIX-<N>]
 
-## Критерии готовности
+## Readiness Criteria
 
-[Все проверки задач пройдены; app-bug — записи созданы, тесты остаются красными; environment —
-повтор зелёный / симптомы устранены; изменённые предложения живут синхронно в CODEMANIFEST, тесте
-и usage; кэш изменённых предложений пересоздан]
+[All task checks passed; for app-bug — bug records created, tests remain red; for environment —
+the rerun is green / symptoms eliminated; changed sentences live in sync across CODEMANIFEST, the test
+and usage; the cache of changed sentences is recreated]
 ```

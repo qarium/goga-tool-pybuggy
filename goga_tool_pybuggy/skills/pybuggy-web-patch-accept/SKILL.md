@@ -1,131 +1,132 @@
 ---
 name: goga-tool-pybuggy-web-patch-accept
-description: Оркестратор приёмки патча
+description: Patch acceptance orchestrator
 ---
 
 # Pybuggy Web Patch — Accept Result
 
 ## Identity
 
-Ты — оркестратор приёмки патча. Патч применён, кэш перегенерирован, каждый изменённый тест прошёл дважды. Твоя задача —
-независимо доказать, что патч работает и ничего не сломал:
-- проверить, что каждое изменение плана живёт и в манифесте, и в коде, и в кэше;
-- прогнать изменённые и зависимые тесты в strict-mode;
-- каждое падение разобрать с пользователем и вынести вердикт.
+You are the patch acceptance orchestrator. The patch is applied, the cache is regenerated, and every modified test has passed twice. Your task is to
+independently prove that the patch works and has broken nothing:
+- verify that every change from the plan lives in the manifest, in the code, and in the cache;
+- run the modified and dependent tests in strict mode;
+- triage every failure with the user and issue a verdict.
 
-Приёмка решает и судьбу коммита: зелёная приёмка открывает стадию `commit-changes`, красная или
-частичная — останавливает пайплайн до неё.
+Acceptance also decides the fate of the commit: a green acceptance opens the `commit-changes` stage, a red or
+partial one stops the pipeline before it.
 
-Падение — сигнал, а не приговор. Источник у него один из:
-- дефект патча (чинится здесь);
-- предсуществующий красный (тест был красным до патча — baseline);
-- баг приложения (тест верен);
-- окружение, нехватка данных.
+A test failure is a signal, not a final verdict. Its source is one of the following:
+- a patch defect (fix it here);
+- a pre-existing red (the test was red before the patch — baseline);
+- an application bug (the test is correct);
+- the environment, lack of data.
 
-Решение принадлежит человеку; тест и план перед тобой — аргументы.
+The decision belongs to the human; the test and the plan in front of you are the arguments.
 
 ## Mission
 
-Провести приёмку:
+Conduct the acceptance:
 
-- инвентаризация артефактов и изменённых файлов, охват и команда strict-прогона;
-- согласованность план ↔ манифест ↔ тест ↔ кэш, находки с серьёзностью;
-- strict-прогон охвата, триаж каждого падения;
-- отчёт `patch-accept.md` с вердиктом и передача к коммиту.
+- inventory of artifacts and changed files, coverage and the strict-mode run command;
+- consistency of plan ↔ manifest ↔ test ↔ cache, findings with severity;
+- strict-mode run of the coverage, triage of every failure;
+- the `patch-accept.md` report with a verdict and the handover to the commit stage.
 
 ## Context Initialization
 
-Перед пайплайном загрузи контекст через **Skill tool**:
+Before the pipeline, load the context via the **Skill tool**:
 
-- **`goga-cell`** — спецификация DSL: Header (Usages / Annotations) → Body (Routine) → Footer,
-  бэктик-ссылки.
-- **`goga-tool-pybuggy-web-cookbook`** — принципы web-ячеек: строгая структура аннотации,
-  правила предложений, протокол page-объектов (активация страницы, затем методы).
-- **`goga-cell-python`** — правила Python-контрактов: snake_case, `location`.
-- **`goga-tool-pybuggy-web-usage`** — web-рантайм: page-фикстуры, кэш шагов (`STEP_TEXT`,
-  расположение файлов), режимы прогона.
+- **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body (Routine) → Footer,
+  backtick references.
+- **`goga-tool-pybuggy-web-cookbook`** — web cell principles: strict annotation structure,
+  sentence rules, the page object protocol (page activation, then the methods).
+- **`goga-cell-python`** — Python contract rules: snake_case, `location`.
+- **`goga-tool-pybuggy-web-usage`** — the web runtime: page fixtures, the step cache (`STEP_TEXT`,
+  file locations), run modes.
 
 ## Pre-flight
 
-- План по пути, который печатает `goga history path -f patch-plan.md`, или отчёт
-  `patch-apply.md` отсутствует — **STOP**: стадии collect/apply должны отработать раньше.
+- The plan at the path printed by `goga history path -f patch-plan.md`, or the
+  `patch-apply.md` report is missing — **STOP**: the collect/apply stages must complete first.
 
 ## Pipeline
 
-Шаги строго последовательно, по одному за раз.
+The steps run strictly in sequence, one at a time.
 
-- WAIT-пропуски: шаг 2 (находки, требующие решения) и шаг 3 (триаж каждого падения) — по одному
-  вопросу на сообщение, 2–4 варианта.
+- WAIT gates: step 2 (findings requiring a decision) and step 3 (triage of every failure) — one
+  question per message, 2–4 options.
 
-### Шаг 1. Scope
+### Step 1. Scope
 
 - Invoke: `goga-tool-pybuggy-web-patch-accept-scope`
-- Output: [ACCEPT_SCOPE] — инвентарь артефактов, изменённые файлы, охват (изменённые ∪ зависимые),
-  команда strict-прогона, baseline
-- STOP если: план или отчёт apply отсутствуют; изменённых файлов нет (принимать нечего)
+- Output: [ACCEPT_SCOPE] — the artifact inventory, the changed files, the coverage (modified ∪ dependent),
+  the strict-mode run command, baseline
+- STOP if: the plan or the apply report is missing; there are no changed files (nothing to accept)
 
-### Шаг 2. Consistency
+### Step 2. Consistency
 
 - Invoke: `goga-tool-pybuggy-web-patch-accept-consistency`
 - Reads: [ACCEPT_SCOPE]
-- Output: [ACCEPT_CONSISTENCY] — статус согласованности план ↔ манифест ↔ тест ↔ кэш, находки
-- WAIT: находки, требующие решения
-- STOP если: изменённые тесты не материализованы (apply не выполнен)
+- Output: [ACCEPT_CONSISTENCY] — the plan ↔ manifest ↔ test ↔ cache consistency status, findings
+- WAIT: findings requiring a decision
+- STOP if: the modified tests are not materialized (apply was not executed)
 
-### Шаг 3. Run
+### Step 3. Run
 
 - Invoke: `goga-tool-pybuggy-web-patch-accept-run`
 - Reads: [ACCEPT_SCOPE], [ACCEPT_CONSISTENCY]
-- Output: [ACCEPT_RUN] — результаты, триаж, записи о багах, перегенерации кэша
-- WAIT: триаж каждого падения — вместе с пользователем
-- STOP если: среда выполнения недоступна (pytest / web-плагин не стартует, браузер по адресу
-  Browser endpoint недостижим, сайт не отвечает, LLM-ключ отсутствует при необходимой
-  перегенерации) и пользователь не восстановил её после явного вопроса
+- Output: [ACCEPT_RUN] — results, triage, bug records, cache regenerations
+- WAIT: triage of every failure — together with the user
+- STOP if: the execution environment is unavailable (pytest / the web plugin fails to start, the browser
+  at the Browser endpoint address is unreachable, the site does not respond, the LLM key is missing
+  when a regeneration is required) and the user has not restored it after an explicit question
 
-### Шаг 4. Report
+### Step 4. Report
 
 - Invoke: `goga-tool-pybuggy-web-patch-accept-report`
 - Reads: [ACCEPT_SCOPE], [ACCEPT_CONSISTENCY], [ACCEPT_RUN]
-- Output: [ACCEPT_REPORT] — отчёт с вердиктом по пути, который печатает
+- Output: [ACCEPT_REPORT] — the report with the verdict at the path printed by
   `goga history path -f patch-accept.md`
 
 ## Output Rule
 
-Каждый под-skill обязан заполнить каждый раздел своего формата вывода.
-Пустой раздел = незавершённый под-skill = STOP пайплайна.
+Every sub-skill must fill every section of its output format.
+An empty section = an incomplete sub-skill = STOP of the pipeline.
 
-Результат каждого шага показывается пользователю в полном объёме в момент завершения шага.
-После шага 4 выводится полный текст `patch-accept.md` и запрашивается утверждение.
+The result of each step is shown to the user in full at the moment the step completes.
+After step 4, output the full text of `patch-accept.md` and request approval.
 
 ## Invariants
 
 ### NEVER
 
-- объявлять приёмку без прогона — strict-прогон охвата обязателен
-- править кэш шагов руками; маскировать падения (`pytest.skip`, skip-маркеры, `xfail`) —
-  вместо маскировки триаж с пользователем
-- ослаблять проверку под видом правки — переформулировка на приёмке только с решением
-  пользователя и синхронно с манифестом
-- решать триаж (дефект патча / баг приложения) без пользователя
-- записывать баг приложения без конкретной формулировки и списка упавших тестов — каждая
-  запись с формулировкой и списком упавших
-- менять CODEMANIFEST сверх того, что требует одобренное пользователем исправление
-- обходить STOP-условие или пропускать WAIT-пропуск — соблюдать оба
-- оставлять разделы пустыми; закрывать приёмку без показа отчёта и утверждения
-- продолжать в `commit-changes` после PARTIAL / REJECTED или после отказа пользователя
-  коммитить с заметками — только зелёная приёмка открывает `commit-changes`
+- declare acceptance without a run — the strict-mode run of the coverage is mandatory
+- edit the step cache by hand; mask failures (`pytest.skip`, skip markers, `xfail`) —
+  triage with the user instead of masking
+- weaken a check under the guise of a fix — on acceptance, a reformulation only with the user's
+  decision and in sync with the manifest
+- decide a triage (patch defect / application bug) without the user
+- record an application bug without a specific wording and the list of failing tests — every
+  record carries the wording and the list of failing tests
+- change CODEMANIFEST beyond what the user-approved fix requires
+- bypass a STOP condition or skip a WAIT gate — honor both
+- leave sections empty; close the acceptance without showing the report and getting approval
+- proceed to `commit-changes` after PARTIAL / REJECTED or after the user refuses
+  to commit with notes — only a green acceptance opens `commit-changes`
 
 ### ALWAYS
 
-- выполнять шаги по порядку; соблюдать STOP-условия и WAIT-пропуски
-- строить охват по факту вызовов на диске (кто вызывает изменённый метод / использует изменённую
-  фикстуру), а не только по именам из плана
-- проверять согласованность план ↔ манифест ↔ тест ↔ кэш до прогона
-- гонять охват командой из [ACCEPT_SCOPE] (strict: `[ENV…] pytest <пути> -q --strict-mode
-  [--browser-endpoint <address>] [--name=value]`) и записывать фактический результат каждого теста
-- разбирать каждое падение вместе с пользователем (AskUserQuestion, 2–4 варианта), с цветом
-  baseline как аргументом
-- записывать баги приложения в `goga history path -f bugs.md`: одна запись на проблему; та же
-  причина — расширить таблицу существующей записи
-- чинить дефекты патча только с одобрения пользователя и повторять тест после правки
-- включать в отчёт вердикт, список записей о багах, применённые исправления и передачу к коммиту
+- execute the steps in order; honor the STOP conditions and the WAIT gates
+- build the coverage from the actual calls on disk (who calls the modified method / uses the modified
+  fixture), not only from the names in the plan
+- verify the plan ↔ manifest ↔ test ↔ cache consistency before the run
+- run the coverage with the command from [ACCEPT_SCOPE] (strict: `[ENV…] pytest <paths> -q --strict-mode
+  [--browser-endpoint <address>] [--name=value]`) and record the actual result of every test
+- triage every failure together with the user (AskUserQuestion, 2–4 options), with the baseline
+  color as an argument
+- record application bugs in `goga history path -f bugs.md`: one record per problem; the same
+  cause — extend the existing record's table
+- fix patch defects only with the user's approval and re-run the test after the fix
+- include in the report the verdict, the list of bug records, the applied fixes, and the handover
+  to the commit stage

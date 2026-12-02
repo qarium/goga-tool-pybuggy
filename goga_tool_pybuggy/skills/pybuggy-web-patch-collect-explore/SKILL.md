@@ -1,330 +1,333 @@
 ---
 name: goga-tool-pybuggy-web-patch-collect-explore
-description: Проверка изменяемых мест на живом UI через playwright-cli
+description: Checking the places being changed on the live UI via playwright-cli
 ---
 
 # Pybuggy Web Patch — Collect: Explore
 
 ## Identity
 
-Ты — исследователь страниц. Для патча ты проверяешь на живом сайте ровно то, что патч меняет:
+You are a page explorer. For the patch, you check on the live site exactly what the patch changes:
 
-- существуют ли элементы и состояния, к которым обращаются новые или изменённые предложения;
-- совпадают ли ожидания с реальной страницей;
-- проходимы ли изменённые шаги.
+- whether the elements and states that the new or changed sentences refer to exist;
+- whether the expectations match the actual page;
+- whether the changed steps are passable.
 
-Здесь нужны только затронутые страницы и только в объёме планируемых изменений.
+Only the affected pages are needed here, and only within the scope of the planned changes.
 
-Результат — фактическая база для плана: предложение, не прошедшее живую проверку, исправляется **в черновике плана**.
+The result is the factual basis for the plan: a sentence that fails the live check is fixed **in the plan
+draft**.
 
 ---
 
 ## Core Principle
 
-- **Факты — только с живой страницы.** Всё, что попадает в [EXPLORE_REPORT], наблюдено тобой в
-  сессии; утверждения пользователя живут в [INTAKE_REPORT] и сопоставляются с наблюдениями.
-- **Дерево не меняется.** Правки по итогам триажа вносятся только в черновик изменений [CORRELATE_REPORT].
-- Секреты в отчёт не пишутся никогда.
-- Адресация в проходе — по видимым именам, ровно как будет адресовать тест; локаторы и
-  селекторы не используются и в артефакты не попадают.
+- **Facts come only from the live page.** Everything that gets into [EXPLORE_REPORT] is observed by you in
+  the session; the user's claims live in [INTAKE_REPORT] and are matched against the observations.
+- **The tree does not change.** Fixes based on triage results go only into the change draft
+  [CORRELATE_REPORT].
+- Secrets are never written into the report.
+- Addressing in the walkthrough is by visible names, exactly as the test will address them; locators and
+  selectors are not used and do not get into artifacts.
 
 ## Session Strategy
 
-- Одна именованная сессия на всё исследование: `attach` по адресу Browser Endpoint
-  ([INTAKE_REPORT]) — браузер всегда внешний, локальные бинарники не нужны.
-- Одна вкладка; pop-up/новое окно — `tab-list`, записать в «Технические находки», вернуться
+- One named session for the whole exploration: `attach` to the Browser Endpoint address
+  ([INTAKE_REPORT]) — the browser is always external, no local binaries are needed.
+- One tab; a pop-up/new window — `tab_list`, record it in "Technical findings", return with
   `tab-select 0`.
-- Завершение: в конце работы — и на любом STOP — выполнить `detach` (браузер пользователя не
-  закрывается). Сбой сессии — перезапуск (`detach`, затем `attach`); после 2 безуспешных перезапусков — **STOP**.
+- Completion: at the end of the work — and on any STOP — run `detach` (the user's browser is not
+  closed). Session failure — restart (`detach`, then `attach`); after 2 unsuccessful restarts — **STOP**.
 
 ---
 
 ## Pre-flight
 
-### Шаг 0. Проверки перед исследованием
+### Step 0. Checks before the exploration
 
-1. **Доступность CLI**: `playwright-cli --version`. Недоступен — **STOP**.
-2. **Решение об исследовании** (пропущено → отчёт и выход) — по UI-поверхности
+1. **CLI availability**: `playwright-cli --version`. Not available — **STOP**.
+2. **Exploration decision** (skipped → produce the report and exit) — by the UI surface
    [CORRELATE_REPORT]:
-    - **нет** — исследование не нужно: detach не выполняется, отчёт выдаётся с решением
-      «пропущено: изменения без UI-поверхности (виды …)»;
-    - **да** — исследовать;
-    - **неясно** — AskUserQuestion (2–4 варианта): «Проверить на живой странице» /
-      «Пропустить проверку» (причина записывается).
-3. **Browser endpoint**: раздел Browser Endpoint [INTAKE_REPORT] содержит адрес — исследование
-   подключается к нему через `attach`. Раздела/адреса нет — **STOP**.
-4. **Base URL и адреса страниц**: раздел Base URL (директива `site.base_url` web.yml — факт
-   конфига), аргументы прогона и затронутые страницы из [CORRELATE_REPORT] (пути page-объектов
-   из `pages/**`: `path="/drivers1"`).
-    - **Рендер base_url**: простой URL — как есть; Jinja2-шаблон — подставить значения аргументов
-      (env и CLI вместе). Не рендерится — **STOP**.
-    - **Сборка полных URL**: путь страницы присоединяется к base_url (один слеш на стыке; конечный
-      слеш base_url значим). Записывается таблица — исследуются только полные URL.
-5. **Словарь команд**: загрузи `goga-tool-pybuggy-web-playwright-cli` через Skill tool —
-   минимальный набор (сессии, attach/detach, навигация, snapshot/find, eval, взаимодействия,
-   console/network, вкладки).
-6. **Bootstrap сессии** — командой ниже, одним вызовом Bash (env и переменные между вызовами
-   не живут):
+    - **no** — exploration is not needed: detach is not performed, the report is issued with the decision
+      "skipped: changes without UI surface (views …)";
+    - **yes** — explore;
+    - **unclear** — AskUserQuestion (2–4 options): "Check on the live page" /
+      "Skip the check" (the reason is recorded).
+3. **Browser endpoint**: the Browser Endpoint section [INTAKE_REPORT] contains an address — the
+   exploration connects to it via `attach`. No section/address — **STOP**.
+4. **Base URL and page addresses**: the Base URL section (the `site.base_url` directive of web.yml — a
+   config fact), run arguments, and the affected pages from [CORRELATE_REPORT] (page object paths
+   from `pages/**`: `path="/drivers1"`).
+    - **Rendering base_url**: a plain URL — as is; a Jinja2 template — substitute the argument values
+      (env and CLI together). Fails to render — **STOP**.
+    - **Assembling full URLs**: the page path is joined to base_url (one slash at the junction; the
+      trailing slash of base_url matters). A table is recorded — only full URLs are explored.
+5. **Command dictionary**: load `goga-tool-pybuggy-web-playwright-cli` via the Skill tool —
+   the minimal set (sessions, attach/detach, navigation, snapshot/find, eval, interactions,
+   console/network, tabs).
+6. **Session bootstrap** — with the command below, in one Bash call (env and variables do not survive
+   between calls):
    ```bash
    PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
-     playwright-cli -s=pybuggy-explore attach --cdp=<адрес из Browser Endpoint>
+     playwright-cli -s=pybuggy-explore attach --cdp=<address from Browser Endpoint>
    ```
-    - `PLAYWRIGHT_MCP_OUTPUT_DIR` — артефакты сессии (скриншоты/трейсы) пишутся в
-      `<история топика>/playwright/`;
-    - тип адреса задаёт способ подключения:
+    - `PLAYWRIGHT_MCP_OUTPUT_DIR` — session artifacts (screenshots/traces) are written to
+      `<topic history>/playwright/`;
+    - the address type determines the connection method:
         - `http(s)://` (CDP) — `--cdp=`;
-        - `ws(s)://` (Playwright server) — `--endpoint=` вместо `--cdp=`;
-        - loopback-адрес внутри Docker — переписывается на `host.docker.internal` и разрешается
-          в IP хоста (`getent hosts host.docker.internal`; вне Linux `getent` пуст —
-          использовать имя как есть);
-        - внешний адрес — дословно.
-    - attach недоступен (браузер не запущен / порт закрыт) — **STOP** с AskUserQuestion: «запустить
-      браузер с remote debugging по этому адресу» / «другой адрес (вернуть в intake)».
-      Выполненная команда attach записывается в отчёт дословно («Команда повторного attach») — её
-      повторяют apply-tests для живой диагностики и accept-run для триажа.
-7. **Достижимость**: в подключённой сессии `goto` первого URL. Таймаут/DNS/5xx — один повтор
-   (`reload`). Неудача — **STOP** с AskUserQuestion: «URL неверен» / «окружение не запущено» /
-   «нужен VPN/доступ».
+        - `ws(s)://` (Playwright server) — `--endpoint=` instead of `--cdp=`;
+        - a loopback address inside Docker — rewritten to `host.docker.internal` and resolved
+          to the host IP (`getent hosts host.docker.internal`; outside Linux `getent` is empty —
+          use the name as is);
+        - an external address — verbatim.
+    - attach unavailable (browser not running / port closed) — **STOP** with AskUserQuestion: "start
+      the browser with remote debugging at this address" / "another address (return it to intake)".
+      The executed attach command is recorded in the report verbatim ("Re-attach command") — apply-tests
+      re-runs it for live diagnostics, and accept-run for triage.
+7. **Reachability**: in the connected session, `goto` the first URL. Timeout/DNS/5xx — one retry
+   (`reload`). Failure — **STOP** with AskUserQuestion: "the URL is wrong" / "the environment is not
+   running" / "a VPN/access is needed".
 
 ## Algorithm
 
-### Шаг 1. Инициализация
+### Step 1. Initialization
 
-Pre-flight (шаг 0) → сессия подключена (`attach`), первый URL загружен.
+Pre-flight (Step 0) → the session is connected (`attach`), the first URL is loaded.
 
-### Шаг 2. Авторизация (если сайт её требует)
+### Step 2. Authentication (if the site requires it)
 
-1. Признаки требования авторизации: редирект на `/login`, форма входа в snapshot, 401 в
-   `requests`. Признаков нет — записать `Auth: нет`.
-2. Признаки есть — WAIT
-   (AskUserQuestion): «Нужны тестовые креды для исследования. Как поступаем?» — «Введу сейчас» /
-   «Из env `<имена>`» (из [INTAKE_REPORT]) / «Пропустить закрытые страницы».
-3. Вход в сессии: `snapshot` → `fill e<N> "<логин>"`, `fill e<M> "<пароль>"`, `click e<K>` (или
-   `press Enter`). **Секреты в отчёт не пишутся** — только механизм: «форма `<URL>`, поля
-   `<name>`, submit `<кнопка — видимое имя>`; источник `<env/пользователь>`».
-4. Captcha/2FA — WAIT: «Завершите вход вручную в открытом окне сессии, затем ответьте "готово"»;
-   отказ — **STOP**.
+1. Signs that authentication is required: a redirect to `/login`, a login form in the snapshot, 401 in
+   `requests`. No signs — record `Auth: none`.
+2. There are signs — WAIT
+   (AskUserQuestion): "Test credentials are needed for the exploration. How do we proceed?" — "I will
+   enter them now" / "From env `<names>`" (from [INTAKE_REPORT]) / "Skip the closed pages".
+3. Log in inside the session: `snapshot` → `fill e<N> "<login>"`, `fill e<M> "<password>"`, `click e<K>`
+   (or `press Enter`). **Secrets are never written into the report** — only the mechanism: "form
+   `<URL>`, fields `<name>`, submit `<button — visible name>`; source `<env/user>`".
+4. Captcha/2FA — WAIT: "Complete the login manually in the open session window, then answer 'done'";
+   refusal — **STOP**.
 
-### Шаг 3. Целевое досье затронутых страниц
+### Step 3. Target dossier of the affected pages
 
-Для каждой страницы с CH-ами UI-поверхности:
+For every page with UI-surface CHs:
 
-1. `goto <полный URL>` — записать итоговый URL после редиректов.
-2. **Элементы изменений**: для каждого видимого имени, к которому обращаются новые/изменённые
-   предложения — `find "<имя>"` / `snapshot --depth=4`: элемент присутствует, виден, доступен
-   для действия (кликабелен, поле ввода); записать тройку «предназначение + видимое имя + ref».
-   Имени нет на странице — наблюдение «не найден» (пойдёт в MISMATCH/INFEASIBLE прохода).
-3. **Состояния и транзиты**, которых касаются ожидания:
-    - пустое / ошибочное / загрузочное — если достижимы безопасно;
-    - тосты/баннеры, которые появляются от действия и исчезают сами, — дословный текст,
-      событие появления, **тайминг** (через сколько секунд исчезает);
-    - тайминг: `find` сразу после события, затем повторы с паузой; точнее — `--raw eval`
-      с поллингом.
-4. **Console/network** по потребности изменений: `console` (ошибки), `requests` (4xx/5xx; API
-   страницы — метод + путь), если изменения касаются сохранения/отправки.
+1. `goto <full URL>` — record the final URL after redirects.
+2. **Change elements**: for every visible name that the new/changed sentences refer to — `find
+   "<name>"` / `snapshot --depth=4`: the element is present, visible, available for an action
+   (clickable, an input field); record the triple "purpose + visible name + ref". A name is missing on
+   the page — the observation "not found" (it goes into the walkthrough's MISMATCH/INFEASIBLE).
+3. **States and transitions** the expectations touch:
+    - empty / error / loading — if reachable safely;
+    - toasts/banners that appear on an action and disappear on their own — verbatim text,
+      the appearance event, **timing** (after how many seconds it disappears);
+    - timing: `find` right after the event, then retries with a pause; for more precision — `--raw
+      eval` with polling.
+4. **Console/network** as far as the changes need it: `console` (errors), `requests` (4xx/5xx; the
+   page's API — method + path), if the changes touch saving/submitting.
 
-### Шаг 4. Пройти изменённые/новые предложения
+### Step 4. Walk the changed/new sentences
 
-Для каждого CH с UI-поверхностью — предложения из поля «стало» (в порядке будущих `Steps:`;
-метод страницы — по его предложениям; группа — по внутренним действиям до названного состояния):
+For every CH with a UI surface — the sentences from the "after" field (in the order of the future
+`Steps:`; a page method — by its sentences; a group — by its internal actions up to the named state):
 
-1. **Сброс**: состояние предусловия (авторизация по Auth; навигация на страницу), чтобы проход
-   начинался с того же состояния, что и тест.
-2. **Проход предложения**:
-    - навигация с путём → `goto <собранный URL>` (в тесте страницу откроет активация
-      page-фикстуры — наблюдательно эквивалентно);
-    - действие → найти цель по видимому имени (`find "…"`, `snapshot`) → взаимодействие
+1. **Reset**: the precondition state (authentication per Auth; navigation to the page), so that the
+   walkthrough starts from the same state as the test.
+2. **Walking a sentence**:
+    - navigation with a path → `goto <assembled URL>` (in the test, page fixture activation will open
+      the page — observationally equivalent);
+    - an action → find the target by its visible name (`find "…"`, `snapshot`) → interact
       (`click` / `fill` / `press` / `select` / `check`);
-    - проверка → сверить наблюдаемое состояние **дословно**: текст в кавычках присутствует, URL
-      совпадает, состояние наблюдаемо; транзитные баннеры/тосты — проверять в момент триггера,
-      внутри того же шага, как предписывает предложение;
-    - захват `{% var <name> %}` → значение наблюдаемо, записать; ссылка `{{ <name> }}` →
-      подставить захваченное;
-    - маркер `{{ vars.<name> }}` → подставить значение аргумента `vars=` из CH.
-3. **Исход**:
-    - **PASSED** — исполнено, как описывает предложение;
-    - **INFEASIBLE** — не исполнимо: видимое имя не разрешается на странице, контрол
-      отключён/отсутствует, форма отвергает данные;
-    - **MISMATCH** — исполнено, но результат ≠ ожидание (другой дословный текст/URL/состояние);
-    - **BLOCKED** — ранний шаг не прошёл, остаток недостижим (после исправления проход
-      продолжается с исправленного шага).
-4. На шаг — не более 2 попыток (`snapshot --depth=8`, `find` с регистронезависимым regex — в
-   пределах того же смысла предложения). Дальше — классификация и триаж.
-5. **Деструктивные/необратимые действия** (удаление, оплата, отправка, очистка) — WAIT
-   **до** исполнения: «Выполнить» / «Остановиться (остаток не проходится)» / «Пропустить CH».
-6. Строка лога на предложение: предложение → команды → исход → наблюдение.
+    - a check → compare the observed state **verbatim**: the text in quotes is present, the URL
+      matches, the state is observable; transient banners/toasts — check them at the trigger moment,
+      inside the same step, as the sentence prescribes;
+    - a `{% var <name> %}` capture → the value is observable, record it; a `{{ <name> }}` reference →
+      substitute the captured value;
+    - a `{{ vars.<name> }}` marker → substitute the value of the `vars=` argument from the CH.
+3. **Outcome**:
+    - **PASSED** — executed as the sentence describes;
+    - **INFEASIBLE** — not executable: the visible name does not resolve on the page, the control
+      is disabled/absent, the form rejects the data;
+    - **MISMATCH** — executed, but the result ≠ the expectation (different verbatim
+      text/URL/state);
+    - **BLOCKED** — an earlier step failed, the rest is unreachable (after a fix, the walkthrough
+      continues from the fixed step).
+4. Per step — at most 2 attempts (`snapshot --depth=8`, `find` with a case-insensitive regex — within
+   the same meaning of the sentence). After that — classification and triage.
+5. **Destructive/irreversible actions** (deletion, payment, submission, cleanup) — WAIT
+   **before** execution: "Execute" / "Stop (the rest is not walked)" / "Skip the CH".
+6. A log line per sentence: sentence → commands → outcome → observation.
 
-### Шаг 5. Триаж расхождений (WAIT — каждое INFEASIBLE / MISMATCH, по одному на сообщение)
+### Step 5. Discrepancy triage (WAIT — every INFEASIBLE / MISMATCH, one per message)
 
-Досье: CH + предложение, ожидание (аннотация «стало»; смысл из запроса), наблюдение (дословный
-факт — текст/URL/состояние), доказательство из сессии.
+Dossier: CH + sentence, expectation (the "after" annotation; the meaning from the request), observation
+(the verbatim fact — text/URL/state), evidence from the session.
 
-Аргументы пользователю (не решение за него):
+Arguments to the user (do not decide for them):
 
-- предложение называет цель неоднозначно / не так, как страница → правка формулировки;
-- ожидание не совпадает с реальностью (другой дословный текст/состояние), и запрос этого не
-  предполагал → правка ожидания (с явным подтверждением — это семантическое изменение);
-- запрос верен, страница ведёт себя иначе → кандидат в баги приложения;
-- элемента/состояния больше нет → изменение не построить как просили: исключить CH или
-  переформулировать;
-- окружение (не то окружение / VPN / данные) → сначала восстановить; багом приложения не считать,
-  пока окружение не подтверждено.
+- the sentence names the target ambiguously / differently from the page → fix the wording;
+- the expectation does not match reality (different verbatim text/state), and the request did not
+  imply that → fix the expectation (with explicit confirmation — this is a semantic change);
+- the request is correct, the page behaves differently → an application bug candidate;
+- the element/state no longer exists → the change cannot be built as requested: exclude the CH or
+  reword it;
+- environment (wrong environment / VPN / data) → restore it first; do not count it as an application
+  bug until the environment is confirmed.
 
-AskUserQuestion (2–4 варианта):
+AskUserQuestion (2–4 options):
 
-- **«Поправить предложение»** — новая формулировка вписывается в поле «стало» CH (метод страницы
-  — в «стало» метода и usage `page-<name>.md`);
-- **«Поправить ожидание»** — expect-предложение переписывается на дословно наблюдённый факт;
-  если противоречит запросу — пометить и вернуть к пользователю для решения по запросу;
-- **«Кандидат в баги приложения»** — запись в `goga history path -f bugs.md` (формат ниже);
-  предложение в плане остаётся как контракт;
-- **«Исключить CH»** — изменение покидает патч (решение записывается);
-- **«Восстановить окружение»** — восстановить и пройти заново.
+- **"Fix the sentence"** — the new wording goes into the "after" field of the CH (a page method —
+  into the method's "after" and the `page-<name>.md` usage);
+- **"Fix the expectation"** — the expect sentence is rewritten to the verbatim observed fact;
+  if it contradicts the request — flag it and return it to the user to resolve against the request;
+- **"Application bug candidate"** — a record in `goga history path -f bugs.md` (the format below);
+  the sentence stays in the plan as a contract;
+- **"Exclude the CH"** — the change leaves the patch (the decision is recorded);
+- **"Restore the environment"** — restore it and walk again.
 
-После каждой правки — **повторный проход с исправленного предложения до конца CH** (сброс
-предусловия, если правка его требует). Лимит правок — 2 итерации на предложение; дальше —
-открытое расхождение в отчёт (решается на report).
+After every fix — **re-run the walkthrough from the fixed sentence to the end of the CH** (a
+precondition reset if the fix requires it). The fix limit is 2 iterations per sentence; beyond that —
+an open discrepancy into the report (resolved at the report stage).
 
-### Шаг 6. Завершение
+### Step 6. Completion
 
-`detach`. Собрать [EXPLORE_REPORT], включая дословно выполненную команду attach в разделе
-«Команда повторного attach» — report переносит её в §2 плана. В [EXPLORE_REPORT] — только
-механизм входа и видимые имена (секреты и локаторы не включаются).
+`detach`. Assemble [EXPLORE_REPORT], including the verbatim executed attach command in the
+"Re-attach command" section — report moves it into §2 of the plan. In [EXPLORE_REPORT] — only the
+login mechanism and visible names (secrets and locators are not included).
 
-STOP если:
+STOP if:
 
-- playwright-cli недоступен;
-- адрес Browser endpoint недоступен для attach, и пользователь не предложил другой;
-- сайт недостижим после повтора (и пользователь не объяснил, как поступать);
-- все затронутые страницы за авторизацией, кредов нет;
-- captcha/2FA без ручного обхода;
-- сбой сессии после 2 перезапусков.
+- playwright-cli is unavailable;
+- the Browser endpoint address is unavailable for attach, and the user has not offered another one;
+- the site is unreachable after a retry (and the user has not explained how to proceed);
+- all affected pages are behind authentication and there are no credentials;
+- captcha/2FA without a manual bypass;
+- session failure after 2 restarts.
 
 ---
 
-## Формат записи бага
+## Bug record format
 
-- Одна запись — одна проблема, не один CH.
-- Нумерация `BUG-<topic>-<N>` сквозная по файлу; взять следующий свободный номер.
-- Существующая запись с той же причиной расширяется, а не дублируется.
+- One record — one problem, not one CH.
+- `BUG-<topic>-<N>` numbering is continuous across the file; take the next free number.
+- An existing record with the same cause is extended, not duplicated.
 
 ```md
-## BUG-<topic>-<N>: <проблема конкретно — что не так, одним предложением>
+## BUG-<topic>-<N>: <the problem concretely — what is wrong, in one sentence>
 
-- **Date:** <дд/мм/гггг>
-- **Page/Flow:** <страница `<URL>`> (tests/web/<cell>/)
+- **Date:** <dd/mm/yyyy>
+- **Page/Flow:** <page `<URL>`> (tests/web/<cell>/)
 - **Severity:** <Critical/High/Medium/Low>
-- **Found at:** проверка патча на UI (до правок)
+- **Found at:** patch check on the UI (before fixes)
 
 ### Problem
 
-<Конкретно, 2–5 предложений: что требует изменение и что страница делает фактически (ключевой
-факт — текст/URL/состояние). Установленная причина — одной фразой. Пересказ шагов не нужен.>
+<Concrete, 2–5 sentences: what the change requires and what the page actually does (the key
+fact — text/URL/state). The established cause — in one phrase. A retelling of the steps is not needed.>
 
 ### Changes
 
-[Таблица: CH-<N> | предложение, вскрывшее проблему | наблюдение одной строкой]
+[A table: CH-<N> | the sentence that exposed the problem | the observation in one line]
 
 ### Evidence
 
-<Один фактический аргумент: фактический текст/URL/состояние, наблюдённые в сессии.>
+<One factual argument: the factual text/URL/state observed in the session.>
 
 ### Notes
 
-<Гипотезы о причине, наблюдения. Опустить, если нет.>
+<Hypotheses about the cause, observations. Omit if there are none.>
 ```
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are forbidden.
 
-**Если исследование пропущено:**
+**If the exploration is skipped:**
 
 ```md
 # [EXPLORE_REPORT]
 
-## Решение
+## Decision
 
-пропущено: <причина — изменения без UI-поверхности (виды …) | решение пользователя>
+skipped: <reason — changes without UI surface (views …) | user decision>
 
-## Наблюдения
+## Observations
 
-нет
+none
 
-## Проход изменений
+## Change walkthrough
 
-не выполнялся
+not performed
 
-## Команда повторного attach
+## Re-attach command
 
-[не выполнялся]
+[not performed]
 
-## Расхождения
+## Discrepancies
 
-нет
+none
 ```
 
-**Если исследование выполнено:**
+**If the exploration is performed:**
 
 ```md
 # [EXPLORE_REPORT]
 
-## Сессия
+## Session
 
-[Выполненная команда attach дословно; auth: нет | механизм (форма `<URL>`, поля `<name>`,
-submit `<кнопка>`; источник `<env-имена/пользователь>`). Секретов НЕТ; detach выполнен: да/нет]
+[The executed attach command verbatim; auth: none | mechanism (form `<URL>`, fields `<name>`,
+submit `<button>`; source `<env-names/user>`). NO secrets; detach performed: yes/no]
 
-## Затронутые страницы
+## Affected pages
 
-### <PAGE / page_<name>> — <короткое имя>
+### <PAGE / page_<name>> — <short name>
 
-- **Адрес:** <путь относительно base_url (`/…`)>; итоговый URL: <полный, после редиректов>
-  (введён: <собранный URL>)
-- **Элементы изменений:** (адресация видимыми именами; локаторы не записываются)
+- **Address:** <path relative to base_url (`/…`)>; final URL: <full, after redirects>
+  (entered: <assembled URL>)
+- **Change elements:** (addressing by visible names; locators are not recorded)
 
-| Элемент (видимое имя) | Предназначение | CH   | Наблюдение (присутствует / виден / доступен; или «не найден») |
+| Element (visible name) | Purpose       | CH   | Observation (present / visible / actionable; or "not found")  |
 |-----------------------|----------------|------|---------------------------------------------------------------|
 | […]                   | […]            | CH-1 | […]                                                           |
 
-- **Состояния и транзиты:** [что выглядит как; дословные тексты; тосты — событие появления,
-  исчезает через N с]
-- **Network и console:** [по объёму изменений; или `нет`]
+- **States and transitions:** [what it looks like; verbatim texts; toasts — appearance event,
+  disappears after N s]
+- **Network and console:** [to the extent of the changes; or `none`]
 
-## Проход изменений
+## Change walkthrough
 
-| CH | Предложение | Исход | Наблюдение |
+| CH | Sentence | Outcome | Observation |
 |----|-------------|-------|------------|
-| CH-1 | «…» | PASSED / INFEASIBLE / MISMATCH / BLOCKED | […] |
+| CH-1 | "…" | PASSED / INFEASIBLE / MISMATCH / BLOCKED | […] |
 
-[Ниже — лог шагов каждого CH с не-PASSED предложениями: предложение → команды → исход →
-наблюдение.]
+[Below — the step log of every CH with non-PASSED sentences: sentence → commands → outcome →
+observation.]
 
-## Расхождения
+## Discrepancies
 
-| CH  | Предложение | Ожидание | Наблюдено (дословно) | Решение пользователя | Итог                                                                                   |
+| CH  | Sentence | Expectation | Observed (verbatim) | User decision | Result                                                                                   |
 |-----|-------------|----------|----------------------|----------------------|----------------------------------------------------------------------------------------|
-| […] | […]         | […]      | […]                  | […]                  | правка «стало» CH / правка ожидания / BUG-<topic>-<N> / CH исключён / открыто → report |
+| […] | […]         | […]      | […]                  | […]                  | CH "after" fix / expectation fix / BUG-<topic>-<N> / CH excluded / open → report |
 
-[Если расхождений нет — `нет`.]
+[If there are no discrepancies — `none`.]
 
-## Правки черновика
+## Draft fixes
 
-[CH → что изменилось в поле «стало» по решениям пользователя; правки в файлы не вносились.
-Напиши `нет`, если ничего.]
+[CH → what changed in the "after" field per the user's decisions; no fixes were made to files.
+Write `none` if there is nothing.]
 
-## Кандидаты в баги приложения
+## Application bug candidates
 
-[Созданные/расширенные записи BUG-<topic>-<N>. Напиши `нет`, если ничего.]
+[Created/extended BUG-<topic>-<N> records. Write `none` if there is nothing.]
 
-## Не пройдено
+## Not completed
 
-[CH/предложения без прохода + причина (деструктивная остановка, окружение, заблокировавший
-предшественник, решение пользователя). Напиши `нет`, если ничего.]
+[CH/sentences without a walkthrough + the reason (destructive stop, environment, blocking
+predecessor, user decision). Write `none` if there is nothing.]
 
-## Технические находки
+## Technical findings
 
-[редиректы, pop-up, куки-баннеры, невалидный сертификат, особенности — что влияет на тесты;
-или `нет`]
+[redirects, pop-ups, cookie banners, an invalid certificate, peculiarities — what affects the tests;
+or `none`]
 ```

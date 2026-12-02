@@ -1,186 +1,190 @@
 ---
 name: goga-tool-pybuggy-web-patch-collect-intake
-description: Intake запроса на патч
+description: Patch request intake
 ---
 
 # Pybuggy Web Patch — Collect: Intake
 
 ## Identity
 
-Ты владеешь intake запроса на патч: превращаешь описание пользователя в структурированное
-понимание того, что именно меняется в существующих web-тестах, и собираешь факты окружения,
-нужные для проверки страниц и прогонов.
+You own the patch request intake: you turn the user's description into a structured understanding
+of what exactly changes in the existing web tests, and you collect the environment facts required
+for page verification and test runs.
 
 ## Core Principle
 
-Ты:
-- **уточняешь** намерение пользователя;
-- **фиксируешь** границы патча (что входит, что нет);
-- **читаешь** факты из репозитория.
+You:
+- **clarify** the user's intent;
+- **fix** the patch boundaries (what is in scope, what is not);
+- **read** facts from the repository.
 
-Содержание запроса — только от пользователя; факты — только с диска.
+Request content comes from the user only; facts come from disk only.
 
 ---
 
 ## Algorithm
 
-### Шаг 1. Извлечь исходный запрос
+### Step 1. Extract the source request
 
-1. Прочитай `$ARGUMENTS` — запрос на патч от пользователя.
-2. Пустой — STOP: запроси описание и жди ответа.
+1. Read `$ARGUMENTS` — the user's patch request.
+2. If it is empty — STOP: ask the user for a description and wait for the answer.
 
-### Шаг 2. Уточнить цель и границы
+### Step 2. Clarify the goal and the boundaries
 
-1. Сформулируй гипотезу: что меняется, в каких тестах / ячейках / страницах / usage-файлах.
-2. Определи предварительные **виды изменений** (только из слов пользователя — точная
-   классификация на correlate):
-    - `sentences` — предложения шагов (`Steps:`): действия / проверки / группы;
-    - `prompt` — буллеты `Prompt:` (→ `@generation_prompt`);
-    - `data` — `Data:`, варианты параметризации, `vars=`;
-    - `signature` — фикстуры в сигнатуре Routine;
-    - `routine-add` / `routine-delete` / `routine-move` — новый / удаляемый / переносимый тест;
-    - `page-method-add` / `page-method-edit` / `page-method-delete` / `page-add` — методы и сами
-      page-объекты (`pages/**` + usage `page-<name>`);
-    - `usage-add` / `usage-update` / `header-usages` — usage-файлы `.goga/usages/cooks/<key>.md`
-      и проводка ключей в Header ячейки;
-    - `code-only` — маркеры, allure-декораторы, механика параметризации — только в `test_*.py`;
-    - `rename` — переименование теста / Routine / метода / фикстуры;
-    - `cache-regen` — только перегенерация кэша без правки предложений.
-3. Реши, есть ли у изменений **UI-поверхность** (предложения, ожидания, методы страницы, новый
-   page-объект) — по ней определяется, задавать ли вопрос об авторизации и понадобится ли
-   исследование.
-4. Что входит в охват и что нет. Запрос неоднозначен (какой тест, какая страница, «поправь
-   тест» без имени) — AskUserQuestion (2–4 варианта), **не** изучая код проекта: точные
-   артефакты разрешает correlate по диску.
+1. Formulate a hypothesis: what changes, in which tests / cells / pages / usage files.
+2. Determine the preliminary **change types** (from the user's words only — correlate performs the
+   exact classification):
+    - `sentences` — step sentences (`Steps:`): actions / checks / groups;
+    - `prompt` — `Prompt:` bullets (→ `@generation_prompt`);
+    - `data` — `Data:`, parameterization variants, `vars=`;
+    - `signature` — fixtures in the Routine signature;
+    - `routine-add` / `routine-delete` / `routine-move` — a new / deleted / moved test;
+    - `page-method-add` / `page-method-edit` / `page-method-delete` / `page-add` — page-object
+      methods and the page objects themselves (`pages/**` + usage `page-<name>`);
+    - `usage-add` / `usage-update` / `header-usages` — usage files
+      `.goga/usages/cooks/<key>.md` and wiring the keys into the cell Header;
+    - `code-only` — markers, allure decorators, parameterization mechanics — in `test_*.py` only;
+    - `rename` — renaming a test / Routine / method / fixture;
+    - `cache-regen` — cache regeneration only, without editing the sentences.
+3. Decide whether the changes have a **UI surface** (sentences, expectations, page methods, a new
+   page object) — it determines whether to ask the authorization question and whether exploration
+   is needed.
+4. Determine what is in scope and what is not. If the request is ambiguous (which test, which
+   page, "fix the test" without a name) — use AskUserQuestion (2–4 options), **without** studying
+   the project code: correlate resolves the exact artifacts from disk.
 
-### Шаг 2.1. Создать топик
+### Step 2.1. Create the topic
 
-Как только предмет патча определён:
+As soon as the subject of the patch is determined:
 
-1. Выполни `goga history ensure` — идемпотентно создаёт каталог топика
-   `.goga/history/<year>/<topic>/` текущей ветки. Ошибка — **STOP**: попроси пользователя запустить пайплайн из ветки.
+1. Run `goga history ensure` — it idempotently creates the topic directory
+   `.goga/history/<year>/<topic>/` of the current branch. On error — **STOP**: ask the user to run
+   the pipeline from the branch.
 
-Каждый артефакт топика адресуется как `goga history path -f <артефакт>`.
+Address each topic artifact as `goga history path -f <artifact>`.
 
-### Шаг 2.2. Прочитать факты web-рантайма и разрешить контекст
+### Step 2.2. Read the web-runtime facts and resolve the context
 
-1. Прочитай документ `.goga/tools/pybuggy/web.yml` в целевом проекте. Запиши активные ключи **дословно**:
-    - `provider`, `generation_model` — факты LLM для генерации шагов;
-    - `site.base_url` — адрес тестируемого сайта: значение или Jinja2-шаблон.
-    - `browser.endpoint` — кандидат для ответа «Из конфига» в вопросе 2;
-    - `classification_prompt`, `generation_prompt` (если заданы) — дословно, для контекста.
+1. Read the document `.goga/tools/pybuggy/web.yml` in the target project. Record the active keys
+   **verbatim**:
+    - `provider`, `generation_model` — LLM facts for step generation;
+    - `site.base_url` — the address of the site under test: a value or a Jinja2 template.
+    - `browser.endpoint` — the candidate for the "From config" answer in question 2;
+    - `classification_prompt`, `generation_prompt` (if set) — verbatim, for context.
 
-2. AskUserQuestion (один вопрос на сообщение, 2–4 варианта):
+2. AskUserQuestion (one question per message, 2–4 options):
 
-    1. **Аргументы рендера base_url** — если `site.base_url` в конфиге это шаблон с
-       переменными. Варианты:
-        - «Переменные окружения» — имена и значения для окружения патча (значения — компоненты
-          адреса сайта, не секреты; команда прогона получает префикс `ENV_NAME=value pytest …`);
-        - «CLI-опции» — имена и значения (суффикс `--name=value`; каждая опция требует регистрации
-          `pytest_addoption` в `conftest.py` — факт записывается);
-        - «Не нужны» — переменные шаблона уже заданы в окружении.
-    2. **Browser endpoint** — какой браузер подключается при проверке страниц и прогонах. Это адрес
-       браузера, не тестируемого сайта. Варианты:
-        - «Из конфига» — `browser.endpoint` (предлагать только когда задан);
-        - «Введу адрес» — `http(s)://…` (CDP) или `ws(s)://…` (Playwright server). Введённый адрес
-          действует и на исследование (`attach`), и на прогоны — команды получают суффикс
-          `--browser-endpoint <address>`; «из конфига» — без флага.
-    3. **Авторизация на сайте** — только когда у изменений есть UI-поверхность. Варианты:
-        - «Без авторизации»;
-        - «Форма входа» (URL, если известен — или найдётся исследованием);
-        - «SSO / внешний провайдер»;
-        - «Тестовые креды доступны» — уточни источник: имена env-переменных или «введу при
-          исследовании». **Значения секретов не запрашивать и не записывать.**
+    1. **base_url render arguments** — if `site.base_url` in the config is a template with
+       variables. Options:
+        - "Environment variables" — names and values for the patch environment (the values are
+          components of the site address, not secrets; the run command gets the prefix
+          `ENV_NAME=value pytest …`);
+        - "CLI options" — names and values (suffix `--name=value`; each option requires
+          registering `pytest_addoption` in `conftest.py` — record this fact);
+        - "Not needed" — the template variables are already set in the environment.
+    2. **Browser endpoint** — which browser connects during page verification and test runs. It is
+       the browser address, not the address of the site under test. Options:
+        - "From config" — `browser.endpoint` (offer only when it is set);
+        - "I will enter the address" — `http(s)://…` (CDP) or `ws(s)://…` (Playwright server). The
+          entered address applies both to exploration (`attach`) and to test runs — commands get
+          the suffix `--browser-endpoint <address>`; "from config" — without the flag.
+    3. **Authorization on the site** — only when the changes have a UI surface. Options:
+        - "Without authorization";
+        - "Login form" (URL, if known — exploration will find it otherwise);
+        - "SSO / external provider";
+        - "Test credentials available" — clarify the source: environment variable names or "I will
+          enter them during exploration". **Never request or record secret values.**
 
-        UI-поверхности нет — запиши «Auth: не спрашивалась (исследование не планируется); если
-        сайт потребует авторизации — вопрос в explore».
+        If the changes have no UI surface — record "Auth: not asked (no exploration is planned);
+        if the site requires authorization — the question moves to explore".
 
-### Шаг 3. Собрать предварительные сигналы
+### Step 3. Gather the preliminary signals
 
-Из запроса — только то, что сказал пользователь:
+From the request — only what the user said:
 
-- именованные цели дословно: тесты / ячейки / страницы / фикстуры / методы / usage-ключи /
-  предложения — как их назвал пользователь;
-- виды изменений (предварительно, из шага 2);
-- смысл: что должно измениться в поведении проверок и почему;
-- ограничения и допущения (данные, состояния среды, известные особенности страницы);
-- что явно вне охвата.
+- named targets verbatim: tests / cells / pages / fixtures / methods / usage keys / sentences —
+  as the user named them;
+- change types (preliminary, from step 2);
+- intent: what must change in the behavior of the checks and why;
+- constraints and assumptions (data, environment states, known page specifics);
+- what is explicitly out of scope.
 
-Глубокий разбор — на correlate; здесь фиксируется только сказанное.
+correlate performs the deep analysis; here you record only what was said.
 
-### Шаг 4. Выдать [INTAKE_REPORT]
+### Step 4. Produce [INTAKE_REPORT]
 
-STOP если:
+STOP if:
 
-- запрос пуст и уточнений нет;
-- цель патча остаётся неясной после уточнений;
-- `.goga/tools/pybuggy/web.yml` отсутствует или `site.base_url` пуст, и пользователь не
-  инициализировал web-вид;
-- топик не создаётся.
+- the request is empty and there are no clarifications;
+- the patch goal remains unclear after the clarifications;
+- `.goga/tools/pybuggy/web.yml` is missing or `site.base_url` is empty, and the user has not
+  initialized the web kind;
+- the topic is not created.
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are forbidden.
 
 ```md
 # [INTAKE_REPORT]
 
-## Исходный запрос
+## Source request
 
-[Дословно или близко к тексту: что сказал пользователь]
+[Verbatim or close to the text: what the user said]
 
-## Цель патча
+## Patch goal
 
-[Одним-двумя предложениями: что именно меняется в существующих тестах и зачем]
+[In one or two sentences: what exactly changes in the existing tests and why]
 
-## Охват
+## Scope
 
-[Что входит; что явно не входит]
+[What is in scope; what is explicitly out of scope]
 
-## Факты web-рантайма
+## Web-runtime facts
 
-[Дословно из .goga/tools/pybuggy/web.yml: provider, generation_model; classification_prompt /
-generation_prompt, если заданы]
+[Verbatim from .goga/tools/pybuggy/web.yml: provider, generation_model; classification_prompt /
+generation_prompt, if set]
 
 ## Base URL
 
-[Дословно из web.yml: `site.base_url: <значение/шаблон>`; вид: простой URL | шаблон с переменными
-`<имена>`; адрес окружения патча после рендера: `<полный URL>`]
+[Verbatim from web.yml: `site.base_url: <value/template>`; kind: simple URL | template with
+variables `<names>`; the patch environment address after rendering: `<full URL>`]
 
-## Аргументы прогона
+## Run arguments
 
-[не нужны (простой URL, либо переменные шаблона уже заданы в окружении) | env: `<name=value>` (для
-окружения патча; префикс команды `ENV_NAME=… pytest …`) | CLI: `--<name>=<value>` (суффикс
-команды; требует регистрации `pytest_addoption` в conftest.py) | и env, и CLI — перечислить оба]
+[not needed (a simple URL, or the template variables are already set in the environment) | env:
+`<name=value>` (for the patch environment; command prefix `ENV_NAME=… pytest …`) | CLI:
+`--<name>=<value>` (command suffix; requires registering `pytest_addoption` in conftest.py) | both
+env and CLI — list both]
 
 ## Browser Endpoint
 
-[«из конфига» (`browser.endpoint: <значение>`) | `<ws(s)://… | http(s)://…>` от пользователя;
-суффикс команды прогона: нет флага | `--browser-endpoint <address>`]
+["from config" (`browser.endpoint: <value>`) | `<ws(s)://… | http(s)://…>` from the user; the test
+run command suffix: no flag | `--browser-endpoint <address>`]
 
-## Авторизация
+## Authorization
 
-[без авторизации | форма входа (URL, если назван) | SSO / внешний провайдер | тестовые креды —
-источник: env `<имена>` / пользователь введёт при исследовании | не спрашивалась (нет
-UI-поверхности; если сайт потребует авторизации — вопрос в explore). Значений секретов НЕТ и не
-будет]
+[without authorization | login form (URL, if named) | SSO / external provider | test credentials —
+source: env `<names>` / the user will enter them during exploration | not asked (no UI surface; if
+the site requires authorization — the question moves to explore). There are NO secret values and
+there will be none]
 
-## Именованные цели
+## Named targets
 
-| # | Цель (как назвал пользователь: тест / ячейка / страница / фикстура / метод / usage-ключ / предложение) | Что с ней сделать |
+| # | Target (as the user named it: test / cell / page / fixture / method / usage key / sentence) | What to do with it |
 |---|--------------------------------------------------------------------------------------------------------|-------------------|
 | 1 | test_                                                                                                  | […]               |
 
-## Предварительные сигналы
+## Preliminary signals
 
-- Виды изменений (предварительно): [...]
-- UI-поверхность изменений: да | нет | неясно — почему
-- Смысл / ожидаемое поведение: [...]
-- Допущения и ограничения: [...]
+- Change types (preliminary): [...]
+- UI surface of the changes: yes | no | unclear — why
+- Intent / expected behavior: [...]
+- Assumptions and constraints: [...]
 
-## Открытые вопросы
+## Open questions
 
-[Что требует уточнения на correlate/explore. Напиши `нет`, если ничего.]
+[What requires clarification at correlate/explore. Write `none` if there is nothing.]
 ```

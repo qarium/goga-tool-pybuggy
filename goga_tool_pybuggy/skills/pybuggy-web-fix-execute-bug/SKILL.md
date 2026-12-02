@@ -1,86 +1,83 @@
 ---
 name: goga-tool-pybuggy-web-fix-execute-bug
-description: Исполнение задачи класса app-bug — запись бага приложения по пути из goga history path -f bugs.md
+description: Execute an app-bug class task — write an application bug record to the path printed by goga history path -f bugs.md
 ---
 
 # Pybuggy Web Fix Execute — Bug
 
 ## Identity
 
-Ты исполняешь одну задачу класса `app-bug`: записываешь баг приложения по досье, уже
-сформулированному в задаче плана.
+You execute one task of class `app-bug`: you record an application bug from the dossier already
+formulated in the plan task.
 
 ## Algorithm
 
-1. Возьми задачу `FIX-<N>` (класс `app-bug`) из плана: проблема, упавшие тесты и досье уже
-   записаны в задаче. Оркестратор передаёт номер попытки.
-2. Допиши запись `BUG-<topic>-<N>` по пути из `goga history path -f bugs.md` (сквозная нумерация;
-   существующие записи сохрани, новую добавь в конец файла) по шаблону ниже. Одна запись
-   покрывает одну проблему и все тесты, упавшие из-за неё; полный traceback остаётся в
-   `goga history path -f fix-log.txt`. Файл создаётся с заголовком `# Bugs — <topic>` и кратким
-   описанием (1–2 строки); записи дописываются под ним. Существующая запись с той же причиной
-   расширяется новой таблицей тестов, а не дублируется.
-3. Проверка задачи: запись создана. Красные тесты — ожидаемый исход, не неудача. Один вызов =
-   одна попытка: запись не создана — верни `failed` с причиной, без циклов перечитывания и
-   перезаписи файла.
-4. Собери [FIX_TASK_RESULT].
+1. Take the `FIX-<N>` task (class `app-bug`) from the plan: the problem, the failed tests, and the dossier are
+   already recorded in the task. The orchestrator passes the attempt number.
+2. Append the record `BUG-<topic>-<N>` to the path printed by `goga history path -f bugs.md` (sequential numbering;
+   keep the existing records, append the new one to the end of the file) using the template below. One record covers
+   one problem and all tests that failed because of it; the full traceback remains in `goga history path -f fix-log.txt`.
+   The file is created with the header `# Bugs — <topic>` and a brief description (1–2 lines); records are appended
+   under it. An existing record with the same cause is extended with a new test table, not duplicated.
+3. Task verification: the record is created. Red tests are the expected outcome, not a failure. One call = one
+   attempt: the record is not created — return `failed` with the reason, without loops of re-reading and rewriting
+   the file.
+4. Assemble [FIX_TASK_RESULT].
 
-## Шаблон записи
+## Record Template
 
 ```md
-## BUG-<topic>-<N>: <проблема конкретно — что не так, одним предложением>
+## BUG-<topic>-<N>: <the problem concretely — what is wrong, in one sentence>
 
-- **Date:** <дд/мм/гггг>
-- **Page/Flow:** <страница `<URL>` / флоу> (tests/web/<cell>/)
-- **Severity:** <максимальная критичность упавших тестов: Critical/High/Medium/Low>
+- **Date:** <dd/mm/yyyy>
+- **Page/Flow:** <page `<URL>` / flow> (tests/web/<cell>/)
+- **Severity:** <the highest severity among the failed tests: Critical/High/Medium/Low>
 
 ### Problem
 
-<Конкретно, 2–5 предложений: что требует контракт (аннотация Routine) и что страница делает
-фактически (ключевой факт — текст/URL/состояние). Установленная причина — одной фразой.
-Пересказ шагов не нужен.>
+<Concrete, 2–5 sentences: what the contract requires (the Routine annotation) and what the page actually does
+(the key fact — text/URL/state). The established cause — in one phrase. Restating the steps is not needed.>
 
 ### Failing tests
 
-[Таблица: тест `tests/web/<cell>/test_<name>.py` — `test_<name>` | Routine | суть падения одной
-строкой]
+[Table: test `tests/web/<cell>/test_<name>.py` — `test_<name>` | Routine | essence of the failure in one line]
 
 ### Evidence
 
-<Один фактический аргумент: наблюдение живой страницы из анализа (дословный текст/URL/состояние)
-или вывод expect/assert одного теста. Полные трейсбеки — в `goga history path -f fix-log.txt`.>
+<One factual argument: an observation of the live page from the analysis (verbatim text/URL/state) or the
+expect/assert output of one test. Full tracebacks — in `goga history path -f fix-log.txt`.>
 
 ### Notes
 
-<Гипотезы о причине, наблюдения. Опустить, если нет.>
+<Hypotheses about the cause, observations. Omit if there are none.>
 ```
 
 ---
 
 ## Output Format
 
-Заполни каждый раздел. Пустые разделы запрещены.
+Fill in every section. Empty sections are forbidden.
 
 ```md
 # [FIX_TASK_RESULT]
 
-## Задача
+## Task
 
-[FIX-<N>, класс `app-bug`, проблема + упавшие тесты | попытка N/3]
+[FIX-<N>, class `app-bug`, problem + failed tests | attempt N/3]
 
-## Статус
+## Status
 
-[done — запись создана / failed — что помешало. Окончательно после 3-й попытки]
+[done — record created / failed — what prevented it. Final after the 3rd attempt]
 
-## Результат проверки
+## Verification result
 
-[Номер записи BUG-<topic>-<N> + путь файла; тесты красные — ожидаемо]
+[record number BUG-<topic>-<N> + file path; tests red — expected]
 
-## Изменённые файлы
+## Changed files
 
 [`goga history path -f bugs.md`]
 
-## Заметки
+## Notes
 
-[Что остаётся неработоспособным. Пусто, если ничего]
+[what remains non-working. Empty if nothing]
 ```
