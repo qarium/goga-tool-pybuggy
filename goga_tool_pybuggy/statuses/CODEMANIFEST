@@ -7,152 +7,131 @@ Annotations: |
   Use `goga-statuses` for the registration surface: register parameters, artifact path
   semantics, anchors, and skip-with-warning.
 
-  The cell owns the five pybuggy topic-status lines — api automate, web automate, api fix, web
-  fix, and api patch. Each line registers through direct registration calls in its normative
-  order; the lines are independent chains with no shared statuses. The api fix and web fix lines
-  track the same artifact names by design: one topic hosts one fix lifecycle at a time. Use
-  relative imports inside the cell.
+  The cell owns the four pybuggy topic-status lines — the automate remainder, the neutral
+  fix line, the api patch line, and the web patch line — plus the shared registration
+  guard. One artifact carries at most one status, under two rules: no pybuggy status on an
+  artifact that a goga builtin status already marks, and shared pybuggy artifacts get one
+  pipeline-neutral status named after the artifact's meaning, not the pipeline. Every
+  registration of every line goes through the guard. Use relative imports inside the cell.
 
 ---
+
+"register_unique(context: object, name: str, filepath: str, after: str | None, before: str | None) -> registered: bool":
+  location: guard.py
+  annotations: |
+    The shared registration guard: issue one status registration through the surface unless
+    the artifact filepath is already taken, then skip with a warning.
+
+    `context`: the registration surface scoped to the tool (register, stages)
+    `name`: the status name as the tool defines it — shown qualified pybuggy.<name>
+    `filepath`: the artifact path relative to the topic directory; nested paths keep
+      their directory part
+    `after` / `before`: anchor names passed through to the surface unchanged
+    `registered`: True when the registration was issued, False when skipped
+
+    Algorithm:
+    1. Read the already-registered entries from context.stages.
+    2. When an entry's filepath equals `filepath`: emit one logging warning with
+       structured extra — the skipped status name, the taken filepath, the occupying
+       status name — and return False.
+    3. Otherwise issue the registration on the surface with the given anchors and
+       return True.
+
+    Requirements:
+    - The uniqueness check covers every entry visible in context.stages — the builtin
+      axis and earlier pybuggy registrations of the same run alike.
+    - The warning message and extra keys are stable and machine-filterable.
+    - Exactly one warning per skipped registration.
+
+    Constraints:
+    - Never raises on a taken filepath; never retries; never cancels other registrations.
+    - Does not validate anchors or names — the platform keeps owning that.
+
+    Use `goga-statuses` for the register parameters and the anchor semantics.
+    Use `conventions` for the structured logging warning.
 
 "register_automate_statuses(context: object)":
   location: automate.py
   annotations: |
-    Register the api automate status line on the topic status scale.
+    Register the automate remainder on the topic status scale — the two neutral statuses
+    surviving the builtin collision rule.
 
     `context`: the registration surface scoped to the tool.
 
     Algorithm:
-    1. Register the completed-accept status for the completed plan artifact, anchored above
-       the built-in done status.
-    2. Register the middle automate statuses in reverse pipeline order — plan, design, arch,
-       testcases, requirements — each anchored above its built-in twin and below the
-       previously registered automate status.
+    1. Register the testcases status — the higher one — through the guard.
+    2. Register the requirements status through the guard, anchored below the testcases
+       status.
 
     Requirements:
     - Registration order equals the normative table order; every anchor names an entry
-      registered earlier in this run or a built-in status.
-    - Artifact paths are relative to the topic directory; nested paths keep their directory part.
+      registered earlier in this run or a builtin status.
+    - Artifact paths are relative to the topic directory.
     - Registered names carry no tool prefix — the platform assigns the tool identity.
+    - The line registers nothing on plan.md, design.md, arch.md, or completed/plan.md —
+      those artifacts carry builtin statuses.
 
     Normative table (registration order):
-    1. api.automate.done → completed/plan.md — after done
-    2. api.automate.coding-planned → plan.md — after planned, before pybuggy.api.automate.done
-    3. api.automate.code-designed → design.md — after designed, before pybuggy.api.automate.coding-planned
-    4. api.automate.arch-prepared → arch.md — after designed, before pybuggy.api.automate.code-designed
-    5. api.automate.testcases-designed → testcases.md — after backlog, before pybuggy.api.automate.arch-prepared
-    6. api.automate.requirements-created → requirements.md — after defined, before pybuggy.api.automate.testcases-designed
-
-    Use `goga-statuses` for the register parameters and the anchor semantics.
-
-"register_web_statuses(context: object)":
-  location: web.py
-  annotations: |
-    Register the web automate status line on the topic status scale.
-
-    `context`: the registration surface scoped to the tool.
-
-    Algorithm:
-    1. Register the completed-accept status for the completed plan artifact, anchored above
-       the built-in done status.
-    2. Register the middle web statuses in reverse pipeline order — plan, design, requirements
-       — each anchored above its built-in twin and below the previously registered web status.
-
-    Requirements:
-    - Registration order equals the normative table order; every anchor names an entry
-      registered earlier in this run or a built-in status.
-    - Artifact paths are relative to the topic directory; nested paths keep their directory part.
-    - Registered names carry no tool prefix — the platform assigns the tool identity.
-    - The web pipeline writes no testcases or arch artifacts, so the line carries no statuses
-      for them.
-
-    Normative table (registration order):
-    1. web.automate.done → completed/plan.md — after done
-    2. web.automate.planned → plan.md — after planned, before pybuggy.web.automate.done
-    3. web.automate.designed → design.md — after designed, before pybuggy.web.automate.planned
-    4. web.automate.requirements-created → requirements.md — after defined, before pybuggy.web.automate.designed
+    1. automate.testcases-designed → testcases.md — after backlog, before prototyped
+    2. automate.requirements-created → requirements.md — after defined,
+       before pybuggy.automate.testcases-designed
 
     Use `goga-statuses` for the register parameters and the anchor semantics.
 
 "register_fix_statuses(context: object)":
   location: fix.py
   annotations: |
-    Register the api fix status line on the topic status scale — an independent chain anchored
-    at the built-in empty status.
+    Register the single neutral fix line on the topic status scale — one chain serving
+    both the api.fix and web.fix pipelines, anchored at the built-in empty status.
 
     `context`: the registration surface scoped to the tool.
 
     Algorithm:
-    1. Register the fix collect status for the collect artifact, anchored above the built-in
+    1. Register the fix collect status through the guard, anchored above the built-in
        empty status.
-    2. Register the remaining fix statuses in pipeline order — analyzed, planned, executed,
-       reviewed — each anchored above the previously registered fix status.
+    2. Register the remaining fix statuses in pipeline order — analyzed, planned,
+       executed, reviewed — each through the guard, anchored above the previously
+       registered fix status.
 
     Requirements:
     - Registration order equals the normative table order; every anchor names an entry
       registered earlier in this run or a built-in status.
     - Artifact paths are relative to the topic directory.
     - Registered names carry no tool prefix — the platform assigns the tool identity.
+    - The names are pipeline-neutral by design: the fix artifacts are shared by the two
+      fix pipelines and one topic hosts one fix lifecycle at a time.
 
     Normative table (registration order):
-    1. api.fix.collected → fix-collect.md — after empty
-    2. api.fix.analyzed → fix-analysis.md — after pybuggy.api.fix.collected
-    3. api.fix.planned → fix-plan.md — after pybuggy.api.fix.analyzed
-    4. api.fix.executed → fix-execute.md — after pybuggy.api.fix.planned
-    5. api.fix.reviewed → fix-review.md — after pybuggy.api.fix.executed
-
-    Use `goga-statuses` for the register parameters and the anchor semantics.
-
-"register_web_fix_statuses(context: object)":
-  location: web_fix.py
-  annotations: |
-    Register the web fix status line on the topic status scale — an independent chain anchored
-    at the built-in empty status.
-
-    `context`: the registration surface scoped to the tool.
-
-    Algorithm:
-    1. Register the web fix collect status for the collect artifact, anchored above the built-in
-       empty status.
-    2. Register the remaining web fix statuses in pipeline order — analyzed, planned, executed,
-       reviewed — each anchored above the previously registered web fix status.
-
-    Requirements:
-    - Registration order equals the normative table order; every anchor names an entry
-      registered earlier in this run or a built-in status.
-    - Artifact paths are relative to the topic directory.
-    - Registered names carry no tool prefix — the platform assigns the tool identity.
-    - The line tracks the same fix artifact names as the api fix line by design — one topic
-      hosts one fix lifecycle at a time; the status chains stay distinct.
-
-    Normative table (registration order):
-    1. web.fix.collected → fix-collect.md — after empty
-    2. web.fix.analyzed → fix-analysis.md — after pybuggy.web.fix.collected
-    3. web.fix.planned → fix-plan.md — after pybuggy.web.fix.analyzed
-    4. web.fix.executed → fix-execute.md — after pybuggy.web.fix.planned
-    5. web.fix.reviewed → fix-review.md — after pybuggy.web.fix.executed
+    1. fix.collected → fix-collect.md — after empty
+    2. fix.analyzed → fix-analysis.md — after pybuggy.fix.collected
+    3. fix.planned → fix-plan.md — after pybuggy.fix.analyzed
+    4. fix.executed → fix-execute.md — after pybuggy.fix.planned
+    5. fix.reviewed → fix-review.md — after pybuggy.fix.executed
 
     Use `goga-statuses` for the register parameters and the anchor semantics.
 
 "register_patch_statuses(context: object)":
   location: patch.py
   annotations: |
-    Register the api patch status line on the topic status scale — an independent chain anchored
-    at the built-in empty status.
+    Register the api patch status line on the topic status scale — an independent chain
+    anchored at the built-in empty status.
 
     `context`: the registration surface scoped to the tool.
 
     Algorithm:
-    1. Register the patch intended status for the intent artifact, anchored above the
+    1. Register the patch intended status through the guard, anchored above the
        built-in empty status.
-    2. Register the remaining patch statuses in pipeline order — analyzed, applied, designed,
-       planned, done — each anchored above the previously registered patch status.
+    2. Register the remaining patch statuses in pipeline order — analyzed, applied,
+       designed, planned, done — each through the guard, anchored above the previously
+       registered patch status.
 
     Requirements:
     - Registration order equals the normative table order; every anchor names an entry
       registered earlier in this run or a built-in status.
-    - Artifact paths are relative to the topic directory; nested paths keep their directory part.
+    - Artifact paths are relative to the topic directory; nested paths keep their
+      directory part.
     - Registered names carry no tool prefix — the platform assigns the tool identity.
+    - The artifacts of this line are unique to it — no sharing, no builtin overlap.
 
     Normative table (registration order):
     1. api.patch.intended → intent.md — after empty
@@ -164,9 +143,39 @@ Annotations: |
 
     Use `goga-statuses` for the register parameters and the anchor semantics.
 
+"register_web_patch_statuses(context: object)":
+  location: web_patch.py
+  annotations: |
+    Register the web patch status line on the topic status scale — an independent chain
+    anchored at the built-in empty status.
+
+    `context`: the registration surface scoped to the tool.
+
+    Algorithm:
+    1. Register the web patch planned status through the guard, anchored above the
+       built-in empty status.
+    2. Register the remaining statuses in pipeline order — applied, accepted — each
+       through the guard, anchored above the previously registered status.
+
+    Requirements:
+    - Registration order equals the normative table order; every anchor names an entry
+      registered earlier in this run or a built-in status.
+    - Artifact paths are relative to the topic directory.
+    - Registered names carry no tool prefix — the platform assigns the tool identity.
+    - The commit-changes stage writes no artifact and gets no status.
+
+    Normative table (registration order):
+    1. web.patch.planned → patch-plan.md — after empty
+    2. web.patch.applied → patch-apply.md — after pybuggy.web.patch.planned
+    3. web.patch.accepted → patch-accept.md — after pybuggy.web.patch.applied
+
+    Use `goga-statuses` for the register parameters and the anchor semantics.
+
 ---
 
 Author: Goga
-CreatedAt: 02/10/26
+CreatedAt: 03/12/26
 Description: |
-  Topic-status registration cell — the api automate, web automate, api fix, web fix, and api patch status lines of the pybuggy tool.
+  Topic-status registration cell — the automate remainder, the neutral fix line, the api
+  patch line, and the web patch line of the pybuggy tool, plus the shared registration
+  guard that keeps one status per artifact.
