@@ -761,9 +761,9 @@ intra-line filepath collision).>
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)**: declare this task (`Task 2: statuses cell — the web.patch
+- [x] **STEP 0 (DECLARATION)**: declare this task (`Task 2: statuses cell — the web.patch
       status line register_web_patch_statuses`).
-- [ ] **STEP 1 (CONTRACT TESTS)**: create `tests/statuses/test_web_patch.py` — contract
+- [x] **STEP 1 (CONTRACT TESTS)**: create `tests/statuses/test_web_patch.py` — contract
       tests first: `test_register_web_patch_statuses_importable_from_facade`
       (`from goga_tool_pybuggy.statuses import register_web_patch_statuses`;
       `callable(register_web_patch_statuses)`; `"register_web_patch_statuses" in
@@ -772,17 +772,17 @@ intra-line filepath collision).>
       (`inspect.signature` → `list(signature.parameters) == ["context"]`,
       `signature.parameters["context"].annotation is object`,
       `signature.return_annotation is None`). Expected to fail now.
-- [ ] **STEP 2 (IMPLEMENTATION)**: create `goga_tool_pybuggy/statuses/web_patch.py` per
+- [x] **STEP 2 (IMPLEMENTATION)**: create `goga_tool_pybuggy/statuses/web_patch.py` per
       the task context — module docstring (the web patch status line; the commit stage
       writes no artifact and gets no status); `from .guard import register_unique`; the
       function with its Google docstring; three guard calls in table order, one blank
       line between them.
-- [ ] **STEP 2 (IMPLEMENTATION)**: update `goga_tool_pybuggy/statuses/__init__.py` — add
+- [x] **STEP 2 (IMPLEMENTATION)**: update `goga_tool_pybuggy/statuses/__init__.py` — add
       `from .web_patch import register_web_patch_statuses`; insert
       `"register_web_patch_statuses"` into `__all__` in alphabetical position (between
       `"register_web_fix_statuses"` and `"register_web_statuses"` — the intermediate list
       still carries the two old web routines).
-- [ ] **REPL cycle (M4)**: in the venv REPL — `from goga_tool_pybuggy.statuses import
+- [x] **REPL cycle (M4)**: in the venv REPL — `from goga_tool_pybuggy.statuses import
       register_web_patch_statuses` resolves; drive it against the extended inline
       recorder (with the `stages` property); observe the three tuples
       `("web.patch.planned", "patch-plan.md", "empty", None)`,
@@ -790,9 +790,9 @@ intra-line filepath collision).>
       `("web.patch.accepted", "patch-accept.md", "pybuggy.web.patch.applied", None)` and
       that each `after` names the previous call's qualified form or `empty`;
       `importlib.reload` after any edit.
-- [ ] **STEP 3 (INTERFACE VERIFICATION)**: `.venv/bin/pytest
+- [x] **STEP 3 (INTERFACE VERIFICATION)**: `.venv/bin/pytest
       tests/statuses/test_web_patch.py -v` — all contract tests pass.
-- [ ] **STEP 4 (LOGIC TESTS)**: in `tests/statuses/test_web_patch.py` —
+- [x] **STEP 4 (LOGIC TESTS)**: in `tests/statuses/test_web_patch.py` —
       `test_register_web_patch_statuses_registers_three_statuses_in_order` using the
       `recorder_context` fixture, asserting `recorder_context.calls == [
       ("web.patch.planned", "patch-plan.md", "empty", None),
@@ -800,19 +800,19 @@ intra-line filepath collision).>
       ("web.patch.accepted", "patch-accept.md", "pybuggy.web.patch.applied", None)]` —
       the acceptance criterion "pipeline order, predecessor anchors, first after
       `empty`"; also pins that the commit stage gets no status.
-- [ ] **STEP 5 (DEBUGGING)**: `.venv/bin/pytest tests/ -x` — fix implementation code
+- [x] **STEP 5 (DEBUGGING)**: `.venv/bin/pytest tests/ -x` — fix implementation code
       until all tests pass.
-- [ ] **STEP 6 (CONTRACT RE-VERIFICATION)**: facade probe — `.venv/bin/python -c "from
+- [x] **STEP 6 (CONTRACT RE-VERIFICATION)**: facade probe — `.venv/bin/python -c "from
       goga_tool_pybuggy.statuses import register_web_patch_statuses"`; confirm the three
       literals are byte-identical to the CODEMANIFEST normative table.
-- [ ] **STEP 7 (LINT)**: `.venv/bin/ruff format goga_tool_pybuggy/ tests/` then
+- [x] **STEP 7 (LINT)**: `.venv/bin/ruff format goga_tool_pybuggy/ tests/` then
       `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — fix formatting, decompose if
       necessary.
-- [ ] **STEP 8 (COMPLETION + COMMIT GATE)**: mark this task's checkboxes complete; run
+- [x] **STEP 8 (COMPLETION + COMMIT GATE)**: mark this task's checkboxes complete; run
       the local commit gate (M3.3) and commit exactly
       `goga_tool_pybuggy/statuses/web_patch.py`,
       `goga_tool_pybuggy/statuses/__init__.py`, `tests/statuses/test_web_patch.py`.
-- [ ] → REVIEW → APPROVAL → NEXT TASK
+- [x] → REVIEW → APPROVAL → NEXT TASK
 
 ### Task 3: the atomic swap — guard-routed lines, the five-type facade, the seven-subscription root, and the full test realignment (TDD coding)
 
