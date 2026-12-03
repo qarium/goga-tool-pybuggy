@@ -1,6 +1,7 @@
 """Tests for the patch status line — ``statuses/patch.py``.
 
-Contract: the facade signature; behavior: the six literal registration calls in pipeline order.
+Contract: the facade signature; behavior: the six literal guard calls in pipeline order —
+the literals unchanged from the direct-register era, now routed through the guard.
 """
 
 import inspect
@@ -27,7 +28,7 @@ class TestRegisterPatchStatusesContract:
 
 
 class TestRegisterPatchStatusesBehavior:
-    """The six literal registration calls in pipeline order."""
+    """The six literal guard calls in pipeline order."""
 
     def test_register_patch_statuses_registers_six_statuses_in_order(self, recorder_context):
         """The patch line is an independent chain anchored at the built-in empty status."""

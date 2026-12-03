@@ -1,6 +1,7 @@
 """Tests for the automate status line — ``statuses/automate.py``.
 
-Contract: the facade signature; behavior: the six literal registration calls in the normative table order.
+Contract: the facade signature; behavior: the two literal guard calls of the automate
+remainder in the normative table order.
 """
 
 import inspect
@@ -25,22 +26,18 @@ class TestRegisterAutomateStatusesContract:
 
 
 class TestRegisterAutomateStatusesBehavior:
-    """The six literal registration calls in the normative table order."""
+    """The two literal guard calls of the automate remainder in the normative order."""
 
-    def test_register_automate_statuses_registers_six_statuses_in_order(self, recorder_context):
-        """The automate line registers bottom-up, each status anchored above its built-in twin."""
+    def test_register_automate_statuses_registers_two_statuses_in_order(self, recorder_context):
+        """The remainder registers testcases between builtins and requirements below it."""
         register_automate_statuses(recorder_context)
 
         assert recorder_context.calls == [
-            ("api.automate.done", "completed/plan.md", "done", None),
-            ("api.automate.coding-planned", "plan.md", "planned", "pybuggy.api.automate.done"),
-            ("api.automate.code-designed", "design.md", "designed", "pybuggy.api.automate.coding-planned"),
-            ("api.automate.arch-prepared", "arch.md", "designed", "pybuggy.api.automate.code-designed"),
-            ("api.automate.testcases-designed", "testcases.md", "backlog", "pybuggy.api.automate.arch-prepared"),
+            ("automate.testcases-designed", "testcases.md", "backlog", "prototyped"),
             (
-                "api.automate.requirements-created",
+                "automate.requirements-created",
                 "requirements.md",
                 "defined",
-                "pybuggy.api.automate.testcases-designed",
+                "pybuggy.automate.testcases-designed",
             ),
         ]

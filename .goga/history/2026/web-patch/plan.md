@@ -910,10 +910,10 @@ completion).>
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)**: declare this task (`Task 3: the atomic swap — guard-routed
+- [x] **STEP 0 (DECLARATION)**: declare this task (`Task 3: the atomic swap — guard-routed
       lines, the five-type facade, the seven-subscription root, and the full test
       realignment`).
-- [ ] **STEP 1 (CONTRACT TESTS)**: write the target contract tests FIRST so they fail
+- [x] **STEP 1 (CONTRACT TESTS)**: write the target contract tests FIRST so they fail
       against the current code: in `tests/statuses/test_scale_assembly.py` replace
       `_EXPECTED_SCALE` with the 25-entry constant below and rewrite the placement test
       to `test_four_lines_place_completely_in_normative_order` importing only the four
@@ -925,28 +925,28 @@ completion).>
       — names and signatures do not move). The facade contract tests for
       `register_web_statuses` / `register_web_fix_statuses` are removed with their files
       in this same step-set.
-- [ ] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/statuses/automate.py` to
+- [x] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/statuses/automate.py` to
       the two-call remainder per the task context (docstring, guard import, two
       `register_unique` calls in normative order).
-- [ ] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/statuses/fix.py` to the
+- [x] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/statuses/fix.py` to the
       five-call neutral line per the task context (neutrality rationale in the module
       docstring).
-- [ ] **STEP 2 (IMPLEMENTATION)**: re-route `goga_tool_pybuggy/statuses/patch.py` — the
+- [x] **STEP 2 (IMPLEMENTATION)**: re-route `goga_tool_pybuggy/statuses/patch.py` — the
       six literals byte-for-byte unchanged, each direct `context.register` replaced by
       `register_unique`; add the `.guard` import.
-- [ ] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/statuses/__init__.py` to
+- [x] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/statuses/__init__.py` to
       the final facade verbatim from the Context section (five imports, five `__all__`
       entries, the four-lines-plus-guard docstring).
-- [ ] **STEP 2 (IMPLEMENTATION)**: delete `goga_tool_pybuggy/statuses/web.py` and
+- [x] **STEP 2 (IMPLEMENTATION)**: delete `goga_tool_pybuggy/statuses/web.py` and
       `goga_tool_pybuggy/statuses/web_fix.py` (`git rm`) and remove the statuses
       package's `__pycache__` leftovers.
-- [ ] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/reg_hooks.py` — the
+- [x] **STEP 2 (IMPLEMENTATION)**: rewrite `goga_tool_pybuggy/reg_hooks.py` — the
       `.statuses` import reduced to the four line routines; the seven-subscription table
       verbatim from the Context section (statuses quartet in order, then declare, amend,
       autonomy); docstring "seven subscriptions".
-- [ ] **STEP 2 (IMPLEMENTATION)**: delete `tests/statuses/test_web.py` and
+- [x] **STEP 2 (IMPLEMENTATION)**: delete `tests/statuses/test_web.py` and
       `tests/statuses/test_web_fix.py` (`git rm`).
-- [ ] **REPL cycle (M4)**: in the venv REPL — re-import the facade
+- [x] **REPL cycle (M4)**: in the venv REPL — re-import the facade
       (`importlib.reload(goga_tool_pybuggy.statuses)`) and confirm the five exports;
       assemble the scale for real: `from goga.history.statuses.registry import
       StatusRegistry`, `from goga.history.statuses.assembly import _BUILTIN_AXIS,
@@ -960,9 +960,9 @@ completion).>
       `maximal_present(["patch-accept.md"]) == ["pybuggy.web.patch.accepted"]`;
       drive `register_hooks` against an inline `_RecorderHooks`-shaped double and
       observe the seven tuples; `importlib.reload` after any edit.
-- [ ] **STEP 3 (INTERFACE VERIFICATION)**: `.venv/bin/pytest tests/statuses/ tests/test_reg_hooks.py -v`
+- [x] **STEP 3 (INTERFACE VERIFICATION)**: `.venv/bin/pytest tests/statuses/ tests/test_reg_hooks.py -v`
       — all contract tests pass.
-- [ ] **STEP 4 (LOGIC TESTS)**: realign the logic tests — in
+- [x] **STEP 4 (LOGIC TESTS)**: realign the logic tests — in
       `tests/statuses/test_automate.py`:
       `test_register_automate_statuses_registers_two_statuses_in_order` asserting
       `recorder_context.calls == [("automate.testcases-designed", "testcases.md",
@@ -990,7 +990,7 @@ completion).>
       ("fix.executed", "fix-execute.md", "pybuggy.fix.planned", None),
       ("fix.reviewed", "fix-review.md", "pybuggy.fix.executed", None)]`, exactly one
       warning record with `record.status_name == "fix.planned"`).
-- [ ] **STEP 4 (LOGIC TESTS — scale assembly)**: rewrite
+- [x] **STEP 4 (LOGIC TESTS — scale assembly)**: rewrite
       `tests/statuses/test_scale_assembly.py` completely — module docstring (the four
       status lines against the real goga platform axis); imports: the four line routines
       from the facade plus the platform pieces; the normative assertion constant
@@ -1048,11 +1048,11 @@ _EXPECTED_SCALE: list[str] = [
       2 automate + 5 fix + 6 api patch + 3 web patch — appear in
       `[stage.name for stage in scale.stages]`, and no record with
       `getMessage() == "skipping status registration"`).
-- [ ] **STEP 5 (DEBUGGING)**: `.venv/bin/pytest tests/ -x` — fix implementation code
+- [x] **STEP 5 (DEBUGGING)**: `.venv/bin/pytest tests/ -x` — fix implementation code
       until all tests pass (an anchor-cascade defect — an anchor naming a removed
       status — surfaces here as a placement error or a missing entry, exactly what the
       scale test exists to catch).
-- [ ] **STEP 6 (CONTRACT RE-VERIFICATION)**: facade probes — `.venv/bin/python -c "from
+- [x] **STEP 6 (CONTRACT RE-VERIFICATION)**: facade probes — `.venv/bin/python -c "from
       goga_tool_pybuggy.statuses import register_automate_statuses,
       register_fix_statuses, register_patch_statuses, register_unique,
       register_web_patch_statuses"` and `.venv/bin/python -c "import
@@ -1068,10 +1068,10 @@ _EXPECTED_SCALE: list[str] = [
       facade probe above);
       confirm `goga drift` no longer lists the four current entries (schema_only /
       codegraph_only reconciled for these cells).
-- [ ] **STEP 7 (LINT)**: `.venv/bin/ruff format goga_tool_pybuggy/ tests/` then
+- [x] **STEP 7 (LINT)**: `.venv/bin/ruff format goga_tool_pybuggy/ tests/` then
       `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — fix formatting, decompose if
       necessary.
-- [ ] **STEP 8 (COMPLETION + COMMIT GATE)**: mark this task's checkboxes complete; run
+- [x] **STEP 8 (COMPLETION + COMMIT GATE)**: mark this task's checkboxes complete; run
       the local commit gate (M3.3) and commit exactly `goga_tool_pybuggy/statuses/automate.py`,
       `goga_tool_pybuggy/statuses/fix.py`, `goga_tool_pybuggy/statuses/patch.py`,
       `goga_tool_pybuggy/statuses/__init__.py`, `goga_tool_pybuggy/reg_hooks.py`,
@@ -1081,7 +1081,7 @@ _EXPECTED_SCALE: list[str] = [
       deletions of `goga_tool_pybuggy/statuses/web.py`,
       `goga_tool_pybuggy/statuses/web_fix.py`, `tests/statuses/test_web.py`,
       `tests/statuses/test_web_fix.py`.
-- [ ] → REVIEW → APPROVAL → NEXT TASK
+- [x] → REVIEW → APPROVAL → NEXT TASK
 
 ### Task 4: docs and skill alignment — the status-name sweep with the final grep verification (package data)
 

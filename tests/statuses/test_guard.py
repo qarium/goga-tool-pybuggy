@@ -10,7 +10,7 @@ import logging
 
 import goga_tool_pybuggy.statuses
 import pytest
-from goga_tool_pybuggy.statuses import register_unique
+from goga_tool_pybuggy.statuses import register_fix_statuses, register_unique
 
 from .conftest import _TrackedEntry
 
@@ -143,3 +143,19 @@ class TestRegisterUnique:
 
         assert context.calls == []
         assert caplog.records == []
+
+    def test_register_unique_does_not_cancel_remaining_registrations(self, caplog):
+        """A guard skip inside a real line leaves the hook's remaining registrations intact."""
+        context = _GuardContext(stages=[_TrackedEntry("pybuggy.fix.planned", "fix-plan.md")])
+        caplog.set_level(logging.WARNING)
+
+        register_fix_statuses(context)
+
+        assert context.calls == [
+            ("fix.collected", "fix-collect.md", "empty", None),
+            ("fix.analyzed", "fix-analysis.md", "pybuggy.fix.collected", None),
+            ("fix.executed", "fix-execute.md", "pybuggy.fix.planned", None),
+            ("fix.reviewed", "fix-review.md", "pybuggy.fix.executed", None),
+        ]
+        assert len(caplog.records) == 1
+        assert caplog.records[0].status_name == "fix.planned"
