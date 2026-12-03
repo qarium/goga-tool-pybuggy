@@ -133,22 +133,22 @@ playwright/         # session artifacts of the live check (screenshots/traces)
 
 ## Topic status
 
-Every artifact of the cycle marks a status on the **web fix line** of the goga topic status
+Every artifact of the cycle marks a status on the **fix line** of the goga topic status
 scale — an independent chain anchored at the built-in `empty`, so it never reorders the
 automate line:
 
-| Artifact          | Status                       |
-|-------------------|------------------------------|
-| `fix-collect.md`  | `pybuggy.web.fix.collected`  |
-| `fix-analysis.md` | `pybuggy.web.fix.analyzed`   |
-| `fix-plan.md`     | `pybuggy.web.fix.planned`    |
-| `fix-execute.md`  | `pybuggy.web.fix.executed`   |
-| `fix-review.md`   | `pybuggy.web.fix.reviewed`   |
+| Artifact          | Status                   |
+|-------------------|--------------------------|
+| `fix-collect.md`  | `pybuggy.fix.collected`  |
+| `fix-analysis.md` | `pybuggy.fix.analyzed`   |
+| `fix-plan.md`     | `pybuggy.fix.planned`    |
+| `fix-execute.md`  | `pybuggy.fix.executed`   |
+| `fix-review.md`   | `pybuggy.fix.reviewed`   |
 
-The line tracks the same artifact names as the [`api.fix`](api-fix.md) line by design: one
-topic hosts one fix lifecycle at a time — the two status chains stay distinct, and the
-commit stage runs with no skill of its own. A topic mid-repair shows one maximal status per
-line — e.g. `[pybuggy.web.fix.analyzed] [pybuggy.web.automate.done]`.
+The fix artifacts are shared, so the topic carries the one neutral fix line —
+`pybuggy.fix.*` — regardless of which fix pipeline runs: one topic hosts one fix lifecycle
+at a time, and the commit stage runs with no skill of its own. A topic mid-repair shows
+one maximal status per line — e.g. `[pybuggy.fix.analyzed] [done]`.
 
 ## Environment
 

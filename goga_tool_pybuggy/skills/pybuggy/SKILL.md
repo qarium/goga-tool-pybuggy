@@ -160,8 +160,8 @@ topic's tests; the review triages every finding and failed task with you and del
 verdict — `FIXED` / `FIXED_WITH_NOTES` / `ITERATE` / `FAILED` (`ITERATE` restarts the loop
 from `collect`). Artifacts live in the topic's history directory
 (`fix-collect.md` → `fix-analysis.md` → `fix-plan.md` → `fix-execute.md` → `fix-review.md`),
-tracked by the `pybuggy.web.fix.*` status line — the same artifact names as the api fix line,
-so one topic hosts one fix lifecycle at a time.
+tracked by the `pybuggy.fix.*` status line — the same neutral line as the api fix flow, so
+one topic hosts one fix lifecycle at a time.
 
 | Skill                                   | Purpose                                                                                                                                                            | Input                          | Output artifact                                    |
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|----------------------------------------------------|

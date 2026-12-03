@@ -165,8 +165,20 @@ initialized (`.goga/tools/pybuggy/web.yml`), an external browser at the browser 
 live check and the runs, `playwright-cli` for the check, and an LLM provider key in env/`.env` —
 required by the generation runs of the apply stage whenever a sentence changed.
 
-The patch line registers no topic statuses and contributes no autonomous window: every stage is
-interactive, and the commit is the only stage without a skill of its own.
+## Topic status
+
+The patch line registers three topic statuses — one chain anchored after the builtin
+`empty`, read via `goga history status`:
+
+| Artifact          | Status                        |
+|-------------------|-------------------------------|
+| `patch-plan.md`   | `pybuggy.web.patch.planned`   |
+| `patch-apply.md`  | `pybuggy.web.patch.applied`   |
+| `patch-accept.md` | `pybuggy.web.patch.accepted`  |
+
+The `commit-changes` stage writes no artifact and gets no status. The line contributes no
+autonomous window: every stage is interactive, and the commit is the only stage without a
+skill of its own.
 
 ## Relation to the rest
 

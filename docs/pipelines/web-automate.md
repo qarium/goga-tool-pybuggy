@@ -88,24 +88,22 @@ Every topic artifact is addressed with `goga history path -f <artifact>` and liv
 
 ## Status model
 
-Every artifact of the chain (except `bugs.md` and the materialization in the target
-project — those are history records, not statuses) marks a status on the topic's goga
-status scale: the package registers one `pybuggy.*` status per artifact, and the web topic
-reports the reached stage under its own name:
+The web automate pipeline registers no statuses of its own — no artifact of the chain gets
+a `web.automate.*` name. `bugs.md` and the materialization in the target project are
+history records, not statuses. The chain's artifacts read on the shared scale:
 
-| Artifact            | Status                                       |
-|---------------------|----------------------------------------------|
-| `requirements.md`   | `pybuggy.web.automate.requirements-created`  |
-| `design.md`         | `pybuggy.web.automate.designed`              |
-| `plan.md`           | `pybuggy.web.automate.planned`               |
-| `completed/plan.md` | `pybuggy.web.automate.done`                  |
+| Artifact            | Status                                    |
+|---------------------|-------------------------------------------|
+| `requirements.md`   | `pybuggy.automate.requirements-created`   |
+| `design.md`         | builtin `designed`                        |
+| `plan.md`           | builtin `planned`                         |
+| `completed/plan.md` | builtin `done`                            |
 
-Every status is anchored above its built-in twin (`web.automate.done` above the built-in
-`done`). The web line carries no statuses for testcases/arch: the web pipeline writes no
-such artifacts — its cases live as Routines in the target project. The web line's artifact
-names match the `pybuggy.api.automate.*` line, and the two apply independently — one topic
-can carry several statuses at once. Read the scale with `goga history status`; filter
-topics by status name — `goga history status -s <name>`.
+`requirements.md` carries the shared neutral automate status — the same name the
+[api.automate](api-automate.md#topic-status) line registers on its own requirements
+artifact (one artifact carries at most one status); the remaining artifacts read as their
+builtins. Read the scale with `goga history status`; filter topics by status name —
+`goga history status -s <name>`.
 
 ## Page exploration
 

@@ -1130,12 +1130,12 @@ the docs pages describe the contracts but never modify them.**
   the lint gate commands.
 - Design "Additional Instructions" item 3: the verbatim replacement content above.
 
-- [ ] Apply the seven file edits per the context above — `docs/pipelines/api-automate.md`,
+- [x] Apply the seven file edits per the context above — `docs/pipelines/api-automate.md`,
       `docs/pipelines/web-automate.md`, `docs/pipelines/api-fix.md`,
       `docs/pipelines/web-fix.md`, `docs/pipelines/api-patch.md`,
       `docs/pipelines/web-patch.md`, `goga_tool_pybuggy/skills/pybuggy/SKILL.md` —
       keeping each file's table column style and heading levels.
-- [ ] Verify the stale-name sweep (the acceptance criterion): `grep -rnE
+- [x] Verify the stale-name sweep (the acceptance criterion): `grep -rnE
       "pybuggy\.(web\.automate|web\.fix|api\.fix)\." goga_tool_pybuggy/ docs/ tests/
       .goga/usages/` → zero hits; `grep -rnE
       "pybuggy\.api\.automate\.(done|coding-planned|code-designed|arch-prepared|requirements-created)"
@@ -1144,16 +1144,16 @@ the docs pages describe the contracts but never modify them.**
       `pybuggy.automate.requirements-created` must NOT match (verify it does not);
       confirm the surviving name is present where it belongs (`grep -rn
       "pybuggy.automate.requirements-created" docs/ goga_tool_pybuggy/ | head`).
-- [ ] Verify the positive references: the sixteen qualified names appear in
+- [x] Verify the positive references: the sixteen qualified names appear in
       `goga_tool_pybuggy/.usages/assembly.md`'s status table (already materialized —
       read-only cross-check, no edit) and the docs pages carry the new tables.
-- [ ] Run the contract gates: `goga lint` (27 cells, 0 errors) and `goga drift` (no
+- [x] Run the contract gates: `goga lint` (27 cells, 0 errors) and `goga drift` (no
       entries for `goga_tool_pybuggy/statuses` or the root cell — contract and code
       reconciled).
-- [ ] Lint gate (M3.2): `.venv/bin/ruff check goga_tool_pybuggy/ tests/` and
+- [x] Lint gate (M3.2): `.venv/bin/ruff check goga_tool_pybuggy/ tests/` and
       `.venv/bin/ruff format --check goga_tool_pybuggy/ tests/` — clean (no `.py`
       touched).
-- [ ] Commit gate (M3.3): `.venv/bin/pytest tests/ -x` green; commit exactly the seven
+- [x] Commit gate (M3.3): `.venv/bin/pytest tests/ -x` green; commit exactly the seven
       markdown paths above.
 
 ---
@@ -1184,48 +1184,48 @@ the docs pages describe the contracts but never modify them.**
 
 ## Completion Criteria
 
-- [ ] Every contract entity is implemented in the correct `location`:
+- [x] Every contract entity is implemented in the correct `location`:
       `register_unique` in `statuses/guard.py`; `register_web_patch_statuses` in
       `statuses/web_patch.py`; `register_automate_statuses` (reduced) in
       `statuses/automate.py`; `register_fix_statuses` (neutral) in `statuses/fix.py`;
       `register_patch_statuses` (guard-routed) in `statuses/patch.py`;
       `register_hooks` (seven) in `reg_hooks.py`
-- [ ] Every contract entity is accessible from the facade: statuses `__all__` carries
+- [x] Every contract entity is accessible from the facade: statuses `__all__` carries
       exactly the five contract types, alphabetical; the root facade still carries
       `register_hooks` (unchanged file)
-- [ ] Properties and methods match the declared API — in particular
+- [x] Properties and methods match the declared API — in particular
       `register_unique(context: object, name: str, filepath: str, after: str | None,
       before: str | None) -> registered: bool` and the four line routines carrying
       exactly `(context: object)` returning `None`
-- [ ] Descriptions are reflected in behavior: the guard's skip-with-warning (one
+- [x] Descriptions are reflected in behavior: the guard's skip-with-warning (one
       structured `WARNING`, `False`, never cancel, `ValueError` passthrough); the
       normative tables verbatim for all four lines; the seven subscriptions in the exact
       order that fixes the assembled-scale block order
-- [ ] Deleted entities are gone: `statuses/web.py`, `statuses/web_fix.py`, their tests,
+- [x] Deleted entities are gone: `statuses/web.py`, `statuses/web_fix.py`, their tests,
       and every import of their routines
-- [ ] The assembled scale is exactly the 25-entry `_EXPECTED_SCALE`; the 25 filepaths
+- [x] The assembled scale is exactly the 25-entry `_EXPECTED_SCALE`; the 25 filepaths
       are unique; every anchor resolves with zero
       `"skipping status registration"` warnings; the `maximal_present` acceptance
       outcomes hold
-- [ ] Every coding task followed the TDD workflow (contract tests → code →
+- [x] Every coding task followed the TDD workflow (contract tests → code →
       verification → logic tests → debugging → re-verification → lint)
-- [ ] Contract tests and logic tests cover facade, API, and behavior within each coding
+- [x] Contract tests and logic tests cover facade, API, and behavior within each coding
       task; the scale-assembly integration tests drive the real platform pieces
-- [ ] The docs/skill sweep is applied (seven files) and the stale-name greps return
+- [x] The docs/skill sweep is applied (seven files) and the stale-name greps return
       zero hits outside `.goga/history/**`
-- [ ] No package boundary was expanded (no new cells, no new facades beyond the
+- [x] No package boundary was expanded (no new cells, no new facades beyond the
       statuses `__all__` final shape, no changes to out-of-scope files: the goga
       platform, artifact filenames, pipeline/skill logic beyond the status references)
-- [ ] `CODEMANIFEST` and `.usages/` files were not modified (contract and consumer docs
+- [x] `CODEMANIFEST` and `.usages/` files were not modified (contract and consumer docs
       are read-only; the apply-architecture stage's uncommitted changes remain
       untouched for the pipeline's commit-changes stage)
-- [ ] All validation commands pass — `pytest tests/ -x` fully green, both ruff commands
+- [x] All validation commands pass — `pytest tests/ -x` fully green, both ruff commands
       clean, every facade probe resolves, `goga lint` 27 cells 0 errors, `goga drift`
       reconciled for the changed cells, both stale-name greps empty
-- [ ] Every Usages entry is mentioned in at least one task (`conventions`,
+- [x] Every Usages entry is mentioned in at least one task (`conventions`,
       `goga-statuses`, `goga-topic-statuses`; imported `registration`; root `goga-hooks`,
       `goga-onboarding-hooks`, `contribution`)
-- [ ] The Mandatory Rules were enforced throughout: coding style per M1, test rules per
+- [x] The Mandatory Rules were enforced throughout: coding style per M1, test rules per
       M2, ruff lint+format at every task gate and every local commit per M3, and the
       REPL cycle (continuous evaluation, hot reloading, REPL→source migration, findings
       pinned as tests) per M4
