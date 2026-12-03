@@ -49,8 +49,8 @@ interpretation belongs to the classify stage, together with the user.
     - `error-before-run`, `generation-error`, `connection-env`, `skip-masking` — no surface;
     - no failures with a surface — issue the report with the decision "skipped: failures without a
       UI surface (categories …)" and finish the step;
-    - unclear — AskUserQuestion (2–4 options): "Verify on the live page" / "Skip the
-      check" (the reason is recorded).
+    - unclear (including the category `other` — its failure mode is undefined) — AskUserQuestion
+      (2–4 options): "Verify on the live page" / "Skip the check" (the reason is recorded).
 3. **Browser endpoint**: the "Run Environment" section of the collection report contains the address —
    the investigation connects to it via `attach`. No address — **STOP**.
 4. **Base URL and page addresses**: `site.base_url` (a config fact), render arguments, and the affected

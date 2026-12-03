@@ -17,7 +17,9 @@ def register_unique(
     The shared funnel for every pybuggy status registration: the guard scans the scale entries
     visible on the registration surface and skips with one warning when the artifact filepath is
     already tracked — one artifact carries at most one status. A skip never cancels the
-    remaining registrations of the calling hook.
+    remaining registrations of the calling hook. A successor anchored to the skipped name is
+    still registered, but the platform drops it at scale assembly with its own
+    ``skipping status registration`` warning — a mid-line skip can shrink the assembled line.
 
     Args:
         context: The registration surface scoped to the tool — exposes the registered ``stages``

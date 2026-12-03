@@ -40,3 +40,17 @@ class TestRegisterWebPatchStatusesBehavior:
             ("web.patch.applied", "patch-apply.md", "pybuggy.web.patch.planned", None),
             ("web.patch.accepted", "patch-accept.md", "pybuggy.web.patch.applied", None),
         ]
+
+    def test_register_web_patch_statuses_second_run_registers_nothing(self, recorder_context):
+        """A second run of the line over the same surface registers no duplicate statuses.
+
+        Every artifact of the line is already tracked, so the guard skips each call — the
+        one-status-per-artifact invariant that a direct ``register`` bypass would break.
+        """
+        register_web_patch_statuses(recorder_context)
+
+        once = list(recorder_context.calls)
+
+        register_web_patch_statuses(recorder_context)
+
+        assert recorder_context.calls == once

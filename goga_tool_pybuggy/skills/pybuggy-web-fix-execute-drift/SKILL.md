@@ -23,7 +23,7 @@ following the steps that the plan task defines.
        action per suggestion; address elements by visible names; no locators and no secrets.
     2. **Cache**: delete the cache files of the modified suggestions (by `STEP_TEXT`; parameterized
        cases — in all `…/test_<name>[<param_id>]/`; the method — `pages/.cache/<page>/<method>/`).
-    3. **Run 1 (generation)** — the command for the environment from the "Run environments" section of
+    3. **Run 1 (generation)** — the command for the environment from the "Run Environment" section of
        `goga history path -f fix-collect.md`, without `--strict-mode`.
     4. **Run 2 (repeat)** — the same command.
 3. Perform the task checks:

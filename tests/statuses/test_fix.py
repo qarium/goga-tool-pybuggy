@@ -39,3 +39,17 @@ class TestRegisterFixStatusesBehavior:
             ("fix.executed", "fix-execute.md", "pybuggy.fix.planned", None),
             ("fix.reviewed", "fix-review.md", "pybuggy.fix.executed", None),
         ]
+
+    def test_register_fix_statuses_second_run_registers_nothing(self, recorder_context):
+        """A second run of the line over the same surface registers no duplicate statuses.
+
+        Every artifact of the line is already tracked, so the guard skips each call — the
+        one-status-per-artifact invariant that a direct ``register`` bypass would break.
+        """
+        register_fix_statuses(recorder_context)
+
+        once = list(recorder_context.calls)
+
+        register_fix_statuses(recorder_context)
+
+        assert recorder_context.calls == once

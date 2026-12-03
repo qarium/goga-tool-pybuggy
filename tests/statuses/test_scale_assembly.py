@@ -134,4 +134,11 @@ class TestScaleAssembly:
 
         assert all(qualified in names for qualified in _ALL_PYBUGGY_STATUSES)
 
-        assert not [record for record in caplog.records if record.getMessage() == "skipping status registration"]
+        assert [name for name in names if name.startswith("pybuggy.")] == _ALL_PYBUGGY_STATUSES
+
+        skipped = [record for record in caplog.records if record.getMessage() == "skipping status registration"]
+        guarded = [record for record in caplog.records if record.getMessage() == "status artifact already tracked"]
+
+        assert not skipped
+
+        assert not guarded
