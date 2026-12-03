@@ -3,6 +3,14 @@
 import pytest
 
 
+class _TrackedEntry:
+    """One synthesized scale entry — the attributes the guard reads."""
+
+    def __init__(self, name: str, filepath: str) -> None:
+        self.name = name
+        self.filepath = filepath
+
+
 class _RecorderContext:
     """Registration surface double capturing every register call with its anchors.
 
@@ -23,6 +31,11 @@ class _RecorderContext:
             before: The anchor the status must stay below.
         """
         self.calls.append((name, artifact, after, before))
+
+    @property
+    def stages(self) -> list[_TrackedEntry]:
+        """The accepted entries so far, qualified — the guard's uniqueness input."""
+        return [_TrackedEntry(f"pybuggy.{name}", artifact) for name, artifact, _, _ in self.calls]
 
 
 @pytest.fixture

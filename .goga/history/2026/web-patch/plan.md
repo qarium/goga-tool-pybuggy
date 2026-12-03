@@ -636,11 +636,11 @@ recording.>
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION + ENVIRONMENT)**: declare this task (`Task 1: statuses cell —
+- [x] **STEP 0 (DECLARATION + ENVIRONMENT)**: declare this task (`Task 1: statuses cell —
       the register_unique guard and the extended recorder double`); ensure the project
       virtualenv exists (M1.2) — if `.venv/bin/pytest` is absent, run `python3 -m venv
       .venv && .venv/bin/pip install -e ".[test]"`.
-- [ ] **STEP 1 (CONTRACT TESTS)**: create `tests/statuses/test_guard.py` — contract
+- [x] **STEP 1 (CONTRACT TESTS)**: create `tests/statuses/test_guard.py` — contract
       tests first: `test_register_unique_importable_from_facade`
       (`from goga_tool_pybuggy.statuses import register_unique`;
       `callable(register_unique)`; `"register_unique" in
@@ -655,7 +655,7 @@ recording.>
       `from __future__ import annotations` — annotations evaluate to real objects, and
       `str | None` compares as the UnionType object), `signature.return_annotation is bool`).
       Expected to fail now (`guard.py` does not exist).
-- [ ] **STEP 2 (IMPLEMENTATION)**: create `goga_tool_pybuggy/statuses/guard.py` per the
+- [x] **STEP 2 (IMPLEMENTATION)**: create `goga_tool_pybuggy/statuses/guard.py` per the
       task context — module docstring ("The shared registration guard — one pybuggy
       status per artifact filepath."), `import logging`, module-level `logger =
       logging.getLogger(__name__)`, the function with its Google docstring (`Args` for
@@ -663,16 +663,16 @@ recording.>
       `ValueError` from `context.register`), the scan loop, the single structured
       warning, the keyword register call, the two returns; one blank line between
       logical blocks (M1.6).
-- [ ] **STEP 2 (IMPLEMENTATION)**: update `goga_tool_pybuggy/statuses/__init__.py` — add
+- [x] **STEP 2 (IMPLEMENTATION)**: update `goga_tool_pybuggy/statuses/__init__.py` — add
       `from .guard import register_unique`; insert `"register_unique"` into `__all__` in
       alphabetical position; adjust the module docstring toward "…and the shared
       registration guard" (the final four-lines wording lands in Task 3 when the old
       routines leave).
-- [ ] **STEP 2 (IMPLEMENTATION)**: extend `tests/statuses/conftest.py` — add the
+- [x] **STEP 2 (IMPLEMENTATION)**: extend `tests/statuses/conftest.py` — add the
       `_TrackedEntry` class and the `stages` property on `_RecorderContext` verbatim
       from the task context (the existing `register` recording and the
       `recorder_context` fixture stay untouched).
-- [ ] **REPL cycle (M4)**: in the venv REPL — `from goga_tool_pybuggy.statuses import
+- [x] **REPL cycle (M4)**: in the venv REPL — `from goga_tool_pybuggy.statuses import
       register_unique` resolves; drive it against an inline double with `stages = []`
       and a recording `register` → observe the keyword call and `True`; re-run with
       `stages = [("_TrackedEntry" instance, "completed/plan.md")]` and
@@ -681,9 +681,9 @@ recording.>
       re-run with a `register` that raises `ValueError` on both anchors `None` → observe
       the exception propagating (no warning, no `False`); `importlib.reload` after any
       edit.
-- [ ] **STEP 3 (INTERFACE VERIFICATION)**: `.venv/bin/pytest tests/statuses/test_guard.py -v`
+- [x] **STEP 3 (INTERFACE VERIFICATION)**: `.venv/bin/pytest tests/statuses/test_guard.py -v`
       — all contract tests pass.
-- [ ] **STEP 4 (LOGIC TESTS)**: in `tests/statuses/test_guard.py`, class
+- [x] **STEP 4 (LOGIC TESTS)**: in `tests/statuses/test_guard.py`, class
       `TestRegisterUnique` with the `_GuardContext` double (pre-seeded `stages` + the
       register recorder) — the design's five guard scenarios (the design's sixth guard
       scenario — `test_register_unique_does_not_cancel_remaining_registrations` — lands
@@ -713,21 +713,21 @@ recording.>
       `caplog.set_level(logging.WARNING)`; `with pytest.raises(ValueError):
       register_unique(context, "my.status", "my.md")`; assert `context.calls == []`,
       `caplog.records == []`).
-- [ ] **STEP 5 (DEBUGGING)**: `.venv/bin/pytest tests/ -x` — fix implementation code
+- [x] **STEP 5 (DEBUGGING)**: `.venv/bin/pytest tests/ -x` — fix implementation code
       until all tests pass (M2.9: never fix test code unless it contradicts the design).
-- [ ] **STEP 6 (CONTRACT RE-VERIFICATION)**: facade probe — `.venv/bin/python -c "from
+- [x] **STEP 6 (CONTRACT RE-VERIFICATION)**: facade probe — `.venv/bin/python -c "from
       goga_tool_pybuggy.statuses import register_unique"`; confirm the guard touches
       ONLY `context.stages` and `context.register` (no `tool_prefix`, no registry
       internals); confirm the warning message and `extra` keys match the contract
       exactly.
-- [ ] **STEP 7 (LINT)**: `.venv/bin/ruff format goga_tool_pybuggy/ tests/` then
+- [x] **STEP 7 (LINT)**: `.venv/bin/ruff format goga_tool_pybuggy/ tests/` then
       `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — fix formatting, decompose if
       necessary.
-- [ ] **STEP 8 (COMPLETION + COMMIT GATE)**: mark this task's checkboxes complete; run
+- [x] **STEP 8 (COMPLETION + COMMIT GATE)**: mark this task's checkboxes complete; run
       the local commit gate (M3.3) and commit exactly
       `goga_tool_pybuggy/statuses/guard.py`, `goga_tool_pybuggy/statuses/__init__.py`,
       `tests/statuses/conftest.py`, `tests/statuses/test_guard.py`.
-- [ ] → REVIEW → APPROVAL → NEXT TASK
+- [x] → REVIEW → APPROVAL → NEXT TASK
 
 ### Task 2: statuses cell — the `web.patch` status line `register_web_patch_statuses` (TDD coding)
 
