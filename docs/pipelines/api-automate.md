@@ -87,21 +87,20 @@ the product `sandbox` fixture. The decision travels the pipeline as data:
 
 ## Topic status
 
-Every artifact of the chain marks a status on the goga topic status scale — the package
-registers one `pybuggy.*` status per artifact, so a pybuggy topic reports its latest
-reached stage under its own name instead of the built-in axis:
+The chain's artifacts mark statuses on the goga topic status scale — the package registers
+a `pybuggy.*` status only where no builtin already marks the artifact, so a pybuggy topic
+reports its reached stage under its own name where it has one:
 
-| Artifact            | Status                                 |
-|---------------------|----------------------------------------|
-| `requirements.md`   | `pybuggy.api.automate.requirements-created`|
-| `testcases.md`      | `pybuggy.api.automate.testcases-designed`  |
-| `arch.md`           | `pybuggy.api.automate.arch-prepared`       |
-| `design.md`         | `pybuggy.api.automate.code-designed`       |
-| `plan.md`           | `pybuggy.api.automate.coding-planned`      |
-| `completed/plan.md` | `pybuggy.api.automate.done`                |
+| Artifact          | Status                                        |
+|-------------------|-----------------------------------------------|
+| `requirements.md` | `pybuggy.automate.requirements-created`       |
+| `testcases.md`    | `pybuggy.automate.testcases-designed`         |
 
-Each automate status anchors above its built-in twin (`api.automate.done` above the built-in `done`), and
-`goga history status` shows the latest reached stage of the topic. Read the scale with
+One artifact carries at most one status: the other chain artifacts (`arch.md`, `design.md`,
+`plan.md`, `completed/plan.md`) carry builtin statuses only, and every registration routes
+through the shared guard, which skips any registration whose artifact path is already
+taken. The testcases status anchors between the builtins `backlog` and `prototyped`; the
+requirements status between `defined` and the testcases status. Read the scale with
 `goga history status`; filter topics by any registered name with `goga history status -s <name>`.
 Service bugs recorded in `bugs.md` are history records — they mark no status on the scale.
 
@@ -136,7 +135,7 @@ never part of the contribution — it keeps its manual trigger, so accepting the
 
 The contribution is a silent no-op for every pipeline outside the automate, patch, and
 web-automate lines (the web line's switch lives in `web.yml` — see
-[web.automate — Автономные прогоны](web-automate.md#autonomous-runs)) — the window
+[web.automate — Autonomous runs](web-automate.md#autonomous-runs)) — the window
 shape is carried per pipeline record — and for every disabled
 state: an absent file, an absent
 `pipelines` section, an absent `api.automate` entry, and `autonomous: false` all mean a

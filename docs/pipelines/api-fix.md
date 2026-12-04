@@ -90,17 +90,18 @@ Every artifact of the cycle marks a status on the **fix line** of the goga topic
 scale — an independent chain anchored at the bottom of the scale, so it never reorders
 the automate line:
 
-| Artifact         | Status                      |
-|------------------|-----------------------------|
-| `fix-collect.md` | `pybuggy.api.fix.collected`     |
-| `fix-analysis.md`| `pybuggy.api.fix.analyzed`      |
-| `fix-plan.md`    | `pybuggy.api.fix.planned`       |
-| `fix-execute.md` | `pybuggy.api.fix.executed`      |
-| `fix-review.md`  | `pybuggy.api.fix.reviewed`      |
+| Artifact         | Status                   |
+|------------------|--------------------------|
+| `fix-collect.md` | `pybuggy.fix.collected`  |
+| `fix-analysis.md`| `pybuggy.fix.analyzed`   |
+| `fix-plan.md`    | `pybuggy.fix.planned`    |
+| `fix-execute.md` | `pybuggy.fix.executed`   |
+| `fix-review.md`  | `pybuggy.fix.reviewed`   |
 
-A topic mid-repair therefore shows one maximal status per line — e.g.
-`[pybuggy.api.fix.analyzed] [pybuggy.api.automate.done]`. The fix chain is an independent line
-anchored at the built-in `empty` (see
+The line is the single neutral fix line shared by both fix pipelines — one topic hosts one
+fix lifecycle at a time. A topic mid-repair therefore shows one maximal status per line —
+e.g. `[pybuggy.fix.analyzed] [done]`. The fix chain is an independent line anchored at the
+built-in `empty` (see
 [api.automate — Topic status](api-automate.md#topic-status)).
 
 ## How it relates to the rest

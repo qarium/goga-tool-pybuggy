@@ -119,10 +119,10 @@ amendment action:
 
 | Hook name | Callable | Address | Registers / contributes |
 |-----------|----------|---------|------------------------|
-| `api.automate` | `register_automate_statuses` | statuses / register_statuses | the six api-automate-line statuses (including the completed-accept `api.automate.done`) |
-| `web.automate` | `register_web_statuses` | statuses / register_statuses | the four web-automate-line statuses (no testcases/arch — the web pipeline writes no such artifacts) |
-| `api.fix` | `register_fix_statuses` | statuses / register_statuses | the five api-fix-line statuses |
-| `api.patch` | `register_patch_statuses` | statuses / register_statuses | the six api-patch-line statuses |
+| `automate` | `register_automate_statuses` | statuses / register_statuses | the two neutral automate-remainder statuses (testcases, requirements) |
+| `fix` | `register_fix_statuses` | statuses / register_statuses | the five neutral fix-line statuses — one line serving both fix pipelines |
+| `patch` | `register_patch_statuses` | statuses / register_statuses | the six api-patch-line statuses (the line is unchanged; the hook name is neutral) |
+| `web.patch` | `register_web_patch_statuses` | statuses / register_statuses | the three web-patch-line statuses |
 | `declare` | `declare_pybuggy_session` | onboarding / declare_session | the pybuggy question block of the session survey |
 | `amend` | `amend_pybuggy_config` | onboarding / amend_config | the `build.review.skip` amendment and the tool config file |
 | `autonomy` | `amend_workflow` | pipeline / amend_workflow | the autonomous workflow amendment (auto-approval window + build stage) for a qualifying run |
@@ -138,39 +138,39 @@ enabled for its axis in the tool config `pipelines` axis — the api axes of `ap
 The tool identity (`pybuggy`) is assigned by the platform from the package name — the package never names
 itself. Every registered status is stored and shown qualified: `pybuggy.<name>`.
 
+One artifact carries at most one status. Two rules hold by construction: no pybuggy status lands on an
+artifact a goga builtin status already marks (the automate remainder registers only testcases.md and
+requirements.md — plan.md, design.md, arch.md, completed/plan.md stay builtin-only), and artifacts shared
+by pybuggy pipelines carry exactly one pipeline-neutral status named after the artifact's meaning (the fix
+line serves both fix pipelines; requirements.md carries one neutral automate status). Every registration of
+every line goes through the cell's shared guard — a registration whose artifact path is already taken is
+skipped with one structured warning and never cancels the remaining registrations of its hook.
+
 The registered topic statuses (artifact paths relative to the topic directory):
 
 | Qualified status | Artifact | Anchors |
 |------------------|----------|---------|
-| `pybuggy.api.automate.done` | `completed/plan.md` | after `done` |
-| `pybuggy.api.automate.coding-planned` | `plan.md` | after `planned`, before `pybuggy.api.automate.done` |
-| `pybuggy.api.automate.code-designed` | `design.md` | after `designed`, before `pybuggy.api.automate.coding-planned` |
-| `pybuggy.api.automate.arch-prepared` | `arch.md` | after `designed`, before `pybuggy.api.automate.code-designed` |
-| `pybuggy.api.automate.testcases-designed` | `testcases.md` | after `backlog`, before `pybuggy.api.automate.arch-prepared` |
-| `pybuggy.api.automate.requirements-created` | `requirements.md` | after `defined`, before `pybuggy.api.automate.testcases-designed` |
-| `pybuggy.web.automate.done` | `completed/plan.md` | after `done` |
-| `pybuggy.web.automate.planned` | `plan.md` | after `planned`, before `pybuggy.web.automate.done` |
-| `pybuggy.web.automate.designed` | `design.md` | after `designed`, before `pybuggy.web.automate.planned` |
-| `pybuggy.web.automate.requirements-created` | `requirements.md` | after `defined`, before `pybuggy.web.automate.designed` |
-| `pybuggy.api.fix.collected` | `fix-collect.md` | after `empty` |
-| `pybuggy.api.fix.analyzed` | `fix-analysis.md` | after `pybuggy.api.fix.collected` |
-| `pybuggy.api.fix.planned` | `fix-plan.md` | after `pybuggy.api.fix.analyzed` |
-| `pybuggy.api.fix.executed` | `fix-execute.md` | after `pybuggy.api.fix.planned` |
-| `pybuggy.api.fix.reviewed` | `fix-review.md` | after `pybuggy.api.fix.executed` |
+| `pybuggy.automate.testcases-designed` | `testcases.md` | after `backlog`, before `prototyped` |
+| `pybuggy.automate.requirements-created` | `requirements.md` | after `defined`, before `pybuggy.automate.testcases-designed` |
+| `pybuggy.fix.collected` | `fix-collect.md` | after `empty` |
+| `pybuggy.fix.analyzed` | `fix-analysis.md` | after `pybuggy.fix.collected` |
+| `pybuggy.fix.planned` | `fix-plan.md` | after `pybuggy.fix.analyzed` |
+| `pybuggy.fix.executed` | `fix-execute.md` | after `pybuggy.fix.planned` |
+| `pybuggy.fix.reviewed` | `fix-review.md` | after `pybuggy.fix.executed` |
 | `pybuggy.api.patch.intended` | `intent.md` | after `empty` |
 | `pybuggy.api.patch.analyzed` | `impact.md` | after `pybuggy.api.patch.intended` |
 | `pybuggy.api.patch.applied` | `apply.md` | after `pybuggy.api.patch.analyzed` |
 | `pybuggy.api.patch.designed` | `rework.md` | after `pybuggy.api.patch.applied` |
 | `pybuggy.api.patch.planned` | `workplan.md` | after `pybuggy.api.patch.designed` |
 | `pybuggy.api.patch.done` | `completed/workplan.md` | after `pybuggy.api.patch.planned` |
+| `pybuggy.web.patch.planned` | `patch-plan.md` | after `empty` |
+| `pybuggy.web.patch.applied` | `patch-apply.md` | after `pybuggy.web.patch.planned` |
+| `pybuggy.web.patch.accepted` | `patch-accept.md` | after `pybuggy.web.patch.applied` |
 
-The automate statuses register in reverse pipeline order: `api.automate.done` lands above the built-in `done`,
-and each middle status anchors above its built-in twin and below the previously registered automate status
-(the arch/design/plan artifacts are the same files as their built-in twins); the web automate line stacks the
-same way over its own four artifacts — it shares the requirements/design/plan file names with the api line,
-and both lines apply independently. The fix chain starts above the
-built-in `empty` and stacks in pipeline order, every status anchored to its predecessor; the patch chain
-stacks the same way above `empty` — an independent chain that never reorders the automate line.
+Sixteen pybuggy statuses plus the nine builtins assemble the 25-entry scale. The automate statuses anchor to
+their built-in neighbors (testcases between backlog and prototyped, requirements between defined and the
+testcases status). The fix, patch, and web patch chains start above the built-in `empty` and stack in
+pipeline order, every status anchored to its predecessor — independent chains that never reorder each other.
 Registration is add-only and never cached — package edits apply from the next run, without reinstall.
 
 ## Preconditions and side effects

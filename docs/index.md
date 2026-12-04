@@ -23,13 +23,15 @@ package contains a pytest plugin and a CLI.
   options for the test run, and flaky-rerun wiring.
 - **Assert layer** — `Expect` (response-level dispatcher) and `AssertField`
   (field-level asserts) on top of the **matchcrest** matcher library.
-- **API-test lifecycle** — staged goga pipelines that automate the suite end to end:
-  `api.automate` (requirements → testcases → test cells → design → plan → acceptance)
+- **Test lifecycle pipelines** — staged goga pipelines that automate the suite end to
+  end: `api.automate` (requirements → testcases → test cells → design → plan → acceptance)
   creates the tests, `api.patch` changes existing tests on request, and `api.fix`
-  repairs them when they break.
-- **Topic statuses** — every design artifact of the automate, fix, and patch chains
-  marks a `pybuggy.*` status on the goga topic status scale: `goga history status`
-  shows the latest reached stage of each line — one status per line.
+  repairs them when they break; the `web.automate`, `web.fix`, and `web.patch` pipelines
+  carry the same lifecycle for browser UI tests.
+- **Topic statuses** — the automate, fix, and patch chains mark `pybuggy.*` statuses on
+  the goga topic status scale, one status per artifact and only where no builtin already
+  marks the artifact (the fix line is one pipeline-neutral line shared by `api.fix` and
+  `web.fix`): `goga history status` shows the latest reached stage of each line.
 - **Sandbox** — session-scoped isolated service testing: a sandbox document at
   `.goga/tools/pybuggy/sandbox.yml` provides the product `sandbox` pytest fixture; the
   first test that uses it starts the instance under test plus mocked dependencies
@@ -65,7 +67,8 @@ fine-grained control: [CLI Reference](cli/init.md).
 ## Where to go next
 
 - [Getting Started](getting-started.md) — end-to-end walkthrough.
-- [Pipelines](pipelines/index.md) — the automated API-test lifecycle.
+- [Pipelines](pipelines/index.md) — the staged automate, fix, and patch pipelines for API
+  and web tests.
 - [CLI Reference](cli/init.md) — every command with options and behavior.
 - [Configuration](configuration.md) — `.goga/tools/pybuggy/api.yml`.
 - [Sandbox](sandbox/index.md) — `.goga/tools/pybuggy/sandbox.yml` and the product `sandbox`

@@ -127,7 +127,7 @@ reorders the automate or fix lines:
 | `completed/workplan.md`| `pybuggy.api.patch.done`      |
 
 A topic mid-patch therefore shows one maximal status per line — e.g.
-`[pybuggy.api.patch.planned] [pybuggy.api.automate.done]`. Read the scale with
+`[pybuggy.api.patch.planned] [done]`. Read the scale with
 `goga history status`; see
 [api.automate — Topic status](api-automate.md#topic-status) for the scale itself.
 

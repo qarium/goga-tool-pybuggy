@@ -14,11 +14,11 @@ description: "Pybuggy web-test automate lifecycle"
         (a ws(s):// address takes --endpoint= instead of --cdp=). Two cases:
           1) remote address — no rewriting, attach as is:
             PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
-              playwright-cli -s=pybuggy-explore attach --cdp="<адрес>"
+              playwright-cli -s=pybuggy-explore attach --cdp="<address>"
           2) loopback address (127.0.0.1 / localhost — a browser on the Docker host; same when the
           address already says host.docker.internal) — rewrite it to reach the host from the
           container, then attach:
-            ADDR="<адрес>"
+            ADDR="<address>"
             ADDR="${ADDR//127.0.0.1/host.docker.internal}"
             ADDR="${ADDR//localhost/host.docker.internal}"
             IP="$(getent hosts host.docker.internal 2>/dev/null | awk '{print $1; exit}')"

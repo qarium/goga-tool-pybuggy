@@ -9,7 +9,7 @@ from .statuses import (
     register_automate_statuses,
     register_fix_statuses,
     register_patch_statuses,
-    register_web_statuses,
+    register_web_patch_statuses,
 )
 
 
@@ -21,13 +21,13 @@ def register_hooks(hooks: object) -> None:
     Args:
         hooks: The subscription surface delivered by the platform.
     """
-    hooks.subscribe("statuses", "register_statuses", "api.automate", register_automate_statuses)
+    hooks.subscribe("statuses", "register_statuses", "automate", register_automate_statuses)
 
-    hooks.subscribe("statuses", "register_statuses", "web.automate", register_web_statuses)
+    hooks.subscribe("statuses", "register_statuses", "fix", register_fix_statuses)
 
-    hooks.subscribe("statuses", "register_statuses", "api.fix", register_fix_statuses)
+    hooks.subscribe("statuses", "register_statuses", "patch", register_patch_statuses)
 
-    hooks.subscribe("statuses", "register_statuses", "api.patch", register_patch_statuses)
+    hooks.subscribe("statuses", "register_statuses", "web.patch", register_web_patch_statuses)
 
     hooks.subscribe("onboarding", "declare_session", "declare", declare_pybuggy_session)
 

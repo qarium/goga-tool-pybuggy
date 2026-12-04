@@ -22,6 +22,15 @@ docs/pipelines/api-patch.md:
 docs/pipelines/api-fix.md:
   - goga_tool_pybuggy
   - goga_tool_pybuggy/statuses
+docs/pipelines/web-fix.md:
+  - goga_tool_pybuggy
+  - goga_tool_pybuggy/web
+  - goga_tool_pybuggy/statuses
+docs/pipelines/web-patch.md:
+  - goga_tool_pybuggy
+  - goga_tool_pybuggy/web
+  - goga_tool_pybuggy/statuses
+  - goga_tool_pybuggy/autonomous
 docs/pipelines/workflows.md:
   - goga_tool_pybuggy
   - goga_tool_pybuggy/autonomous

@@ -1,0 +1,60 @@
+name: PybuggyWebFix
+description: "Pybuggy Web-test fix lifecycle"
+---
+
+- name: collect-failures
+  title: "Collect failures"
+  communication: true
+  prompt: |
+    Constraints:
+      - Don't open pages or explore the site at this stage — the analyze stage performs the live verification of the failures
+  skills:
+    - goga-tool-pybuggy-web-fix-collect
+
+- name: analyze-failures
+  title: "Analyze failure causes"
+  communication: true
+  prompt: |
+    Constraints:
+      - Don't attach to the browser until the run environment is recorded in fix-collect.md; only the explore step of this stage performs the attach
+      - The pipeline runs inside Docker. Timing: attach to the browser session — only when
+        diagnose has assembled the dossier; do not attach at stage start. Attach to that address
+        (a ws(s):// address takes --endpoint= instead of --cdp=). Two cases:
+          1) remote address — no rewriting, attach as is:
+            PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
+              playwright-cli -s=pybuggy-fix attach --cdp="<address>"
+          2) loopback address (127.0.0.1 / localhost — a browser on the Docker host; same when
+             the address already says host.docker.internal) — rewrite it to reach the host from
+             the container, then attach:
+            ADDR="<address>"
+            ADDR="${ADDR//127.0.0.1/host.docker.internal}"
+            ADDR="${ADDR//localhost/host.docker.internal}"
+            IP="$(getent hosts host.docker.internal 2>/dev/null | awk '{print $1; exit}')"
+            ADDR="${ADDR/host.docker.internal/${IP:-host.docker.internal}}"
+            PLAYWRIGHT_MCP_OUTPUT_DIR="$(goga history path 2>/dev/null)/playwright" \
+              playwright-cli -s=pybuggy-fix attach --cdp="$ADDR"
+  skills:
+    - goga-tool-pybuggy-web-fix-analyze
+
+- name: create-fix-plan
+  title: "Create fix plan"
+  communication: true
+  skills:
+    - goga-tool-pybuggy-web-fix-plan
+
+- name: execute-fix-plan
+  title: "Execute fix plan"
+  skills:
+    - goga-tool-pybuggy-web-fix-execute
+
+- name: review-fixes
+  title: "Review fixes"
+  communication: true
+  skills:
+    - goga-tool-pybuggy-web-fix-review
+
+- name: commit-changes
+  title: "Commit changes"
+  communication: true
+  prompt: |
+    Commit all added and modified files.
