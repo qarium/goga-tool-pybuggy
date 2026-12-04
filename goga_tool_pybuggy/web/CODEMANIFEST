@@ -36,10 +36,12 @@ Annotations: |
   The pytest integration (the WebPlugin: the web fixture, the strict/interactive options, the web
   config key set, and the document validation) lives in
   the plugins cell and is activated by its installation gate on the presence of the web config
-  document; this cell registers nothing on its own. Web steps carry full URLs
-  (web.step("Open https://ya.ru")) — no sentence templating, no sandbox binding; the tested
-  site's own base URL is the site.base_url directive of web.yml (the site group of the library
-  PrettyConfig), carried by the web runtime and consumed by this cell's BasePage.
+  document; this cell registers nothing on its own. Addressing: a page of the tested site opens
+  through its page object — the URL is composed from the site.base_url directive of web.yml (the
+  site group of the library PrettyConfig), carried by the web runtime and consumed by this
+  cell's BasePage, never typed into a sentence; a standalone step sentence carries a full URL
+  (web.step("Open https://ya.ru")) only for an external page or a query-parameter address — no
+  sentence templating, no sandbox binding.
 
   The page-object base: BasePage binds a web runtime and a page path the way the api kind's
   Endpoint binds an Api and a route path — the base URL lives on the runtime

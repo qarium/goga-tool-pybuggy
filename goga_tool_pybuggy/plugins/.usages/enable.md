@@ -146,7 +146,8 @@ pytest's standard "fixture 'web' not found". Run web suites with `--strict-mode`
 zero LLM calls); `--interactive` enables interactive step healing locally; `--browser-endpoint <url>`
 runs the suite against a remote Playwright endpoint for that run, overriding `browser.endpoint` of
 the web config (an invalid value fails the run at pytest configuration). Writing web tests means
-authoring step sentences consumed by the `web` fixture (one action per sentence, full URLs); the
+authoring step sentences consumed by the `web` fixture (one action per sentence; a site page opens
+through its page object, a full URL only for an external page or a query-parameter address); the
 step cache is rooted at the run's rootdir (or the explicit `cache_root` directive) — the per-test
 files under a `.cache` segment beside the test module's path, the page-method shared cache of the
 pages' own methods beside the page modules — and is committed to the repository. The tested site's base

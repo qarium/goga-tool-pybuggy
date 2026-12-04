@@ -602,7 +602,9 @@ Annotations: |
         built before.
 
       Constraints:
-      - No base_url templating and no sandbox binding — web steps carry full URLs.
+      - No base_url templating of sentences and no sandbox binding — a site page opens through
+        its page object (the web cell's BasePage composes the URL from site.base_url); a full
+        URL in a step sentence only for an external page or a query-parameter address.
       - Do not construct `AllureStepHooks` when the guarded import reports allure absent.
       - Do not normalize the collected texts here — the decorator already stripped them; the
         fixture only joins and passes.
