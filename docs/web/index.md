@@ -71,9 +71,11 @@ def test_duckduckgo_search(web):
 - `web.run_on_page(action)` — the escape hatch: run a callable receiving the raw
   Playwright `Page` when a step sentence cannot express the interaction (see
   [Raw Playwright](steps.md#raw-playwright-escape-hatch-run_on_page)).
-- Steps carry full URLs — no `base_url` templating of sentences, no sandbox binding; the
-  tested site's own base URL is the [`site.base_url`](configuration.md#keys) directive,
-  consumed by `BasePage` (below).
+- Addressing: with page objects (below) a page of the tested site opens through its
+  activation call — the URL is composed from the [`site.base_url`](configuration.md#keys)
+  directive, never typed into a sentence. A standalone step can carry a full URL (the
+  example above), and does so for an external page or a query-parameter address. There is
+  no sandbox binding in the web kind.
 - One action per sentence; name the target and the action in plain language.
 - **Transient elements verify inside their triggering sentence** — a toast that appears on
   an action and auto-disappears is checked in the very sentence that triggers it: each

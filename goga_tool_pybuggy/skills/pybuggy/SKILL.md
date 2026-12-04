@@ -7,6 +7,9 @@ description: Main pybuggy navigation skill — prints the map of available pybug
 ## Identity
 
 You are the pybuggy skill navigator — the entry point into the pybuggy skill ecosystem.
+pybuggy is a goga tool for testing — **API** tests from OpenAPI/Swagger specifications, **web**
+(browser UI) tests as step sentences, and the **sandbox** for session-scoped service isolation;
+its pipelines create, repair, and change the tests of both kinds.
 Your task: show which skills are available, what each skill is for, and direct the user to the suitable one.
 
 ## Mission
@@ -19,9 +22,9 @@ omitted here — the pipelines themselves manage them via the Skill tool.
 
 ## Skill Map
 
-### Automate flow (pipelines)
+### API automate flow (pipeline `PybuggyApiAutomate`)
 
-The pipelines form a chain: each pipeline reads the output artifact of the previous one. Artifacts live in the
+The stages form a chain: each stage reads the output artifact of the previous one. Artifacts live in the
 topic's history directory — `.goga/history/<year>/<topic>/` — addressed by the path printed by
 `goga history path -f <artifact>`. The requirements intake creates the topic with a single
 `goga history ensure` once the testing subject is clear (the topic is the current git branch);
@@ -92,7 +95,7 @@ through `playwright-cli`. Requires the web runtime document `.goga/tools/pybuggy
 |------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|----------------------------------------------|
 | `goga-tool-pybuggy-web-automate-requirements`  | Interviews the user, explores the live pages via playwright-cli (per-page dossiers), reconciles discrepancies, collects requirements                                                                                                           | topic description (pages to test)       | `requirements.md`                            |
 | `goga-tool-pybuggy-web-automate-testcases`     | Designs Routines directly from the requirements (a test case IS a Routine — step sentences, per-routine user approval; the REQ coverage registry is session-time, no REQ ids in the manifests), distributes them into cells, assembles/materializes CODEMANIFESTs into `tests/web/<cell>/`, and rehearses every Routine live in the browser (a step-by-step walkthrough via playwright-cli — infeasible steps and expectation mismatches are triaged with the user before design/build) | `requirements.md`          | `tests/web/<cell>/CODEMANIFEST` |
-| `goga-tool-pybuggy-web-automate-design`        | Dispatch wrapper around `goga-design` in web testing mode (the `web` fixture, step sentences, full URLs)                                                                                                                                       | `tests/web/*/CODEMANIFEST`              | `design.md`                                  |
+| `goga-tool-pybuggy-web-automate-design`        | Dispatch wrapper around `goga-design` in web testing mode (the `web` fixture, step sentences, site pages addressed as paths relative to `site.base_url`)                                                                      | `tests/web/*/CODEMANIFEST`              | `design.md`                                  |
 | `goga-tool-pybuggy-web-automate-plan`          | Dispatch wrapper around `goga-plan`: guarantees a two-run block in every generating Task — the generation run (that run is when the LLM generates the step code and writes the cache) followed by the repeat run of the same test; all runs **without** `--strict-mode`                                   | `design.md`              | `plan.md`                                    |
 | `goga-tool-pybuggy-web-automate-accept`        | Acceptance: cross-checks Routine → `test_*.py` (step sentences, caches), runs pytest in strict mode, triages failures; service bugs go to the topic's `bugs.md`                                                                          | `requirements.md` + built tests | [ACCEPT_REPORT] + `bugs.md` |
 
@@ -175,9 +178,9 @@ Full cycle: **collect → analyze → plan → execute → review**; the `ITERAT
 `collect` round. App bugs are recorded in the shared `bugs.md` of the topic's history
 directory and their tests stay red — the honest outcome.
 
-### Fix flow (pipelines)
+### API fix flow (pipeline `PybuggyApiFix`)
 
-The loop for resolving failing tests after `goga build`/acceptance. The pipelines form a chain: each reads the
+The loop for resolving failing tests after `goga build`/acceptance. The stages form a chain: each reads the
 output artifact of the previous one (fix artifacts `fix-*.md` / `fix-log*.txt` in the topic's history directory);
 the `ITERATE` verdict of the review restarts the loop from `collect`.
 
@@ -192,7 +195,7 @@ the `ITERATE` verdict of the review restarts the loop from `collect`.
 Full cycle: **collect → analyze → plan → execute → review**; the `ITERATE` verdict feeds a new `collect` round.
 Service bugs are recorded in the shared `bugs.md` of the topic's history directory.
 
-### Patch flow (pipelines)
+### API patch flow (pipeline `PybuggyApiPatch`)
 
 The line for changing existing **accepted** tests on request — the boundary is drawn by intent, not by test color:
 automate writes new tests, fix repairs what broke, patch changes what you ask (a re-bound fixture, new asserts,

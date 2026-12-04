@@ -50,23 +50,27 @@ package contains a pytest plugin and a CLI.
 
 ## Quickstart
 
-Three commands in the target project root:
+Three commands in the target project root — the last one selects the test kind:
 
 ```bash
 goga install pybuggy                 # 1. install pybuggy into the goga environment
 goga tool pybuggy init               # 2. onboarding session + bootstrap: goga project, tool config, conftest.py
 goga pipeline pybuggy:api.automate   # 3. run the automated API-test lifecycle
+goga pipeline pybuggy:web.automate   #    … or the web (browser UI) test lifecycle
 ```
 
 The pipeline asks for the testing subject (the topic is the current git branch) and
 drives the whole chain — requirements,
 test cases, test code — until accepted `test_*.py` suites land in `tests/` (see
-[Pipelines](pipelines/index.md)). The CLI and the manual workflow remain available for
+[the `api.automate` lifecycle](pipelines/api-automate.md) and
+[the `web.automate` lifecycle](pipelines/web-automate.md); [Pipelines](pipelines/index.md)
+holds the whole picture). The CLI and the manual workflow remain available for
 fine-grained control: [CLI Reference](cli/init.md).
 
 ## Where to go next
 
-- [Getting Started](getting-started.md) — end-to-end walkthrough.
+- [Getting Started](getting-started.md) — end-to-end walkthrough: the API lifecycle, then
+  its web counterpart.
 - [Pipelines](pipelines/index.md) — the staged automate, fix, and patch pipelines for API
   and web tests.
 - [CLI Reference](cli/init.md) — every command with options and behavior.

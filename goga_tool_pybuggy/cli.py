@@ -39,7 +39,7 @@ def _load_env_callback(ctx: click.Context, _param: click.Parameter, value: str |
     help="Path to a .env file loaded into os.environ (override=False) before the command runs.",
 )
 def main(env_file: str | None) -> None:
-    """pybuggy — CLI tool for work with OpenAPI/Swagger endpoints."""
+    """pybuggy — CLI tool for API and Web testing."""
 
 
 @click.group("endpoint", help="Manage OpenAPI/Swagger endpoint specs.")

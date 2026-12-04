@@ -1,12 +1,16 @@
 # Getting Started
 
-Three steps take a project from zero to an automated API-test lifecycle:
+Three steps take a project from zero to an automated test lifecycle — API or web (browser UI):
 
 ```bash
 goga install pybuggy                 # 1. install
 goga tool pybuggy init               # 2. initialize
-goga pipeline pybuggy:api.automate   # 3. run the pipeline
+goga pipeline pybuggy:api.automate   # 3. run the API-test pipeline
+goga pipeline pybuggy:web.automate   #    … or the web (browser UI) test pipeline
 ```
+Steps 1 and 2 are shared by both test kinds; step 3 differs — the API lifecycle is walked
+through below, its [web counterpart](#the-web-counterpart-goga-pipeline-pybuggywebautomate)
+follows it.
 
 ## 1. Install: `goga install pybuggy`
 
@@ -52,12 +56,13 @@ mode)?"**, each defaulting to No; a Yes writes that pipeline's entry in the
 runs](pipelines/api-automate.md#autonomous-runs) and [Patch — Autonomous
 runs](pipelines/api-patch.md#autonomous-runs)). The **web branch** (kind `web` or
 `both`) asks the web minimum — the LLM `provider` (its models write and classify the
-browser-test steps), the two required model names, the browser name (a choice of the
-five names the runtime accepts — `chromium`, `firefox`, `webkit`, `chrome`, `msedge`;
+browser-test steps), the two required model names, the tested-site base URL (optional, a
+Jinja2 template; the page objects resolve their URLs against it), the browser name (a choice of
+the five names the runtime accepts — `chromium`, `firefox`, `webkit`, `chrome`, `msedge`;
 default `chromium`), and the headless confirm (default yes) — then its own autonomy
 confirm, **"Run the web.automate pipeline unattended (autonomous mode)?"** (default No;
 a Yes writes the entry into `web.yml` — see
-[web.automate — Автономные прогоны](pipelines/web-automate.md#autonomous-runs)).
+[web.automate — Autonomous runs](pipelines/web-automate.md#autonomous-runs)).
 Whatever you
 answer to the core tools question, pybuggy is always recorded in `.goga/config.yml`.
 The session writes `.goga/config.yml`, the Dockerfile, and the tool config of the
@@ -114,7 +119,7 @@ pybuggy-owned files land only through the pybuggy CLI.
 goga pipeline pybuggy:api.automate
 ```
 
-This is the primary way to create tests with pybuggy. The pipeline:
+This is the primary way to create API tests with pybuggy. The pipeline:
 
 - asks for the **testing subject** and collects detailed requirements from your
   description and the service spec — the topic is the current git branch;
@@ -131,4 +136,27 @@ Run the resulting suite with:
 pytest
 ```
 
-The full stage list and the artifact chain: [Pipelines](pipelines/api-automate.md).
+The full stage list and the artifact chain: [the `api.automate`
+lifecycle](pipelines/api-automate.md).
+
+### The web counterpart: `goga pipeline pybuggy:web.automate`
+
+A project initialized with the kind `web` or `both` gets its browser UI tests the same
+way — the testing subject is a set of site pages instead of a service topic:
+
+```bash
+goga pipeline pybuggy:web.automate
+```
+
+The pipeline interviews you, explores the live pages through `playwright-cli` (the
+browser comes from `browser.endpoint` of `web.yml` or an address you enter), binds every
+confirmed page to a page object (`goga tool pybuggy page generate`), designs the Routines,
+materializes the web cells into `tests/web/<cell>/`, rehearses every Routine live in the
+browser, and drives the same design → plan → build → accept chain. The tests are step
+sentences through the `web` fixture: the **first** run turns each sentence into Playwright
+code with the LLM and commits the step cache next to the test; every later run replays it
+without an LLM (`--strict-mode` for CI). One extra precondition: an LLM provider key in
+the environment or `.env` (the web document never carries keys); the pipeline drives an
+external browser at the browser endpoint — the `playwright install` binaries are needed
+only for local launches outside it. The stage list, the artifacts, and the step cache:
+[the `web.automate` lifecycle](pipelines/web-automate.md) and [Web](web/index.md).

@@ -1,4 +1,4 @@
-"""pybuggy — OpenAPI/Swagger endpoint viewer and generator (package facade)."""
+"""pybuggy — goga tool for API and Web (browser UI) testing (package facade)."""
 
 from .cli import main
 from .env import EnvContext, load_env

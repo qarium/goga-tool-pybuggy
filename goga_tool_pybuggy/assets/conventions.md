@@ -1,17 +1,20 @@
 # Testing Convention: pytest Configuration, Logging, Allure
 
-This convention defines mandatory rules for all test code in this project. The convention covers
-four areas: pytest configuration, logging via the built-in `logging` library, Allure reporting,
-and automatic failure-context capture. The convention does not duplicate pybuggy mechanics
-(endpoint fixtures, API calls, asserts) — the pybuggy reference lives in the usages `pybuggy-api`
-and `pybuggy-asserts`.
+This convention defines mandatory rules for all test code in this project — the **api** and the
+**web** (browser UI) test kinds alike; a rule that belongs to one kind names it. The convention
+covers four areas: pytest configuration, logging via the built-in `logging` library, Allure
+reporting, and automatic failure-context capture. The convention does not duplicate pybuggy
+mechanics — the pybuggy reference lives in the usages of the project's test kind: `pybuggy-api`
+and `pybuggy-asserts` for the api kind (endpoint fixtures, API calls, asserts), `pybuggy-web`
+for the web kind (the `web` fixture, step sentences, page objects — see section 7).
 
 General principles:
 
 1. Tests are independent and reproducible: each test generates scenario data that is unique per
    run (uuid identifiers)
 2. Tests are deterministic: test code waits for state changes only through pybuggy polling
-   asserts; `time.sleep` and any other timer-based waits are **FORBIDDEN**
+   asserts (the response assertions of the api kind, the `web.expect` step of the web kind);
+   `time.sleep` and any other timer-based waits are **FORBIDDEN**
 3. Test failures are informative: the violated contract is visible directly from the failed
    check — status, field, value
 
@@ -41,9 +44,9 @@ python_functions = test_*
 
 # 3. Custom marker registration (typo protection)
 markers =
-    positive: positive endpoint scenario
-    negative: negative endpoint scenario (4xx/5xx, invalid bodies)
-    integration: scenario across multiple endpoints or services
+    positive: positive scenario of the test subject (api: an endpoint; web: a page)
+    negative: negative scenario (api: 4xx/5xx, invalid bodies; web: a rejected action on the page)
+    integration: scenario across multiple endpoints, pages, or services
     smoke: critical path, smoke sampling
     flaky: set by the pybuggy plugin when retries > 0; do not apply manually
 
@@ -92,7 +95,8 @@ filterwarnings =
 5. **filterwarnings = error**: Every warning becomes a test error. Targeted `ignore` lines are
    **ALLOWED** under two conditions: a justification comment and the narrowest possible scope
    (warning category + module). Ignoring an entire category is **FORBIDDEN**
-6. `pythonpath = .` is mandatory: tests import the generated `api/` tree from the project root
+6. `pythonpath = .` is mandatory: tests import the generated fixture trees from the project
+   root — the `api/` tree of the api kind, the `pages/` page objects of the web kind
 
 ---
 
@@ -133,6 +137,10 @@ three destinations: the console (`log_cli`), the CI file (`log_file`), and the A
 | `WARNING` | routine operational exceptions                                        | flaky retries, safe fallbacks, deprecation notices                           |
 | `ERROR`   | test assertion failures — a failure surfaces through the failed check | caught exceptions that do not block execution; state dump before the failure |
 
+The matrix is written in the vocabulary of the api kind (`HTTP calls`, request and response
+bodies); a web test keeps the same level discipline over its own facts — the step sentences it
+executes are its key scenario actions (`INFO`).
+
 Do not use `CRITICAL` in test code.
 
 ---
@@ -152,12 +160,15 @@ tests/
             test_<name>.py       # markup, steps, and checks only
 ```
 
+The web kind nests its tests by cells the same way — `tests/web/<cell>/test_<name>.py`.
+
 RULES:
 
 1. A data preparation fixture **MUST** live in the `conftest.py` of the package closest to the
    tests: one endpoint — `tests/<spec>/<endpoint_id>/conftest.py`; several endpoints of a domain —
-   `tests/<spec>/conftest.py`; all tests — `tests/conftest.py`. Importing fixtures or declaring
-   them in test modules is **FORBIDDEN**
+   `tests/<spec>/conftest.py`; one cell of the web kind — `tests/web/<cell>/conftest.py`; all
+   tests — `tests/conftest.py`. Importing fixtures or declaring them in test modules is
+   **FORBIDDEN**
 2. Give every fixture a brief docstring (one line: what data it prepares) and a typed return
 3. Keep test modules to markup, steps, and checks only — data generation and preparation logging
    stay in fixtures
@@ -200,6 +211,9 @@ decorators. A test without metadata is a direct policy violation.
    nested blocks form substeps. A step names a scenario action of the case; infrastructure
    wiring is not a phase — the sandbox bind (`endpoint.bind(sandbox)`) and similar plumbing
    stay bare lines in the test body, never wrapped in `allure.step`
+   In the web kind every step sentence is already reported as an Allure step by the web
+   plugin (`web.step` / `web.expect`, groups as `[group] <prompt>`) — never wrap a single
+   sentence in `allure.step`; the context manager frames the test phases above the sentences
 2. **Helpers/utilities**: Decorate methods with `@allure.step("...")`, parameterizing the step
    name with placeholders to inject runtime data:
 
@@ -269,17 +283,22 @@ RULES:
    without manual actions in the test body. The attachment lands in the report's teardown section
    of the autouse fixture, not among the test body attachments — look for `FAILURE_SUMMARY` under
    the fixture of the failed test
-3. pybuggy projects have no UI branch (WebDriver screenshots) — the stack under test is API-only
+3. The capture is kind-neutral — it attaches the pytest failure text of any test. The api kind
+   has no UI capture; the web kind gets its failure screenshot from the web plugin itself
+   (`screenshot.png` on a failed step, when allure-pytest is installed) — no screenshot code
+   in `tests/conftest.py`
 
 ---
 
 ## 6. Reference Test Implementation
 
-The reference implementation satisfies every section: a data preparation fixture in the
-`conftest.py` of the test's package with an isolated logger (picked up by pytest automatically,
-no import); mandatory Allure markup (epic → feature → story, title, severity); a scenario marker
-+ smoke; `allure.step` steps. Call and assertion mechanics come from pybuggy (reference: the
-usages `pybuggy-api` and `pybuggy-asserts`).
+The reference implementation is an **api-kind** test that satisfies every section: a data
+preparation fixture in the `conftest.py` of the test's package with an isolated logger (picked
+up by pytest automatically, no import); mandatory Allure markup (epic → feature → story, title,
+severity); a scenario marker + smoke; `allure.step` steps. Call and assertion mechanics come
+from pybuggy (reference: the usages `pybuggy-api` and `pybuggy-asserts`). A web-kind test keeps
+the same markup, fixtures, and logging, and takes its call mechanics from `pybuggy-web`
+(section 7).
 
 The data preparation fixture — in the test package's conftest:
 
@@ -337,3 +356,27 @@ def test_create_order(order_payload: Request, post_api_v1_orders, get_api_v1_ord
             response.expect.has_status_code(200)
             response.expect("$[*]").has_length(1)
 ```
+
+---
+
+## 7. The web test kind
+
+A web test drives a browser through step sentences; the reference is the usage `pybuggy-web`.
+Sections 1–6 apply to a web test unchanged (markers, Allure decorators, `conftest.py` fixtures,
+logging, failure capture). What differs:
+
+1. **Step sentences are the call mechanics**: `web.step("…")` acts, `web.expect("…")` checks
+   (polled until it holds), `web.group("…")` frames a mini-scenario — one action per sentence,
+   the target named by its visible text, never by a CSS/XPath selector or a testid
+2. **Page objects navigate**: a page of the site under test opens only through its page object —
+   the activation call `page_<name>()` composes the URL from `site.base_url` (`web.yml`) and the
+   page path; a full URL appears in a sentence only for an external page or a query-parameter
+   address
+3. **Allure steps come from the web plugin**: every sentence and every group is reported as an
+   Allure step, a failed step attaches `screenshot.png` — `allure.step` frames the test phases
+   above the sentences only
+4. **Layout**: tests live by cells — `tests/web/<cell>/test_<name>.py`; page objects and their
+   shared step cache under `pages/`; the step cache is committed to the repository and never
+   edited by hand
+5. **Secrets never enter a step sentence**: sentences reach the LLM provider and the repository;
+   credentials come from the environment or a usage file

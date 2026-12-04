@@ -38,8 +38,10 @@ def test_duckduckgo_search(web):
   only starts generating after the trigger already ran — by the time its check executes the
   transient element is long gone and the polling can never observe it. The sentence is the unit of generation: wrapping
   the two in a group or a page-object method does not help — fold the check into the triggering sentence.
-- Steps carry full URLs — no sentence templating, no sandbox binding; the tested site's own base
-  URL is the `site.base_url` directive of the web config, consumed by `BasePage` (below).
+- Addressing: with page objects (below) a page of the tested site opens through its activation
+  call — the URL is composed from the `site.base_url` directive of the web config (consumed by
+  `BasePage`), never typed into a sentence. A standalone step can carry a full URL (the example
+  above), and does so for an external page or a query-parameter address. There is no sandbox binding.
 - One action per step sentence; name the target and the action in plain language: the target is
   addressed by its visible name (label, text) — never by CSS/XPath selectors or testids.
 

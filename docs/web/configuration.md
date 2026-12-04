@@ -97,7 +97,7 @@ pipelines:
 The web plugin never interprets it: `configure()` drops the section from the document
 copy before the validation, so it cannot fail the run. It is read by the tool's own
 autonomy resolver — an enabling entry makes a running `web.automate` pipeline run
-unattended ([web.automate — Автономные прогоны](../pipelines/web-automate.md#autonomous-runs)).
+unattended ([web.automate — Autonomous runs](../pipelines/web-automate.md#autonomous-runs)).
 The `pybuggy init` web confirm (`Run the web.automate pipeline unattended (autonomous
 mode)?`) writes it; a declined confirm writes nothing.
 

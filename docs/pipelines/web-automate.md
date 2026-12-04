@@ -8,10 +8,10 @@ REQ identifiers — requirement coverage is checked by the testcases stage's ses
 (a mechanical reconciliation against §3 at assembly). Page identifiers `PAGE-<N>` link
 requirements and cells.
 
-Tests are written as **step sentences** through the `web` fixture (see
-[Web / Overview](../web/index.md)): the first run turns every sentence into Playwright code
-with an LLM and caches it next to the test; the cache is committed to the repository, and
-every later run replays it with no LLM.
+Tests are written as **step sentences** through the `web` fixture and the **page objects**
+of the site's pages (see [Web / Overview](../web/index.md)): the first run turns every
+sentence into Playwright code with an LLM and caches it next to the test; the cache is
+committed to the repository, and every later run replays it with no LLM.
 
 ```bash
 goga pipeline pybuggy:web.automate
@@ -21,9 +21,9 @@ goga pipeline pybuggy:web.automate
 
 | #  | Stage                  | Purpose                                                                                                       | Artifact                       |
 |----|------------------------|---------------------------------------------------------------------------------------------------------------|--------------------------------|
-| 1  | `create-requirements`  | Interview (what to test, which pages), page exploration via playwright-cli, discrepancy reconciliation, requirements assembly | `requirements.md`             |
+| 1  | `create-requirements`  | Interview (what to test, which pages), page exploration via playwright-cli, discrepancy reconciliation, binding the confirmed pages to page objects, requirements assembly | `requirements.md` + `pages/**`  |
 | 2  | `requirements-review`  | Requirements review: quality and consistency of requirements, realness of runtime facts and the usage registry, targeted live re-verification | —                              |
-| 3  | `create-testcases`     | Mega-stage: routines (a test case = a Routine, each approved by the user) → cell distribution → CODEMANIFEST assembly and materialization | `tests/web/<cell>/CODEMANIFEST` |
+| 3  | `create-testcases`     | Mega-stage: routines (a test case = a Routine, each approved by the user) → page methods → cell distribution → CODEMANIFEST assembly and materialization → live rehearsal in the browser | `tests/web/<cell>/CODEMANIFEST` + page methods in `pages/**` |
 | 4  | `testcases-review`     | Review of the materialized CODEMANIFESTs: semantic REQ coverage, step-sentence quality, DSL structure — fixes applied with user approval | —                              |
 | 5  | `code-design`          | Design document of web-test materialization (a `goga-design` wrapper)                                          | `design.md`                    |
 | 6  | `design-review`        | Design review extended with web-specific checks (step-sentence mechanics, generating first run, committed cache) | —                              |
@@ -45,7 +45,9 @@ plan → ralphex build → accept**.
 
 ## The testcases mega-stage
 
-Five steps of one session, every intermediate result staying in the dialogue context:
+Seven steps of one session, every intermediate result staying in the dialogue context. The
+stage writes no test code — its only code is the page-object methods of step 4; the
+`test_*.py` files appear at build time:
 
 1. **Intake** — validate `requirements.md` (§2 pages, §3 `REQ-<N>`), load it into the
    context verbatim along with the whole goga context: the `goga-cell` DSL, the Python
@@ -56,14 +58,28 @@ Five steps of one session, every intermediate result staying in the dialogue con
    `.goga/usages/cooks/<key>.md`.
 3. **Routines design** — the routines in one pass, without an intermediate case layer:
    name, Purpose, Precondition, Data (parameterization by the linearity criterion), Steps
-   sentences (the future `web.step`/`web.expect`), Use. Every routine is approved by the
+   sentences (the future `page.step`/`page.expect`), Use. Every routine is approved by the
    user (WAIT).
-4. **Cell map** — distribute the ready routines across cells (a variant is proposed;
+4. **Pages** — page-method extraction: a parameter-free step sequence repeated across the
+   routines of one page object (verbatim-identical sentences, no capture markers, no
+   varying literals) becomes a method of the page's module under `pages/`, with its usage
+   file `.goga/usages/cooks/page-<name>.md`; the affected routines get a target sentence
+   carrying a `Use` reference instead of the repeated steps. The methods and the routine
+   edits are approved by the user (WAIT); no candidates is an empty report, not a stop.
+5. **Cell map** — distribute the ready routines across cells (a variant is proposed;
    WAIT).
-5. **Assembly** — assemble the complete CODEMANIFEST of every cell (Header: base block +
+6. **Assembly** — assemble the complete CODEMANIFEST of every cell (Header: base block +
    cell-specific usages; Body: routines; Footer), validate against the DSL before writing,
    write into `tests/web/<cell>/` (existing cells merge, never overwrite), and run the
    gates: `goga lint`, `goga schema tests/`, REQ coverage.
+7. **Rehearse** — every materialized Routine is walked step by step in the live browser
+   (the primary `Data:` variant, the page methods by their sentences, the session attached
+   via the §1 re-exploration command): a step that reads well but cannot be passed is found
+   here, before design, plan, and build pay for generation. Every infeasible step and every
+   expectation mismatch is triaged with the user (WAIT) — the sentence or the expectation is
+   fixed, or the discrepancy is recorded as a service-bug candidate in `bugs.md`; the
+   CODEMANIFESTs and page methods are edited only with approval, and `goga lint` /
+   `goga schema tests/` re-run after the edits.
 
 **REQ policy:** `REQ-<N>` identifiers live in `requirements.md` §3 only; the CODEMANIFESTs
 carry none. Coverage is the session registry (the Coverage section of the routines-design
@@ -78,13 +94,18 @@ Every topic artifact is addressed with `goga history path -f <artifact>` and liv
 `.goga/history/<year>/<topic>/`:
 
 - **requirements.md** — the requirements: environment and the Browser endpoint (§1), the
-  page dossiers (§2 `PAGE-<N>`), functional requirements (§3 `REQ-<N>`), authorization and
-  environment (§4), the usage registry (§8), existing coverage (§9).
+  page dossiers (§2 `PAGE-<N>`, each topic page bound to a page object `page_<name>`),
+  functional requirements (§3 `REQ-<N>`), authorization and environment (§4), the usage
+  registry (§8), existing coverage (§9).
+- **pages/** — the page objects of the topic pages: the module `<name>_page.py` scaffolded
+  at the requirements stage (the fixture `page_<name>`, the class `<Name>Page`), the methods
+  added at the testcases stage, the shared step cache `pages/.cache/<page>/<method>/`
+  (committed), and the usage files `.goga/usages/cooks/page-<name>.md`.
 - **design.md** — the design of test materialization from the web cells' CODEMANIFESTs.
 - **plan.md** — the ralphex plan with executable run checkboxes in every generating task.
 - **bugs.md** — service bug records found at acceptance.
 - **tests/web/<cell>/** — the materialized cells: `CODEMANIFEST`, `test_<name>.py`, and the
-  step cache `test_<name>/` (committed).
+  step cache `.cache/test_<name>/<test_name>/` (committed).
 
 ## Status model
 
@@ -134,16 +155,26 @@ only the login mechanism and the credentials source (env names).
 Every user-request ↔ observation discrepancy becomes a separate question to the user
 before the requirements are fixed.
 
+The stage closes by binding the pages: every confirmed topic page gets a page object — its
+path relative to `site.base_url` taken from the dossier's final URL, the page name agreed
+with you (WAIT), the module scaffolded with `goga tool pybuggy page generate`
+(`pages/<…>_page.py`: the fixture `page_<name>`, the class `<Name>Page` — see
+[page generate](../cli/page-generate.md)). A page object is the only way to navigate to a
+page of the site under test; external pages and query-parameter addresses never become page
+objects — their navigation stays a step sentence carrying the full URL.
+
 ## Step generation
 
 The pipeline's core mechanic. Step sentences from Routine annotations materialize into
-`test_*.py` as `web.step(...)` / `web.expect(...)`:
+`test_*.py` through the activated page's surface as `page.step(...)` / `page.expect(...)`
+(the navigation sentence — as the activation `with page_<name>() as page:`):
 
 - the **first** run of a test — at the ralphex-build stage, through the plan's task
   checkboxes — generates every sentence's Playwright code via an LLM (the provider and
   model come from `.goga/tools/pybuggy/web.yml`) and writes the step cache into
-  `tests/web/<cell>/test_<name>/`; the cache is **committed** to the repository together
-  with the test (the commit-changes stage);
+  `tests/web/<cell>/.cache/test_<name>/<test_name>/` (a page-method sentence — the shared
+  cache `pages/.cache/<page>/<method>/`); the cache is **committed** to the repository
+  together with the test (the commit-changes stage);
 - the first run must go **without** `--strict-mode` — the strict mode makes no LLM calls,
   and a new step fails there with a cache miss;
 - repeated runs and CI go with `--strict-mode`: replay from the cache, zero LLM calls;
@@ -152,8 +183,14 @@ The pipeline's core mechanic. Step sentences from Routine annotations materializ
 - the cache is never edited by hand — to regenerate a step, delete its cache file, and the
   next non-strict run recreates it.
 
-Steps carry the **full URLs** of the recorded environment (no base_url templating): an
-environment switch means new step sentences. **Secrets are forbidden in sentences** — the
+Page addressing: a page of the site under test opens through its page object — the
+activation call `page_<name>()` is one step sentence whose URL the runtime composes from
+`site.base_url` and the page path, so the sentences name the page, never its address. An
+environment switch is therefore a change of the directive plus one run without
+`--strict-mode` (the navigation cache regenerates), not a change of the sentences; only
+literal URLs kept in sentences (external pages, URL expectations) are revised by hand. A
+sentence carries a full URL for an external page (a foreign origin) or a query-parameter
+address only. **Secrets are forbidden in sentences** — the
 whole sentence reaches the provider prompt and the repository; login is described
 behaviorally ("Log in as the test user `<role>`"), values come from env/usage files.
 
@@ -162,7 +199,9 @@ behaviorally ("Log in as the test user `<role>`"), values come from env/usage fi
 The pipeline's preconditions:
 
 - the web kind initialized: `.goga/tools/pybuggy/web.yml` exists — `goga tool pybuggy
-  init` with kind `web` or `both` (see [Web / Configuration](../web/configuration.md));
+  init` with kind `web` or `both` (see [Web / Configuration](../web/configuration.md)) —
+  and its `site.base_url` is set: the page objects of the requirements stage compose their
+  URLs from the directive, and the stage stops without it;
 - an external browser: the endpoint comes from the config (`browser.endpoint`) or the
   intake; a host browser runs with remote debugging (Chrome, for example:
   `--remote-debugging-port=9222 --user-data-dir=<dir>`). Browser binaries
