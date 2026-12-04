@@ -8,9 +8,10 @@ changes what you ask for. The run may start on red tests (the UI changed and the
 stale — a typical reason to patch); every such test is pinned in a baseline and surfaced to
 you, never masked.
 
-Each stage is a goga skill (`goga-tool-pybuggy-web-patch-*`); the stages exchange only the
-topic's artifacts. Every stage is a *communication* stage — the plan, the applied changes, and
-the acceptance report are shown to you in full and approved before the pipeline moves on.
+Every stage but the commit is a goga skill (`goga-tool-pybuggy-web-patch-*`); the stages
+exchange only the topic's artifacts. Every stage is a *communication* stage — the plan, the
+applied changes, and the acceptance report are shown to you in full and approved before the
+pipeline moves on.
 
 ```bash
 goga pipeline pybuggy:web.patch
@@ -37,10 +38,12 @@ The stage is read-only over the tree — nothing is edited until the plan is app
 
 - **Intake** reads the request, creates the topic (`goga history ensure`), and fixes the run
   environment: `site.base_url` and the LLM facts verbatim from `.goga/tools/pybuggy/web.yml`,
-  the base_url render arguments (only for a Jinja2 template), and the **browser endpoint** for
+  the base_url render arguments (only for a Jinja2 template), the **browser endpoint** for
   the live check and the runs ("from the config" or an address you enter — the same browser as
-  [`web.automate`](web-automate.md#page-exploration) uses). When the topic already carries a
-  `requirements.md` from an automate run, its §1 environment is reused after one confirmation.
+  [`web.automate`](web-automate.md#page-exploration) uses), and the site's authorization
+  mechanism when the changes have a UI surface (its credential *source* only — secret values
+  are never requested and never recorded). When the topic already carries a `requirements.md`
+  from an automate run, its §1 environment is reused after one confirmation.
 - **Correlate** resolves every target you named against the disk — the Routine in its cell's
   CODEMANIFEST, the `test_*.py`, the page-object module and method, the usage file, the
   sentence — and drafts the change list `CH-<N>`: the kind (sentences, prompt, data, signature,
@@ -48,10 +51,10 @@ The stage is read-only over the tree — nothing is edited until the plan is app
   regeneration), the exact «was → became», and the **cache impact** (which step-cache files
   become stale and who replays them). The affected-test set is built from actual calls on disk:
   the changed tests plus every test that calls a changed page method, uses a changed fixture,
-  lives in a cell whose Header changed, or replays a stale cache. Discrepancies between the
-  request and the tree are listed (a target that does not resolve, a request contradicting the
-  annotation, a shared page method with a wide blast radius); the blocking ones are asked
-  right here.
+  lives in a cell whose Header changed, depends on a changed usage, or replays a stale cache.
+  Discrepancies between the request and the tree are listed (a target that does not resolve, a
+  request contradicting the annotation, a shared page method with a wide blast radius); the
+  blocking ones are asked right here.
 - **Baseline**: the affected tests run once **before any change** with the same strict command
   the acceptance will use (`patch-baseline-log.txt`). A red baseline is not a gate — it
   records which tests were already red so the acceptance can tell them apart from patch-caused
@@ -62,8 +65,11 @@ The stage is read-only over the tree — nothing is edited until the plan is app
   attach command), the touched pages' elements by visible name, states and transient timings,
   and a **walk of every changed or new sentence** (actions executed, expectations compared
   verbatim). An infeasible or mismatching sentence is triaged with you while the session is
-  open and corrected **in the plan draft**; changes without a UI surface (a usage file, a
-  marker, a deletion) skip the check with a recorded decision.
+  open: the sentence or the expectation is corrected **in the plan draft**, the change is
+  excluded, or — when the request is right and the page behaves differently — a service bug
+  candidate is recorded in `bugs.md` and the sentence stays in the plan as a contract. Changes
+  without a UI surface (a usage file, a marker, a deletion) skip the check with a recorded
+  decision.
 - **Report** assembles `patch-plan.md` — the request, the environment verbatim, the changes
   with their final «was → became», the affected tests with their baseline colors, the UI
   findings, every discrepancy with your decision, and the build order — validates it against
@@ -151,7 +157,7 @@ patch-apply.md          # the applied changes: manifests half, tests half (two r
 patch-runs-log.txt      # the generation and repeat runs of apply
 patch-accept.md         # the acceptance report with the verdict and the commit decision
 patch-accept-log.txt    # the strict run of the acceptance scope
-bugs.md                 # service bugs triaged at acceptance (shared with the other lines)
+bugs.md                 # service bug candidates from the live UI check, records from the acceptance (shared)
 playwright/             # session artifacts of the live UI check (screenshots/traces)
 ```
 
@@ -185,6 +191,8 @@ skill of its own.
 - [Web / Overview](../web/index.md) — the `web` fixture, step sentences, the cache, run modes.
 - [`web.automate`](web-automate.md) — writes the tests this line changes; its `requirements.md`
   is reused for the environment and the page dossiers when present in the topic.
+- [`web.fix`](web-fix.md) — repairs what broke; patch changes what you ask for — the boundary
+  is drawn by intent, not by test color.
 - [Workflows](workflows.md) — adjusting the pipeline with a `.goga/workflows/pybuggy:web.patch.yml`
   file.
 - The `api.*` line ([api.automate](api-automate.md), [api.fix](api-fix.md),
