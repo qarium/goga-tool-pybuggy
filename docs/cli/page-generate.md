@@ -69,7 +69,9 @@ The fixture requests the `web` runtime and builds the page; the activation call 
 The generated subclass is the working form of a page object — it **inherits `BasePage`** and is
 the place to **encapsulate the page's logic as methods** (closing a cookie banner, a form flow)
 added by hand: a method runs its steps through the proxied surface (`self.step`,
-`self()` to re-open), so the test reads as domain actions. See
+`self()` to re-open), so the test reads as domain actions. The steps of one work context go
+into a group — `with self.group("…") as g:` with `g.step` / `g.expect` (a `self.step` written
+inside the block stays outside the group). See
 [Web — Overview](../web/index.md#tested-site-pages-basepage).
 
 ## `--force` semantics

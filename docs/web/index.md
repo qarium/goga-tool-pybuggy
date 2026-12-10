@@ -66,7 +66,7 @@ def test_duckduckgo_search(web):
   budget ends.
 - Both take the keyword-only `tries` / `delay` / `vars` parameters — repeats, a pre-step
   pause, and call-local inputs (see [Step parameters](steps.md#step-parameters)).
-- `web.group(sentence)` — the block for the steps of one work context: group as much as
+- `web.group(prompt)` — the block for the steps of one work context: group as much as
   possible, checks included; the group renders as one Allure group (see
   [Groups](steps.md#groups)).
 - `web.run_on_page(action)` — the escape hatch: run a callable receiving the raw
@@ -108,7 +108,6 @@ from goga_tool_pybuggy.web import BasePage
 class LoginPage(BasePage):
     def dismiss_cookie_banner(self) -> None:
         """Dismiss the cookie banner that covers the form on every visit."""
-        self()
         with self.group("Dismiss the cookie banner") as g:
             g.step("Close the cookie banner")
             g.expect("The cookie banner is gone")
@@ -135,6 +134,13 @@ def test_login_form(page_login):
   pattern of the api kind's `Endpoint`; `with page_login() as page:` scopes the work on the
   opened page under a short local name — the exit closes nothing (the `web` fixture owns the
   runtime lifecycle) and never suppresses.
+- **Activation first, method calls second.** The test's fixture parameter is the page object
+  itself, and the activation is what opens the page: the activation call (`page_login()`,
+  normally as `with page_login() as page:`) precedes every `page.<method>()`. A method call
+  never navigates — the runtime holds one page per test, so without the activation the
+  method's sentences execute on whatever page is currently open (and before any step there is
+  no page at all): navigation belongs to the activation and to navigation sentences, never to
+  a scenario method.
 - **The step surface is proxied onto the page** — `page.step` / `page.expect` / `page.group`
   without the `.web` hop; the runtime stays public for everything else
   (`page.web.run_on_page`). step/expect/group are reserved names, never redefined by a

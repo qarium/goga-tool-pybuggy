@@ -72,7 +72,10 @@ endpoint's `diff` verdict by construction.
 
 - The config is loaded from the fixed path `.goga/tools/pybuggy/api.yml`.
 - The command is read-only — it does not modify specs, the config, or artifacts. The artifact tree
-  is read only in the status mode; the plain mode touches no artifact file.
+  is read only in the status mode, under `api/<spec>/` — where `<spec>` is the config spec name
+  sanitized exactly as [generate](generate.md#artifact-tree) derives it (a spec named
+  `some-spec` is read at `api/some_spec/`; the `--spec` filter keeps the raw spec name); the
+  plain mode touches no artifact file.
 - Removed-side discovery scans the whole `api/<spec>/` tree of each listed spec in every status-mode
   run — it is not narrowed by `--spec` beyond the spec selection itself, and skips `__pycache__` and
   hidden directories.

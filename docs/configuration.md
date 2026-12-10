@@ -116,7 +116,9 @@ specs:
       ref: main                                      # optional; None → default branch
 ```
 
-- The dict key (`shop`) is the spec name used by output and the `--spec` filters.
+- The dict key (`shop`) is the spec name used by output and the `--spec` filters. The key is
+  free-form: the commands that write or read artifacts derive a Python-identifier directory
+  segment from it (`some-spec` → `some_spec` — see [generate](cli/generate.md#artifact-tree)).
 - `type` is declarative — parsing auto-detects the actual version.
 - A spec without `git` is local-only: `pull` skips it, the other commands read
   `location` directly.

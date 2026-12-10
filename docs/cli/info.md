@@ -4,7 +4,7 @@ Prints endpoint details as JSON — by endpoint id (one or more).
 
 ```bash
 goga tool pybuggy endpoint info clients_startup_get                   # one id, search across all specs
-goga tool pybuggy endpoint info -s client clients_startup_get         # within a single spec
+goga tool pybuggy endpoint info --spec client clients_startup_get     # within a single spec
 goga tool pybuggy endpoint info clients_startup_get health_get        # several ids
 goga tool pybuggy endpoint info                                       # all endpoints of the selected specs
 ```
@@ -14,7 +14,7 @@ goga tool pybuggy endpoint info                                       # all endp
 | Element | Meaning |
 |---------|---------|
 | `endpoint-ids` (positional, variadic) | Restrict the output to endpoints with these ids (`clients_startup_get`-style) |
-| `-s/--spec <name>` | Restrict the search to a single spec |
+| `--spec <name>` | Restrict the search to a single spec |
 
 Filtering semantics:
 
@@ -48,6 +48,7 @@ per-endpoint `meta.json` written by [generate](generate.md).
 ## Preconditions
 
 - Spec files must reside at `location` (after [pull](pull.md) or placed manually).
+- The config is valid and resides at the fixed path `.goga/tools/pybuggy/api.yml`.
 - Endpoint ids are built from the method and path — `POST /v1/API/{name}` becomes
   `v1_api_name_post`; the same id is used by [generate](generate.md) for fixture and
   directory names.

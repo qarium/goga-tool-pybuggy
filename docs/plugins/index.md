@@ -93,10 +93,13 @@ pytest's standard `fixture 'web' not found`.
       return Endpoint(api, "/orders", method="GET")
   ```
 
-- **Recursive generated-fixture loading** — `install()` defaults
-  `loaders` to `[PackageLoader("api", required=False)]`, so every generated
-  `api/<spec>/<id>/api.py` module is discovered and loaded through the recursive
-  `pytest_plugins` list, out of the box.
+- **Recursive generated-fixture loading** — with no explicit `loaders`, the api plugin adds
+  `PackageLoader("api", required=False)` itself (every generated
+  `api/<spec>/<id>/api.py` module) and the web plugin mirrors it with
+  `PackageLoader("pages", required=False)` (every `page generate` page-object module
+  under `pages/`), so both fixture trees are discovered and loaded through the recursive
+  `pytest_plugins` list, out of the box. The sandbox plugin carries no default package — its
+  discovery runs only over the explicit loaders plus its document's `loader` section.
 
 ## Overriding discovery
 

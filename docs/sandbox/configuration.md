@@ -80,7 +80,11 @@ data:                               # startup data, applied before the instance 
 ```
 
 A mistyped top-level key fails the load with a hint toward the intended one — `service`
-suggests `instance`, `instances` suggests `services`.
+suggests `instance`, `instances` suggests `services`; any other unknown key fails as unknown.
+One foreign key is tolerated: a `loader` section names the external fixture packages and
+modules the pytest plugins wire into the run at install time — the sandbox validator never
+interprets it (the model validates `instance`, `services`, and `data` only; see
+[Plugin — loaders](../plugins/loaders.md)).
 
 ## instance
 

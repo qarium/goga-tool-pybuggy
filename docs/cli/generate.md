@@ -147,6 +147,6 @@ def post_clients_calls_orderid_status(api: Api) -> Endpoint:
 ## Preconditions
 
 - Spec files must be present in `location` (after [pull](pull.md) or placed manually).
-- The config must be valid and reside at the fixed path.
+- The config must be valid and reside at the fixed path `.goga/tools/pybuggy/api.yml`.
 - Artifacts are written to the current working directory.
 - `ruff` is installed (on `PATH` or in the running interpreter's venv) — `api.py` generation requires it.
