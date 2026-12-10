@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-web-automate-testcases-review
-description: Verification of the materialized web cells `tests/web/<cell>/CODEMANIFEST` — semantic REQ coverage (REQ ids are not stored in the manifests; the review re-derives coverage from requirements §3 against Routine Purpose/Steps), step-sentence quality (one action, unambiguous target by visible name — no locators/selectors/testids, site pages addressed as paths relative to the base URL with external pages by full URLs, concrete expectations, no secrets, the group criterion), parameterization linearity, DSL structure and usage resolution — fixes the manifests with user approval
+description: Verification of the materialized web cells `tests/web/<cell>/CODEMANIFEST` — semantic REQ coverage (REQ ids are not stored in the manifests; the review re-derives coverage from requirements §3 against Routine Purpose/Steps), step-sentence quality (one action, unambiguous target by visible name — no locators/selectors/testids, site pages addressed as paths relative to the base URL with external pages by full URLs, concrete expectations, no secrets, the steps grouped by work context), parameterization linearity, DSL structure and usage resolution — fixes the manifests with user approval
 ---
 
 # Pybuggy Web Topic Testcases — Review
@@ -117,11 +117,13 @@ For each CODEMANIFEST:
 
 ### Phase 4. Step Sentence Quality (executable without guessing)
 
-For each routine — every `Steps:` item (and the `Data:` values):
+For each routine — every step sentence, top-level and nested in a group (and the `Data:` values):
 
-1. **One action per sentence**, with the target and the action named ("Open the `/login` page", "Click
-   the 'Sign in' button"). Combined ones ("open and fill in", "fill in and submit" without group
-   grounds) — **High**.
+1. **One action per step sentence**, with the target and the action named ("Open the `/login` page", "Click
+   the 'Sign in' button") — for a top-level sentence and a nested item of a group alike; a group item
+   itself is not a step sentence — it names the context and the goal. Combined ones ("open and fill in",
+   "fill in and submit" as one sentence) — **High** (fix — a group item with one action per nested item,
+   or separate sentences).
 2. **The target is unambiguous** for on-page lookup: the element's visible name, text, URL. "The
    needed button", "the corresponding field", "correct data", "the form" without saying which —
    **High** (the LLM will not find the element reliably). A locator/selector/testid (CSS, XPath,
@@ -131,7 +133,8 @@ For each routine — every `Steps:` item (and the `Data:` values):
    §2 pages); an external page — the full URL of a foreign origin marked "external". Addressing
    outside the Base URL model (a bare host without a scheme, a path not from §2, a foreign domain
    without the mark) — **High**.
-4. **Expectations are separate verification sentences** (a future `page.expect`) and concrete:
+4. **Expectations are separate verification sentences** (a future `page.expect` at the top level,
+   `g.expect` inside a group) and concrete:
    verbatim text in quotes / an address (a path relative to the Base URL or a full URL) / an
    observable state.
    "The results are displayed correctly" — **High**;
@@ -152,10 +155,19 @@ For each routine — every `Steps:` item (and the `Data:` values):
 5. **Secrets** in sentences/`Data:`/`Prompt:` — **Critical**; login is described behaviorally
    ("Perform login as test user `<role>`", values from an env/usage file) — a violation is
    **Critical**.
-6. **Groups** (mini-scenario sentences): only closely related actions that **together change the
-   state of the page/widget** (fill in and submit a form, perform login, drive a dialog to its
-   result); the group sentence names the state being reached; independent actions grouped —
-   **Medium/High**; the state not named in the group's prompt — **Medium**.
+6. **Groups** (group items): the steps are grouped **as much as possible by work context** —
+   a sequence working with one context (a widget, a dialog, a form, an entity), checks included,
+   is one group item with nested items; there is no step-count limit.
+    - a multi-step sequence of one context left as separate top-level sentences — **High** (fix —
+      wrap it into a group item with nested items);
+    - a group item without nested items — **High** (nothing to execute: fix — itemize its steps,
+      or turn it back into a sentence);
+    - nested items of different contexts inside one group — **Medium/High** (fix — split the
+      group by context or move the sentences out);
+    - the group item does not name its context and goal — **Medium**;
+    - a goal sentence with a method reference placed among nested items, or a group inside a
+      group — **Medium** (a page-object method call is not a group member; groups do not nest —
+      fix — move the goal sentence to the top level / flatten).
 7. **Parameterization is linear**: variants in `Data:` (and in `Steps:`) differ only in values;
    the steps and checks are shared across all variants. A variant requiring a unique step/check —
    **High** (a linear test is impossible: logic in the body = excessive parameterization).
@@ -177,7 +189,7 @@ For each routine — every `Steps:` item (and the `Data:` values):
    with its module/purpose); a bullet for a foreign fixture, a fixture without a bullet, or
    a bullet for a fixture outside the signature — **High**; preconditions
    are behavioral; for a page gated by the §4 auth — login in the preconditions or as a group
-   sentence — its absence is **High**.
+   item — its absence is **High**.
 2. **Data:** — the test's internal data: captures, parameterization variants, and **values that
    the test itself sets** (fills in/selects/arranges through preparation) — declared here even
    as the single variant, and they flow into the steps and checks; a test-set value living only
@@ -270,7 +282,8 @@ Before finishing, check:
    no locators/selectors/testids, the topic's pages addressed by paths relative to the Base URL
    (external ones by full URL),
    concrete separate expectations (only what the test set — from `Data:`/a capture/the
-   operation's result), secrets, the group criterion, parameterization linearity, captures)?
+   operation's result), secrets, grouping by work context (every multi-step sequence of one
+   context is a group item with nested items), parameterization linearity, captures)?
 6. Has routine assembly been checked (signatures and bullets — page fixtures only, auth
    preconditions, `Prompt:` appropriateness, `Use …`,
    Purpose↔Steps) and the cells (the merge preserved existing routines, collisions)?

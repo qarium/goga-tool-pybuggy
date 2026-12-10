@@ -58,7 +58,8 @@ stage writes no test code — its only code is the page-object methods of step 4
    `.goga/usages/cooks/<key>.md`.
 3. **Routines design** — the routines in one pass, without an intermediate case layer:
    name, Purpose, Precondition, Data (parameterization by the linearity criterion), Steps
-   sentences (the future `page.step`/`page.expect`), Use. Every routine is approved by the
+   sentences (the future `page.step`/`page.expect`, gathered by work context into
+   `page.group` blocks), Use. Every routine is approved by the
    user (WAIT).
 4. **Pages** — page-method extraction: a parameter-free step sequence repeated across the
    routines of one page object (verbatim-identical sentences, no capture markers, no
@@ -167,7 +168,9 @@ objects — their navigation stays a step sentence carrying the full URL.
 
 The pipeline's core mechanic. Step sentences from Routine annotations materialize into
 `test_*.py` through the activated page's surface as `page.step(...)` / `page.expect(...)`
-(the navigation sentence — as the activation `with page_<name>() as page:`):
+(the navigation sentence — as the activation `with page_<name>() as page:`); a group item —
+the steps of one work context listed under one sentence — as `with page.group(...) as g:`
+with the nested items as `g.step(...)` / `g.expect(...)`:
 
 - the **first** run of a test — at the ralphex-build stage, through the plan's task
   checkboxes — generates every sentence's Playwright code via an LLM (the provider and

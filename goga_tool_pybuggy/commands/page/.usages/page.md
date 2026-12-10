@@ -83,13 +83,14 @@ cart — added by hand next to the generated skeleton:
 class LoginPage(BasePage):
     def dismiss_cookie_banner(self) -> None:
         self()
-        with self.group("Dismiss the cookie banner"):
-            self.step("Close the cookie banner")
-
-        self.expect("The cookie banner is gone")
+        with self.group("Dismiss the cookie banner") as g:
+            g.step("Close the cookie banner")
+            g.expect("The cookie banner is gone")
 ```
 
-A method runs its steps through the proxied surface (`self.step`, `self()` to re-open) — the
+A method runs its steps through the proxied surface (`self.step`, `self()` to re-open); the
+steps of one work context go into a group — `with self.group("…") as g:` with `g.step` /
+`g.expect` (a `self.step` written inside the block stays outside the group). The
 test reads as domain actions, the sentences live next to their page (see the pybuggy-web
 usage). Everything a method renders into a sentence reaches the LLM prompt and the committed
 cache — no secrets in step sentences.

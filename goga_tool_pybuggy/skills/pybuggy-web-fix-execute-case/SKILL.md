@@ -19,7 +19,8 @@ according to the changes specified in the plan task.
     1. **Routine**: rewrite the affected sections of the annotation to match the current contract (the explore
        observations of the analysis, the usage `page-<name>.md`); the structure rules are the same as for
        drift tasks: Purpose → `Precondition:` → (`Data:`) → (`Prompt:`) → `Steps:` → (`Use …`), a blank
-       line between sections; one action per sentence; addressing by visible names.
+       line between sections; one action per sentence; addressing by visible names; the steps of
+       one work context go into one group item with nested items, checks inside.
     2. **Test**: update `test_<name>.py` according to the corrected annotation — literals verbatim, glue,
        materialization.
     3. **Cache**: delete the cache files of the changed sentences (keyed by `STEP_TEXT`; parameterized

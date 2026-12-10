@@ -45,8 +45,9 @@ package contains a pytest plugin and a CLI.
   `.goga/tools/pybuggy/web.yml` provides the `web` pytest fixture; each
   `web.step("Open https://…")` sentence becomes Playwright code through an LLM once,
   is cached next to the test, and replays LLM-free (`--strict-mode` for CI);
-  `web.expect(...)` polls assertions, `web.group(...)` frames mini-scenarios, and
-  Allure reports steps, groups, and failure screenshots (see [Web](web/index.md)).
+  `web.expect(...)` polls assertions, `web.group(...)` gathers the steps of one work
+  context, and Allure reports steps, groups, and failure screenshots (see
+  [Web](web/index.md)).
 
 ## Quickstart
 

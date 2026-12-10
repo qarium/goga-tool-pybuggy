@@ -17,7 +17,9 @@ and the changes specified in the plan task.
    previous attempt's failure reason and what has already been done.
 2. Apply the changes to `test_<name>.py` as defined by the task:
     - sentence literals — verbatim from the annotation's `Steps:`;
-    - glue: fixtures in the signature, order, `vars=`, page-fixture activation blocks;
+    - glue: fixtures in the signature, order, `vars=`, page-fixture activation blocks, group
+      blocks (a group item — `with page.group(…) as g:` with its nested items as `g.step` /
+      `g.expect`);
     - imports (including `from goga_tool_pybuggy import generation_prompt`);
     - materialization: `Prompt:` ↔ `@generation_prompt` by text and order;
     - the body is linear; no `pytest.skip`/skip markers/`xfail`.

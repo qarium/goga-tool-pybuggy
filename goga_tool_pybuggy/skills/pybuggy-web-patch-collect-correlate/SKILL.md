@@ -94,7 +94,9 @@ For each requested change — one `CH-<N>` record:
 Every annotation in the "after" must keep the strict cookbook structure: Purpose →
 `Precondition:` → (`Data:`) → (`Prompt:`) → `Steps:` → (`Use …`), an empty line between
 sections; sentences — one action each, addressed by visible names, without locators or
-secrets.
+secrets. The steps are grouped by work context as much as possible: the steps the patch adds or
+changes go into the group of their context (or form a new group item with nested items, checks
+inside); the grouping of steps the patch does not touch is not revised.
 
 ### Step 4. Build the set of affected tests
 

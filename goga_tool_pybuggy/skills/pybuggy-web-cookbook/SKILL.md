@@ -11,7 +11,7 @@ This document defines the principles for applying the `goga-cell` DSL to design 
 cells. The document adapts `goga-cookbook` and keeps only the parts relevant to web tests: each
 test is a `Routine` that carries the base `Usages`/`Annotations` from the project configuration;
 test steps are natural-language sentences that materialize through the page fixture surface
-(`page.step(...)`/`page.expect(...)`).
+(`page.step(...)`/`page.expect(...)`, gathered by work context into `page.group(...)` blocks).
 
 Other skills invoke this skill to load the web test cell design context.
 
@@ -101,10 +101,12 @@ Usages:
     - the affected routine collapses the sequence into a single goal sentence and references the
       method: `` Use `page-login` for closing the cookie banner — the `dismiss_cookie_banner` method ``;
     - the call protocol: the method is declared on the `BasePage` subclass (no parameters beyond
-      `self`, sentences via `self.step` / `self.expect` / `with self.group(...)`) and is called
+      `self`, sentences via `self.step` / `self.expect` / `with self.group(...) as g:` with
+      `g.step` / `g.expect`) and is called
       from the test **on the activated page** — the routine's navigation sentence materializes as
       the activation `page_<name>()` (`with page_<name>() as page:`), the `page.<method>()` calls
-      follow inside the block; a method call never opens the page by itself;
+      follow inside the block; a method call never opens the page by itself and is never a group
+      member — it stays outside group blocks;
     - connect it in the cell's Header the standard way (key + the line ``Use `<key>` for …``).
 
 ### Body — Routine
@@ -186,16 +188,25 @@ verbatim. Omit the section when there are no quirks; secrets in bullets are forb
 lands in the LLM provider's prompt and in the repository).
 
 **5. `Steps:` — numbered test steps.** Steps come from the test case (Action / Data / Expected).
-Each `Steps:` item materializes into **exactly one step sentence**:
-an action → `page.step("<sentence>")`, a check → `page.expect("<sentence>")`,
-a mini-scenario of several tightly coupled steps → `with page.group("<achieved state>"):`
-(through the surface of the activated page). Logic, not code —
-express steps in plain language (one action per sentence; name the target and the action),
-without pytest/playwright code. A numbered list (`1. `).
+A numbered list (`1. `) of two kinds of items, both running through the surface of the activated
+page:
+
+- a **sentence** materializes into exactly one step sentence:
+  an action → `page.step("<sentence>")`, a check → `page.expect("<sentence>")`;
+- a **group item** — a sentence naming the work context and its goal, closed with a colon, with
+  a nested list of the group's sentences — materializes into `with page.group("<group item>") as
+  g:` (the closing colon is list punctuation — it stays out of the prompt), where every
+  nested item becomes exactly one sentence inside the block:
+  an action → `g.step("<nested item>")`, a check → `g.expect("<nested item>")`.
+
+Logic, not code — express steps in plain language (one action per sentence; name the target and
+the action), without pytest/playwright code.
 
 Step sentence rules (from `pybuggy-web`):
 
-- one step = one action; the sentence names the target and the action ("Open the `/login` page",
+- one step = one action — for top-level sentences and nested items of a group alike (a group
+  item itself is not a step: it names the context and the goal); the sentence names the target
+  and the action ("Open the `/login` page",
   "Fill the “Email” field with the value …", "Click the “Log in” button"); name the target by its
   visible name/text — locators, selectors, and testids are forbidden in sentences;
 - express navigation to a page of the site under test as a sentence with a path ("Open the
@@ -206,17 +217,26 @@ Step sentence rules (from `pybuggy-web`):
   as a `page_<name>.<method>()` call **on the page the navigation step already activated** (inside
   the `with page_<name>() as page:` block) — a method call never opens the page, the sentences of
   the method run against the page currently open;
-- a group (`page.group`) is a mini-scenario of 2–3 tightly coupled actions that **together change
-  the state of the page or widget** (fill and submit a form, log in, drive a dialog to its
-  result): the group sentence names the achieved state; the actions inside it carry no individual
-  meaning — the group heals next to the earliest affected step; never merge independent actions
-  into groups;
+- group the steps **as much as possible by work context**: every sequence that works with one
+  context — a widget, a dialog, a form, an entity — is one group item: opening the widget,
+  working inside it, saving, and the check that the result is displayed all go into it. There
+  is no limit on the number of nested items, and the final check of a context stays inside the
+  group it confirms. The group item names the context and the goal; nested items are
+  sentences only — groups do not nest;
+    - outside groups stay only what belongs to no multi-step context: the navigation item, a
+      goal sentence with a method reference (a page-object method call is not a group member),
+      and a sentence that stands alone;
+    - a sentence is a group member only when it goes through the group object — in the test a
+      `page.step` written inside the block instead of `g.step` stays outside the group;
+    - a group heals as a unit: a failed step is diagnosed against the whole group and the
+      affected steps regenerate forward — fix a failed step next to the earliest affected one;
 - the address of a page under test is a path relative to base_url (`/catalog`, as in §2 of the
   requirements); a full URL is for external pages (foreign origin) and addresses outside the site
   only; switching environments means changing `site.base_url` in web.yml (+ one run without
   `--strict-mode`); step sentences do not change;
-- write expectations as separate `page.expect` sentences ("The page displays the text …",
-  "The URL became `/orders`"); **exception — transient elements**: a toast/banner that
+- write expectations as separate sentences ("The page displays the text …",
+  "The URL became `/orders`") — at the top level as `page.expect`, inside a group as
+  `g.expect`; **exception — transient elements**: a toast/banner that
   appears from an action and disappears on its own within seconds (timing from §2 of the
   requirements) is checked (and read — the `{% var %}` capture) **inside the trigger sentence**:
   "Click the “Save” button — a “Changes saved” toast appears in the top left corner". The LLM
@@ -283,17 +303,20 @@ Example:
     - The catalog is available without authorization.
 
     Data:
-    - Search query: "laptop" — the single variant; entered by step 2, expected by steps 4–5.
+    - Search query: "laptop" — the single variant; entered by the first nested item of step 2,
+      expected by its last two nested items.
 
     Steps:
     1. Open the catalog page `/catalog`.
-    2. Fill the "Search" field with the value "laptop".
-    3. Click the "Find" button.
-    4. The results page displays at least one product with the text "laptop".
-    5. The results page URL is /catalog?q=laptop.
+    2. Search the catalog for "laptop":
+       - Fill the "Search" field with the value "laptop".
+       - Click the "Find" button.
+       - The results page displays at least one product with the text "laptop".
+       - The results page URL is /catalog?q=laptop.
 
     Use <usages> specific to the Routine
 ```
 
-Here steps 1–3 materialize as `page.step(...)` (step 1 — activation
-`with page_catalog() as page:`), steps 4–5 — as `page.expect(...)`.
+Here step 1 materializes as the activation `with page_catalog() as page:` (one `page.step`),
+step 2 — as `with page.group('Search the catalog for "laptop"') as g:` with its nested items
+as `g.step(…)` / `g.step(…)` / `g.expect(…)` / `g.expect(…)`.

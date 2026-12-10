@@ -117,8 +117,9 @@ For each page of a failed test with a UI surface:
 
 ### Step 4. Walk the sentences of the failed step
 
-For each failure with a UI surface — the Routine's sentences in `Steps:` order up to and including the
-failed one (and the next expect-sentence when the failure is on an action):
+For each failure with a UI surface — the Routine's step sentences in `Steps:` order (a group item —
+by its nested items) up to and including the failed one (and the next expect-sentence when the
+failure is on an action):
 
 1. **Reset**: the precondition state (authentication per Auth; navigation to the page), so the walk
    starts from the same state as the test.

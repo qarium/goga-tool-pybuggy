@@ -20,7 +20,8 @@ following the steps that the plan task defines.
        and to the string literal in `test_*.py`; a page-method suggestion — additionally to `pages/**`
        and the usage `page-<name>.md`. The annotation structure follows the cookbook: Purpose →
        `Precondition:` → (`Data:`) → (`Prompt:`) → `Steps:` → (`Use …`), a blank line between sections; one
-       action per suggestion; address elements by visible names; no locators and no secrets.
+       action per suggestion; address elements by visible names; no locators and no secrets; a
+       suggestion reworded inside its group stays inside it (the grouping by work context is kept).
     2. **Cache**: delete the cache files of the modified suggestions (by `STEP_TEXT`; parameterized
        cases — in all `…/test_<name>[<param_id>]/`; the method — `pages/.cache/<page>/<method>/`).
     3. **Run 1 (generation)** — the command for the environment from the "Run Environment" section of

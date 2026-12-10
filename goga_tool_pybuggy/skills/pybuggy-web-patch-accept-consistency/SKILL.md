@@ -43,8 +43,10 @@ For each CH in the plan:
    verbatim or with an edit registered in the apply report; `code-only` — the manifest does not
    change (marked in the plan); `cache-regen` — the manifest does not change.
 2. **Code half**: every "after" sentence is materialized in `test_*.py` (or in the `pages/**`
-   method) as a string literal — verbatim or with a registered edit; every deleted sentence is
-   absent from both the test and the annotation; every added sentence is present in both.
+   method) as a string literal — verbatim or with a registered edit; a group item — as a
+   `with page.group(…) as g:` block holding the sentences of its nested items, in order (through
+   `g.step` / `g.expect`); every deleted sentence is absent from both the test and the annotation;
+   every added sentence is present in both.
 3. **Registered apply edits** ("before → after" made on the fly) are reconciled with the manifest:
    a wording edit applied in the test must also be applied in the `Steps:` annotation (and in the
    usage, if it is a method sentence). A test with an edit that is not in the manifest is a High

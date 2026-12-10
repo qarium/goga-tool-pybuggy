@@ -60,10 +60,15 @@ Routine (`Steps:`). The build agent may have refined the test (the implementatio
 adapted step wording is an expected outcome of the refinement policy, not a defect by itself —
 classify each divergence:
 
-1. Every `Steps:` item of the annotation is reflected by a sentence (directly or inside a group),
+1. Every step sentence of the annotation — a top-level one and a nested item of a group alike —
+   is reflected by a sentence in the test (directly or inside a group),
    a refined wording of it, or a page-object method call (a goal sentence with the reference
    ``Use `page-<name>` — method``); a navigation item — by the activation `with page_<name>() as
-   page:`. An annotation step with no counterpart at all — **High** (a check was dropped).
+   page:`; a group item — by a `with page.group(…) as g:` block holding the sentences of its
+   nested items, in order. An annotation step with no counterpart at all — **High** (a check was
+   dropped); a group block's sentences written as `page.step` instead of `g.step` — **High** (the
+   sentences silently leave the group); a nested item's sentence placed outside its group block —
+   **Medium**.
 2. **Refinement drift** (was → became): the wording differs from the annotation but the semantics
    are preserved (the same target, the same expectation — adapted to the page) — **Medium**; each
    one goes to the review decision: absorb into the annotation through the user (patch pipeline) /
@@ -71,7 +76,8 @@ classify each divergence:
    check, a different target) — **High**.
 3. Extra sentences with no annotation counterpart — **High**, unless they are the refined form of
    an annotation step (see item 2).
-4. Actions are `page.step`, checks are `page.expect` (mixed up = a finding; the exception is
+4. Actions are `page.step` / `g.step`, checks are `page.expect` / `g.expect` (mixed up = a
+   finding; the exception is
    transient toasts/banners with a lifetime from the §2 details: their acknowledgment lives in
    the trigger action sentence — this is not a mix-up, see the cookbook).
 5. One action per sentence (a combined "open and fill" = a finding).

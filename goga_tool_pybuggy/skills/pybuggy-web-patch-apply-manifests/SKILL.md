@@ -25,8 +25,8 @@ Load the context via the **Skill tool**:
 - **`goga-cell`** — the DSL specification: Header (Imports / Usages / Annotations) → Body →
   Footer, backtick references.
 - **`goga-cell-python`** — Python contract rules (snake_case, `location`).
-- **`goga-tool-pybuggy-web-cookbook`** — web-cell principles (annotation structure, base block,
-  usage wiring, page-object methods).
+- **`goga-tool-pybuggy-web-cookbook`** — web-cell principles (annotation structure with group
+  items, base block, usage wiring, page-object methods).
 - **`goga-tool-pybuggy-web-usage`** — web runtime (page objects, step cache).
 - **`goga-codemanifest-base`** — the base Usages/Annotations block from `.goga/config.yml`.
 
@@ -70,11 +70,14 @@ For each CH (except `code-only` and `cache-regen`), check against `goga-cell` /
    collision is an error (the plan did not account for the file tree) — never a merge.
 6. **Usage files**: a key is wired into the Header only when the file exists or is created by
    this CH; the content of a created file comes from the source recorded in the plan.
-7. **Page objects**: sentences go through `self.step` / `self.expect` / `self.group`;
+7. **Page objects**: sentences go through `self.step` / `self.expect` / `self.group` (the
+   steps of one work context — `with self.group(...) as g:` with `g.step` / `g.expect`);
    `step` / `expect` / `group` are not overridden; the base fixture and `__call__` are left
    untouched; the page address is in the fixture constructor.
-8. **Sentences**: one action per sentence, addressing by visible names (no locators, no
-   testid), no secrets; page paths are relative to base_url; markers verbatim.
+8. **Sentences**: one action per sentence — a top-level one and a nested item of a group
+   alike; a group item carries nested items, checks included, and names its context and goal;
+   addressing by visible names (no locators, no testid), no secrets; page paths are relative to
+   base_url; markers verbatim.
 9. Every named file exists (or is marked "create"); every deletion or rename names its
    target explicitly (a rename lists the old name and the new name).
 

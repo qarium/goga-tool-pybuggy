@@ -366,7 +366,8 @@ Sections 1–6 apply to a web test unchanged (markers, Allure decorators, `conft
 logging, failure capture). What differs:
 
 1. **Step sentences are the call mechanics**: `web.step("…")` acts, `web.expect("…")` checks
-   (polled until it holds), `web.group("…")` frames a mini-scenario — one action per sentence,
+   (polled until it holds), `web.group("…")` gathers the steps of one work context (group as
+   much as possible, checks included) — one action per sentence,
    the target named by its visible text, never by a CSS/XPath selector or a testid
 2. **Page objects navigate**: a page of the site under test opens only through its page object —
    the activation call `page_<name>()` composes the URL from `site.base_url` (`web.yml`) and the

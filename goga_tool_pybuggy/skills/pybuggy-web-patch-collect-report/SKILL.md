@@ -62,7 +62,9 @@ Before saving, each CH is checked (`goga-cell` / `goga-tool-pybuggy-web-cookbook
    `location: test_<name>.py`.
 3. Sentences: one action per sentence, addressing by visible names, page paths — relative to
    base_url, checks — as separate expect-sentences (except transitions — in the trigger
-   sentence), markers `{% var %}` / `{{ }}` / `{{ vars.… }}` — verbatim.
+   sentence), markers `{% var %}` / `{{ }}` / `{{ vars.… }}` — verbatim. The steps the patch adds
+   or changes are grouped by work context (a group item with nested items; checks inside the
+   group); the grouping of untouched steps is not revised.
 4. No secrets; no locators.
 5. The set of affected tests covers the cache impact of each CH (whoever uses the stale cache is
    in the list).

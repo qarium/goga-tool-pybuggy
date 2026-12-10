@@ -58,8 +58,11 @@ Forbidden in page methods:
 
 For each topic page **with a page object** (skip literal-navigation Routines):
 
-1. Collect occurrences: sequences of 1–3 adjacent `Steps:` sentences from the page's
-   Routines, bound to the page's behavior (not to the data of a specific test).
+1. Collect occurrences: sequences of 1–3 adjacent step sentences from the page's Routines,
+   bound to the page's behavior (not to the data of a specific test). A sequence inside a group
+   item is collected only as a whole — all of the group's nested items; a part of a group is
+   not a candidate (a page-object method call is not a group member, so an extraction from
+   inside a group would tear the group apart).
 2. A candidate is a sequence that repeats:
     - in ≥ 2 Routines of the page, **or**
     - in **all** Routines that start on the page (the typical case: a banner that appears on
@@ -87,7 +90,8 @@ For each topic page **with a page object** (skip literal-navigation Routines):
 
 1. **Methods**: append the approved methods to the `pages/<…>_page.py` modules — the method
    body carries the sentences verbatim through the page surface (`self.step` /
-   `self.expect`; a tightly coupled mini-scenario — `with self.group("<target state>"):`).
+   `self.expect`; sentences extracted from a group item — `with self.group("<the group
+   item>") as g:` with `g.step` / `g.expect`).
    Existing methods and the class activation semantics stay unchanged.
 2. **Usage files**: create `.goga/usages/cooks/page-<name>.md` (only non-existing files;
    `<name>` — the page name from §2, kebab-case):
@@ -103,8 +107,10 @@ For each topic page **with a page object** (skip literal-navigation Routines):
       in the file — the coverage registry is session-scoped.
 3. **Routines**: in the affected Routines, replace the repeated sequence with a single goal
    sentence ("Close the cookie banner") and add/extend the `Use …` section:
-   ``Use `page-<name>` for <goal sentence> — method `<method>` ``. Apply only the edits
-   approved in Step 3; keep the rest of the Routine content unchanged.
+   ``Use `page-<name>` for <goal sentence> — method `<method>` ``. The goal sentence lands at
+   the top level of `Steps:` — a page-object method call is not a group member, so a group item
+   whose nested items were extracted is replaced by the goal sentence as a whole. Apply only the
+   edits approved in Step 3; keep the rest of the Routine content unchanged.
 4. Update [ROUTINES_REPORT] (affected Routines only) — cell-map and assembly read it.
 
 ### Step 5. Produce the [PAGE_METHODS_REPORT]

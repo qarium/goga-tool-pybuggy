@@ -21,8 +21,8 @@ Before the review, load the context via the **Skill tool**:
 
 - **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body (Routine) → Footer, backtick
   references.
-- **`goga-tool-pybuggy-web-cookbook`** — the web-cell principles: strict annotation structure, sentence rules, the
-  page-object protocol.
+- **`goga-tool-pybuggy-web-cookbook`** — the web-cell principles: strict annotation structure, sentence rules
+  (grouping by work context), the page-object protocol.
 - **`goga-cell-python`** — the Python contract rules: snake_case, `location`.
 - **`goga-tool-pybuggy-web-usage`** — the web runtime: the step cache (`STEP_TEXT`), run modes.
 

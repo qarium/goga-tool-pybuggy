@@ -44,7 +44,9 @@ Five pieces of evidence, in this order:
     - the step code is readable (`def step(page)`) and syntactically intact;
     - cache orphans: files whose `STEP_TEXT` does not appear in the test or method.
 2. **Test ↔ Routine**: the sentences are materialized in `test_*.py` as string literals, verbatim;
-   the glue is in place (fixtures in the signature, the order, `vars=`, the activation blocks);
+   the glue is in place (fixtures in the signature, the order, `vars=`, the activation blocks, the
+   group blocks — a group item as `with page.group(…) as g:` with its nested items as `g.step` /
+   `g.expect`);
    `Prompt:` ↔ `@generation_prompt` match by text and order.
 3. **Log evidence**: the technical category from the collection report + the full traceback from the log.
 4. **Stability**: re-run the test in isolation with the same command (without strict; the environment — from

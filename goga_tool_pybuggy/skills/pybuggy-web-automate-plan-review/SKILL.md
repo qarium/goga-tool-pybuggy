@@ -100,7 +100,9 @@ CODEMANIFEST consistency). Merge them with the Phase 3 checks.
    Missing instruction — **Critical**; retries without a diagnosis — **High**; any skip/xfail —
    **Critical**; a Task instructing manifest/pages/cache edits — **Critical**.
 8. **Routine → Task:** every CODEMANIFEST Routine is covered by a Task that generates `test_<name>.py`
-   at its `location` (the Task references `location`) — a gap is **High**.
+   at its `location` (the Task references `location`) — a gap is **High**. When the CODEMANIFESTs
+   carry group items, the plan states their materialization (`with page.group(…) as g:` with the
+   nested items as `g.step`/`g.expect`) — absence is **Medium** (the build may flatten the groups).
 9. **Address cross-check:** the topic pages in the Tasks appear as paths relative to base_url;
    cross-check them against requirements §2; Base URL ↔ §1; a full URL of a foreign domain without the
    "external" note, or addressing outside the Base URL model (a bare host without a scheme) — **High**.

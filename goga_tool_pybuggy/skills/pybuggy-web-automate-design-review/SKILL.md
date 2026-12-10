@@ -49,11 +49,15 @@ consistency). Merge them with the Phase 3 checks.
 2. **Routine ↔ test file:** every Routine of every web cell is mapped in the design document
    as generating `test_<name>.py` bound to its `location` — a mismatch is **Critical**.
 3. **Step mechanics:** the design prescribes materializing every item of a `Steps:` annotation
-   into exactly one sentence:
-    - an action → `page.step("…")`;
+   through the activated page's surface:
+    - a sentence: an action → `page.step("…")`;
     - a check → `page.expect("…")`;
-    - a mini-scenario (a set of actions changing the state of the page/widget) →
-      `with page.group("<achieved state>"):`;
+    - a group item (a sentence naming the work context and its goal, with nested items) →
+      `with page.group("<group item>") as g:`, every nested item inside the block — an action →
+      `g.step("…")`, a check → `g.expect("…")`; the steps grouped by work context as much as
+      possible, checks included, with no step-count limit; the block's sentences written as
+      `page.step` instead of `g.step` (they silently leave the group), or a group item flattened
+      into top-level sentences — **High**;
     - variable captures are stated with their markers: `{% var <name> %}` captures a value in
       a step sentence, `{{ <name> }}` substitutes the captured value into subsequent sentences
       (references from `Data:`) — marker distortion is **High**;
@@ -108,7 +112,8 @@ consistency). Merge them with the Phase 3 checks.
       (`with page_<name>() as page:`) — the fixture parameter is the page object and the
       activation call is what navigates; a method call prescribed as opening the page or placed
       outside the activation block is **High** (the method's sentences run on whatever page is
-      currently open);
+      currently open); a method call presented as a group member (inside a `page.group` block)
+      is **Medium** — a method call is not a group member;
     - a full inline URL — external pages and query-string addresses only;
     - prescribing inline steps for a target sentence or for path-based navigation is **High**
       (duplicated generation, loss of the shared page cache, a path without base_url);
@@ -148,7 +153,8 @@ Before finishing, verify:
 3. Have you verified the test mode (`test_*.py`, no production code) and the Routine ↔
    `location` ↔ `test_<name>.py` trace?
 4. Have you verified the step mechanics (`page.step`/`page.expect`/`page.group` via the page
-   surface, captures), the materialization of `Prompt:` with `@generation_prompt` decorators,
+   surface, captures — group items as `with page.group(…) as g:` blocks with the nested items
+   as `g.step`/`g.expect`), the materialization of `Prompt:` with `@generation_prompt` decorators,
    and the materialization of the target sentence via a page object method call
    (`page_<name>.<method>()` per `Use page-<name>`, without inline steps)?
 5. Have you verified the generation and cache policy (first run via LLM without strict, the

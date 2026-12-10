@@ -128,7 +128,8 @@ For every page with UI-surface CHs:
 ### Step 4. Walk the changed/new sentences
 
 For every CH with a UI surface — the sentences from the "after" field (in the order of the future
-`Steps:`; a page method — by its sentences; a group — by its internal actions up to the named state):
+`Steps:`; a group item — by its nested items, all inside the context the group names; a page
+method — by its sentences):
 
 1. **Reset**: the precondition state (authentication per Auth; navigation to the page), so that the
    walkthrough starts from the same state as the test.

@@ -29,6 +29,8 @@ def test_duckduckgo_search(web):
 
 - `web.step(sentence)` — an action step: generated once, then replayed from the cache.
 - `web.expect(sentence)` — an assertion step: polled until it holds or the polling budget ends.
+- `web.group(prompt)` — the block for the steps of one work context: group as much as possible,
+  checks included (see Group steps by work context).
 - **Transient elements verify inside their triggering sentence.** A toast / notification banner
   that appears on an action and auto-disappears seconds later is checked (or read) in the very
   sentence that triggers it — `web.step('Click the "Save" button — the "Changes saved" toast
@@ -219,26 +221,34 @@ def test_open_third_video(web):
 - Everything captured — and every step sentence — reaches the LLM provider prompt and the
   repository: **never put secrets in step sentences** (no passwords, tokens, keys, personal data).
 
-## Group steps into one mini-scenario
+## Group steps by work context
 
 ```python
 def test_checkout(web):
     web.step("Open https://shop.example.com/checkout")
 
-    with web.group("Submit the order form") as g:
-        g.step('Fill the "Email" field with user@example.com')
-        g.step("Submit the form")
-        g.expect("The order confirmation appears")
+    with web.group("Apply a promo code to the order") as g:
+        g.step('Click the "Promo code" link')
+        g.expect('The promo code field is open')
+        g.step('Fill the "Promo code" field with SAVE10')
+        g.step('Click the "Apply" button')
+        g.expect('The order total shows the discounted price')
 ```
 
-- `web.group(prompt)` — the authoring block for one coherent mini-scenario with a shared goal;
-  the prompt names that goal and reaches generation requests verbatim. Inside the block the
-  surface is the ordinary one: `g.step` / `g.expect` with the `tries`/`delay`/`vars` step
+- `web.group(prompt)` — the authoring block for the steps of one work context; the prompt
+  names that context and its goal and reaches generation requests verbatim. Inside the block
+  the surface is the group object: `g.step` / `g.expect` with the `tries`/`delay`/`vars` step
   parameters.
-- Use a group when a set of actions moves the page or a widget from one state to another —
-  fill and submit a form, walk a multi-field dialog to its outcome, log in. Such steps are
-  meaningful together and the group prompt names the reached state; independent actions stay
-  as ordinary steps.
+- **Group as much as possible, by work context.** Every sequence of steps that works with one
+  context — a widget, a dialog, a form, an entity — goes into one group: opening the widget,
+  working inside it, saving, and the check that the result is displayed. There is no limit on
+  the number of steps in a group, and checks belong inside it as `g.expect` — the final check
+  of a context stays in the group it confirms.
+- Outside groups stay only what belongs to no multi-step context: navigation to the start
+  page, a sentence that stands alone, and a page-object method call (a method call is not a
+  group member — its sentences run under the method's own cache scope).
+- A sentence is a group member only when it goes through the group object: a `web.step` (or
+  `page.step`, `self.step`) written inside the block is an ordinary step outside the group.
 - A group heals as a unit: on a non-strict run a failed group step is diagnosed once against
   the whole group, and a `recoverable` verdict regenerates the affected steps forward — the
   case where a later step fails because an earlier action never actually moved the page to

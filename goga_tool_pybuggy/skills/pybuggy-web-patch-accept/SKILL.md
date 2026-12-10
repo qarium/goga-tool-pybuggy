@@ -40,7 +40,8 @@ Before the pipeline, load the context via the **Skill tool**:
 - **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body (Routine) → Footer,
   backtick references.
 - **`goga-tool-pybuggy-web-cookbook`** — web cell principles: strict annotation structure,
-  sentence rules, the page object protocol (page activation, then the methods).
+  sentence rules (the steps of one work context are grouped into a group item with nested
+  items), the page object protocol (page activation, then the methods).
 - **`goga-cell-python`** — Python contract rules: snake_case, `location`.
 - **`goga-tool-pybuggy-web-usage`** — the web runtime: page fixtures, the step cache (`STEP_TEXT`,
   file locations), run modes.

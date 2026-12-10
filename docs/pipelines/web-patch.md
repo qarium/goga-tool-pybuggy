@@ -89,7 +89,8 @@ code together; the two halves land in order inside one stage.
   never edited by hand), and the gates run: `goga lint`, `goga schema tests/`,
   `pytest --collect-only`.
 - **Tests**: each changed `test_*.py` is edited from the plan (step sentences through the
-  activated page's surface, `@generation_prompt` ↔ `Prompt:`, `vars=`, fixtures,
+  activated page's surface — group items as `page.group` blocks with `g.step`/`g.expect`
+  inside, `@generation_prompt` ↔ `Prompt:`, `vars=`, fixtures,
   parameterization), then runs **twice**, both times without `--strict-mode`:
 
   1. the **generation run** — the changed sentences turn into Playwright code via the LLM and

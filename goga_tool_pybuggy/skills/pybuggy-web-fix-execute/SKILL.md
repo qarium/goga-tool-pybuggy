@@ -22,7 +22,8 @@ Before execution, load the context via the **Skill tool**:
 
 - **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body (Routine) → Footer.
 - **`goga-tool-pybuggy-web-cookbook`** — web-cell principles: the strict annotation structure and
-  sentence rules (one action, visible names, no locators or secrets).
+  sentence rules (one action, visible names, no locators or secrets; the steps of one work context
+  are grouped into a group item with nested items).
 - **`goga-cell-python`** — Python contract rules: snake_case, `location`.
 - **`goga-tool-pybuggy-web-usage`** — the web runtime: `page.step` / `page.expect` / `page.group`,
   `page_<name>()` activation, `@generation_prompt`, the step cache, run modes.

@@ -34,7 +34,9 @@ Request content comes from the user only; facts come from disk only.
 1. Formulate a hypothesis: what changes, in which tests / cells / pages / usage files.
 2. Determine the preliminary **change types** (from the user's words only — correlate performs the
    exact classification):
-    - `sentences` — step sentences (`Steps:`): actions / checks / groups;
+    - `sentences` — step sentences and group items (`Steps:`): actions / checks / groups —
+      including wrapping steps into a group, splitting or dissolving a group, rewording a group
+      item;
     - `prompt` — `Prompt:` bullets (→ `@generation_prompt`);
     - `data` — `Data:`, parameterization variants, `vars=`;
     - `signature` — fixtures in the Routine signature;

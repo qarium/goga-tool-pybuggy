@@ -31,7 +31,9 @@ Each `FIX-<N>` task from `goga history path -f fix-plan.md` has a status (`done`
 From the "Modified files" section of the execution report, check each file:
 
 1. `test_*.py` — sentence literals verbatim from the `Steps:` annotation; glue is correct (fixtures,
-   ordering, `vars=`, activation blocks); the body is linear; no `pytest.skip`/skip markers/`xfail`;
+   ordering, `vars=`, activation blocks, group blocks — a group item as `with page.group(…) as g:`
+   with its nested items as `g.step` / `g.expect`); the body is linear; no `pytest.skip`/skip
+   markers/`xfail`;
    `Prompt:` ↔ `@generation_prompt` match by text and order.
 2. CODEMANIFEST — DSL validity (section structure, order, blank lines between sections);
    existing Routines are not removed; the base Header block is untouched.

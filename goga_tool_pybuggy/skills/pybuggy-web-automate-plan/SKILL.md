@@ -97,7 +97,9 @@ the following conditions hold:
   `goga-tool-pybuggy-web-usage` and `goga-tool-pybuggy-web-cookbook`.
 - **Step sentences:** one step = one action; the address of a page of the site under test is a path
   relative to base_url (`/catalog`, from requirements §2; a full URL — only for an external page);
-  expectations go in separate `page.expect`;
+  a group item (the steps of one work context with nested items) materializes as
+  `with page.group("…") as g:` with the nested items as `g.step`/`g.expect` inside;
+  expectations go in separate `page.expect` / `g.expect`;
   secrets are forbidden (login is "Perform login as test user `<role>`").
 - **Linear parameterization:** variants of one Routine (declared in its `Data:`/`Steps:`) differ
   only in values — the test body is linear, and the steps and checks are shared across all variants.
@@ -168,7 +170,9 @@ Arguments: `$ARGUMENTS`
    endpoint from requirements §1; a 'browser from web.yml config' note when no flag) and an explicit
    CRITICAL prohibition of `--strict-mode` in the Task text; every generating Task references the Routine
    `location` from the CODEMANIFEST; one action per step sentence, site pages addressed as paths
-   relative to the base URL with external pages by full URLs; CRITICAL in EVERY
+   relative to the base URL with external pages by full URLs; a group item (the steps of one work
+   context with nested items) materializes as `with page.group(...) as g:` with `g.step`/`g.expect`
+   inside; CRITICAL in EVERY
    Task: do everything possible so that the steps are generated and the tests are written —
    parse the pytest log, find out what the problem is (provider/generation error, cache-miss,
    execution failure), reformat the step in `test_*.py` (adapt the sentence wording to
@@ -202,7 +206,9 @@ plan where necessary:
    "browser from `web.yml`") on both run commands and an **explicit CRITICAL prohibition of
    `--strict-mode`** — if missing, add them.
 5. Every Task that generates a `test_*.py` references the `location` field from the CODEMANIFEST
-   of the corresponding web cell.
+   of the corresponding web cell. When the cell carries group items, the plan states their
+   materialization (`with page.group(…) as g:` with the nested items as `g.step`/`g.expect`) — if
+   missing, add it.
 6. **The cache instruction** is present in the plan: the directories
    `tests/web/<cell>/.cache/test_<name>/test_<name>/` (and the shared `pages/.cache/<page>/<method>/`) are
    created by the first run; never delete, clean, or gitignore them; after the run, make sure the
@@ -255,7 +261,9 @@ and report the additions to the user.
   repository)
 - run the Post-Dispatch Gate and keep reworking the plan until the two-run pattern without strict
   is in place
-- build the plan on the web-cell CODEMANIFESTs and their `location` fields
+- build the plan on the web-cell CODEMANIFESTs and their `location` fields, carrying the group
+  materialization (a group item — `with page.group(…) as g:` with the nested items as
+  `g.step`/`g.expect`)
 - load the web runtime reference and the DSL
 - embed the CRITICAL refinement policy (parse the pytest log and diagnose; reformat the step and
   fix the glue in `test_*.py`; retry the generation via a stale-cache deletion + one non-strict

@@ -21,7 +21,8 @@ Before the pipeline, load context via the **Skill tool**:
 - **`goga-cell`** — the DSL specification: cell and CODEMANIFEST, Header (Usages / Annotations) →
   Body (Routine) → Footer.
 - **`goga-tool-pybuggy-web-cookbook`** — web cell principles: strict Routine annotation structure
-  (Purpose → `Precondition:` → `Data:` → `Prompt:` → `Steps:` → `Use …`), sentence rules,
+  (Purpose → `Precondition:` → `Data:` → `Prompt:` → `Steps:` → `Use …`), sentence rules
+  (grouping by work context),
   page object protocol (activate the page first, then call its methods).
 - **`goga-cell-python`** — Python contract rules: `test_<name>` in snake_case,
   `location: test_<name>.py`.

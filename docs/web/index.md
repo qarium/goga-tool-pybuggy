@@ -66,8 +66,9 @@ def test_duckduckgo_search(web):
   budget ends.
 - Both take the keyword-only `tries` / `delay` / `vars` parameters — repeats, a pre-step
   pause, and call-local inputs (see [Step parameters](steps.md#step-parameters)).
-- `web.group(sentence)` — a coherent mini-scenario: the steps inside share one goal and
-  render as one Allure group (see [Groups](steps.md#groups)).
+- `web.group(sentence)` — the block for the steps of one work context: group as much as
+  possible, checks included; the group renders as one Allure group (see
+  [Groups](steps.md#groups)).
 - `web.run_on_page(action)` — the escape hatch: run a callable receiving the raw
   Playwright `Page` when a step sentence cannot express the interaction (see
   [Raw Playwright](steps.md#raw-playwright-escape-hatch-run_on_page)).
@@ -108,10 +109,9 @@ class LoginPage(BasePage):
     def dismiss_cookie_banner(self) -> None:
         """Dismiss the cookie banner that covers the form on every visit."""
         self()
-        with self.group("Dismiss the cookie banner"):
-            self.step("Close the cookie banner")
-
-        self.expect("The cookie banner is gone")
+        with self.group("Dismiss the cookie banner") as g:
+            g.step("Close the cookie banner")
+            g.expect("The cookie banner is gone")
 
 
 @pytest.fixture(scope="function")

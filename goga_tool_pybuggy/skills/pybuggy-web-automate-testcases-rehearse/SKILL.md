@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-web-automate-testcases-rehearse
-description: Live rehearsal of the topic's materialized Routines — walks every Routine step by step in the real browser (attach via the verbatim re-exploration command from requirements §1, primary Data variant, page methods walked by their sentences), classifies each step (passed / infeasible / mismatch / blocked), triages every discrepancy with the user (fix the sentence / fix the expectation to the observed fact / a service-bug candidate in `goga history path -f bugs.md` / the environment), edits CODEMANIFESTs and page methods only with approval, and re-runs goga lint / goga schema after the edits
+description: Live rehearsal of the topic's materialized Routines — walks every Routine step by step in the real browser (attach via the verbatim re-exploration command from requirements §1, primary Data variant, page methods walked by their sentences, group items by their nested sentences), classifies each step (passed / infeasible / mismatch / blocked), triages every discrepancy with the user (fix the sentence / fix the expectation to the observed fact / a service-bug candidate in `goga history path -f bugs.md` / the environment), edits CODEMANIFESTs and page methods only with approval, and re-runs goga lint / goga schema after the edits
 ---
 
 # Pybuggy Web Topic Testcases — Rehearse
@@ -66,7 +66,8 @@ interactions, console/network, tabs, authorization state).
   Routine without `Data:` — the literal values already in the sentences). Pre-existing routines of
   merged cells are not walked — their own topic rehearsed them.
 - No step-count cap — the Routine's `Steps:` define the walk length.
-- **Per step — no more than 2 attempts** (a deeper `snapshot --depth=8`, `find` with a
+- **Per sentence — top-level or nested in a group — no more than 2 attempts** (a deeper
+  `snapshot --depth=8`, `find` with a
   case-insensitive regex — within the same sentence's meaning). After 2 — classification and
   triage.
 - **Destructive/irreversible actions** (delete, payment, dispatch, purge) — WAIT **before**
@@ -105,7 +106,8 @@ For every Routine of the topic:
 
 1. **Reset**: the precondition state (auth per §4/`Precondition:`), `goto` the start address —
    record the final URL after redirects.
-2. **Walk `Steps:` in order** (primary variant values):
+2. **Walk the `Steps:` items in order** (primary variant values) — a group item by its nested
+   items, all of them inside the one context the group names:
     - a navigation sentence with a path → `goto <assembled full URL>` (in the materialized test the
       page fixture activation opens it; observationally equivalent) — compare the final URL after
       redirects with the expected one;
@@ -115,9 +117,10 @@ For every Routine of the topic:
       the URL matches (the path relative to base_url), the state/element is observable; transient
       banners/toasts (timing from the §2 details) — check at the trigger moment, inside the same
       step, exactly as the sentence prescribes;
-    - a group sentence → walk the actions it stands for to the named state (the annotation's inner
-      items if itemized; otherwise derived from the §2 page details and the visible page — the
-      future generation will derive them the same way);
+    - a group item → walk its nested items in order as ordinary action and expect sentences,
+      inside the context the group item names; a group item of an old-format manifest without
+      nested items → walk the actions it stands for to the named state, derived from the §2 page
+      details and the visible page (the future generation derives them the same way);
     - a goal sentence with ``Use `page-<name>` — method `<method>` `` → walk the method's
       sentences (from `pages/**`) in its place;
     - a capture `{% var <name> %}` → verify the value is observable and record it; a reference

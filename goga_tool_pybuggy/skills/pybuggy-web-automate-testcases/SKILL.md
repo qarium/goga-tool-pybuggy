@@ -125,6 +125,9 @@ An empty section = an incomplete sub-skill = STOP of the pipeline.
 - execute the steps in order
 - cover every REQ of §3 with at least one Routine; parameterization is a decision of the
   routines design phase, made by the linearity criterion (matching steps/checks, different data)
+- group the steps as much as possible by work context — a sequence working with one context
+  (a widget, a dialog, a form, an entity) is a group item with nested items, checks included,
+  with no step-count limit
 - extract non-parameterized step sequences that repeat across routines into page-object methods
   (pages stage: a method + the usage file `page-<name>` + a target sentence in the routine with
   a `Use` reference); reuse existing methods, do not duplicate

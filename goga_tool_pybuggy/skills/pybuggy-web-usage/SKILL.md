@@ -31,8 +31,10 @@ reference. The reference is based on the project's cooks file, not on guesswork.
 
     - The `web` fixture — activated by the document `.goga/tools/pybuggy/web.yml`.
     - Steps: `web.step(sentence)` — an action step; `web.expect(sentence)` — a check step (polling until the condition
-      is true); `web.group(...)` — a mini-scenario block: a set of tightly coupled actions that changes the state of the
-      page or widget; the group prompt names the target state, and the group is healed as a whole (diagnosis across all
+      is true); `web.group(...)` — the block for the steps of one work context (a widget, a dialog, a form, an entity):
+      group as much as possible, checks included, with no step-count limit; inside the block the steps go through the
+      group object (`g.step` / `g.expect`); the group prompt names the context and the goal, reaches every generation
+      request of the group's steps, and the group is healed as a whole (diagnosis across all
       steps, regeneration of the row); `run_on_page(...)`.
     - Page objects: `BasePage(web, path)` — a subclass per page; the fixture `page_<name>` binds the path at
       construction and **returns the page instance** — the object the test receives as its parameter. The page object is
@@ -43,8 +45,9 @@ reference. The reference is based on the project's cooks file, not on guesswork.
       picked up automatically.
     - **Call protocol: activation first, then methods.** A page method (`page.<method>()`) never navigates — its
       sentences run on the page currently open in the test's single-page session, so the navigation/activation step
-      precedes the method calls. Inside a method the surface is the instance's own: `self.step(...)` /
-      `self.expect(...)` / `with self.group(...)`.
+      precedes the method calls; a method call is not a group member — it stays outside group blocks. Inside a method
+      the surface is the instance's own: `self.step(...)` /
+      `self.expect(...)` / `with self.group(...) as g:` with `g.step` / `g.expect`.
     - Variable capture: the `{% var <name> %}` marker inside a step sentence captures a value from the page; the
       `{{ <name> }}` marker in subsequent sentences (steps and checks) substitutes the captured value. Sentences are
       string literals: `{{ … }}` / `{{ vars.<name> }}` are engine markers passed verbatim; a Python value enters a

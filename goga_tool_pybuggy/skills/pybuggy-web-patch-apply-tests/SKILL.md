@@ -26,7 +26,8 @@ Before the steps, load the context via the **Skill tool**:
   (`STEP_TEXT`), run modes.
 - **`goga-tool-pybuggy-web-cookbook`** — the rules of materializing a Routine into a
   test: one `Steps:` sentence = exactly one step, expectations as separate
-  expect-sentences (transient elements go in the trigger).
+  expect-sentences (transient elements go in the trigger), a group item = a
+  `with page.group(…) as g:` block with the nested items as `g.step` / `g.expect`.
 - **`goga-cell`** — the DSL specification: Header (Usages / Annotations) → Body
   (Routine) → Footer.
 - **`goga-cell-python`** — Python contract rules: snake_case, `location`.
@@ -51,8 +52,8 @@ tests awaiting their code half):
   cache (never edit it); open the live page only when the log does not contain the
   cause.
 - **Edits stay within the plan's semantics.** Adapting the wording to the page and
-  glue (fixtures, ordering, `vars`, expectations, the activation block) are
-  autonomous, recorded as "before → after". A different expectation, a weakened
+  glue (fixtures, ordering, `vars`, expectations, the activation block, the group
+  blocks) are autonomous, recorded as "before → after". A different expectation, a weakened
   check, a removed step, a different goal — **WAIT**: the user decides; once the
   user confirms, the CODEMANIFEST (and the `page-<name>.md` usage for a method)
   changes together with the test.
@@ -100,13 +101,15 @@ tests awaiting their code half):
 In §7 order — modified tests first (first those that generate new/modified page
 methods), then the dependent ones. For every modified test:
 
-1. **Sentences** — every "after" item of the `Steps:` annotation materializes into
-   exactly one sentence:
+1. **Sentences** — every "after" sentence of the `Steps:` annotation materializes into
+   exactly one sentence through the surface of the activated page:
    - an action → `page.step("…")`;
    - a check → `page.expect("…")`;
-   - a mini-scenario → `with page.group("<state>"):` through the surface of the
-     activated page;
-   - a goal sentence with a method → `page.<method>()` inside the activation block;
+   - a group item (the steps of one work context, with nested items) →
+     `with page.group("<group item>") as g:` with the nested items as `g.step("…")` /
+     `g.expect("…")`;
+   - a goal sentence with a method → `page.<method>()` inside the activation block,
+     outside group blocks;
    - navigation → the activation `with page_<name>() as page:` (not an inline step
      with a URL);
    - external pages — a full URL in the sentence.
@@ -152,7 +155,8 @@ is an edit defect; fix it immediately).
     - the wording does not match the page →
       - adapt the sentence to what is actually on the page, preserving what the
         check verifies;
-      - glue (fixtures, ordering, `vars`, expectations, the activation block);
+      - glue (fixtures, ordering, `vars`, expectations, the activation block, the
+        group blocks);
       - when the wording changes — delete this sentence's stale cache file (by
         `STEP_TEXT`) and let the run recreate it;
       - apply the wording edit in sync to the `Steps:` annotation of the CODEMANIFEST
