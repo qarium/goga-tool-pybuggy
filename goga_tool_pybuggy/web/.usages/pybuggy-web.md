@@ -229,10 +229,10 @@ def test_checkout(web):
 
     with web.group("Apply a promo code to the order") as g:
         g.step('Click the "Promo code" link')
-        g.expect('The promo code field is open')
+        g.expect("The promo code field is open")
         g.step('Fill the "Promo code" field with SAVE10')
         g.step('Click the "Apply" button')
-        g.expect('The order total shows the discounted price')
+        g.expect("The order total shows the discounted price")
 ```
 
 - `web.group(prompt)` — the authoring block for the steps of one work context; the prompt
