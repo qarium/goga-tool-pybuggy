@@ -63,7 +63,8 @@ classify each divergence:
 1. Every step sentence of the annotation — a top-level one and a nested item of a group alike —
    is reflected by a sentence in the test (directly or inside a group),
    a refined wording of it, or a page-object method call (a goal sentence with the reference
-   ``Use `page-<name>` — method``); a navigation item — by the activation `with page_<name>() as
+   ``Use `page-<name>` — method``; the method's arguments by keyword, their values from the
+   Routine's `Data:`); a navigation item — by the activation `with page_<name>() as
    page:`; a group item — by a `with page.group(…) as g:` block holding the sentences of its
    nested items, in order. An annotation step with no counterpart at all — **High** (a check was
    dropped); a group block's sentences written as `page.step` instead of `g.step` — **High** (the

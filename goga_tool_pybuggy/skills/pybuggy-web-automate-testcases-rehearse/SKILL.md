@@ -122,9 +122,11 @@ For every Routine of the topic:
       nested items → walk the actions it stands for to the named state, derived from the §2 page
       details and the visible page (the future generation derives them the same way);
     - a goal sentence with ``Use `page-<name>` — method `<method>` `` → walk the method's
-      sentences (from `pages/**`) in its place;
+      sentences (from `pages/**`) in its place, the method's arguments taking their values from
+      the Routine's `Data:`;
     - a capture `{% var <name> %}` → verify the value is observable and record it; a reference
-      `{{ <name> }}` → substitute the captured value.
+      `{% dynamic <name> %}` / `{{ <name> }}` → substitute the captured value; a step-input
+      marker `{{ vars.<name> }}` / `{% dynamic vars.<name> %}` → substitute the argument value.
 3. **Outcome per step**:
     - **PASSED** — executed as the sentence describes;
     - **INFEASIBLE** — the sentence cannot be executed: the visible name does not resolve on the

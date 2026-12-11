@@ -95,17 +95,20 @@ Usages:
   and the source of credentials, **without secret values**) or an API-based data preparation
   library.
 - The page usage file `page-<name>` is the page-object API (the `page_<name>` fixture, methods):
-    - the pages stage of the testcases pipeline creates it when a repeated **parameterless**
-      sequence of routine steps (sentences identical verbatim, without
-      `{% var %}` / `{{ … }}` markers) is extracted into a page-object method;
+    - the pages stage of the testcases pipeline creates it when a repeated sequence of routine
+      steps is extracted into a page-object method — sentences identical verbatim give a method
+      without arguments, sentences differing only in data give a method with arguments;
     - the affected routine collapses the sequence into a single goal sentence and references the
       method: `` Use `page-login` for closing the cookie banner — the `dismiss_cookie_banner` method ``;
-    - the call protocol: the method is declared on the `BasePage` subclass (no parameters beyond
-      `self`, sentences via `self.step` / `self.expect` / `with self.group(...) as g:` with
-      `g.step` / `g.expect`) and is called
+      the arguments of a method are declared in the Routine's `Data:` by their names;
+    - the call protocol: the method is declared on the `BasePage` subclass (sentences via
+      `self.step` / `self.expect` / `with self.group(...) as g:` with `g.step` / `g.expect`; an
+      argument enters its sentence as a step input — `vars={"query": query}` with
+      `{% dynamic vars.query %}` or `{{ vars.query }}`) and is called
       from the test **on the activated page** — the routine's navigation sentence materializes as
-      the activation `page_<name>()` (`with page_<name>() as page:`), the `page.<method>()` calls
-      follow inside the block; a method call never opens the page by itself and is never a group
+      the activation `page_<name>()` (`with page_<name>() as page:`), the `page.<method>(...)`
+      calls follow inside the block with the argument values from `Data:` by keyword; a method
+      call never opens the page by itself and is never a group
       member — it stays outside group blocks;
     - connect it in the cell's Header the standard way (key + the line ``Use `<key>` for …``).
 
@@ -168,11 +171,13 @@ Always wrap the fixture name in backticks.
 
 **3. `Data:` — data created inside the test.** A bullet list of the test's internal data: value
 captures from the page (a capture is the `{% var <name> %}` marker inside a step sentence; a
-reference to a captured value is `{{ <name> }}` in subsequent sentences) and **values the test
+captured value is referenced in subsequent sentences as `{{ <name> }}` or `{% dynamic <name> %}`)
+and **values the test
 sets itself** — fills in, selects, or produces through preparation: declare them here as a
 parameterization variant, **even when there is a single variant**, and let them flow from `Data:`
 into steps and checks — a single source (a step enters a value from `Data:`, a check expects the
-same value). Values the test does not create do not belong in `Data:`. Omit the section when
+same value) — and into the arguments of a page-object method the Routine calls (by the argument
+names). Values the test does not create do not belong in `Data:`. Omit the section when
 there is no such data.
 
 **4. `Prompt:` — per-test extra generation instructions.** A bullet list (`- `) of page quirks
@@ -214,7 +219,8 @@ Step sentence rules (from `pybuggy-web`):
   runtime composes the URL from `site.base_url`; use a full URL in a sentence only for external
   pages and query addresses;
 - a goal sentence carrying a ``Use `page-<name>` … — method `<method>` `` reference materializes
-  as a `page_<name>.<method>()` call **on the page the navigation step already activated** (inside
+  as a `page_<name>.<method>(...)` call — the argument values from `Data:`, by keyword — **on the
+  page the navigation step already activated** (inside
   the `with page_<name>() as page:` block) — a method call never opens the page, the sentences of
   the method run against the page currently open;
 - group the steps **as much as possible by work context**: every sequence that works with one
@@ -246,18 +252,25 @@ Step sentence rules (from `pybuggy-web`):
   or a page-object method does not help — the generation unit is the sentence, not the group;
 - **an expectation verifies only what the test set**: a value entered/selected/produced by this
   test's steps (declared in `Data:` — even a single variant), captured from the page
-  (`{{ <name> }}`), or resulting from a test operation (after "Save" the field carries what the
+  (`{{ <name> }}` / `{% dynamic <name> %}`), or resulting from a test operation (after "Save" the field carries what the
   test entered; after reload — what the test saved); a bare expectation of a literal the test
   never set or captured (a field's initial state, full names, balances, content not created by
   this test) is forbidden — the environment is shared, other tests or people will change the
   value, and the test will fail without an actual defect; the test establishes the background it
   needs itself (preparation steps/canonicalization);
 - capture a value from the page with the `{% var <name> %}` marker inside a step sentence ("Save
-  the title of the third video into `{% var video_title %}`"); reference the captured value with
-  the `{{ <name> }}` marker in subsequent sentences — steps and checks ("Open the video
-  `{{ video_title }}`"); use a capture **only** for values unknown at test-writing time (page
+  the title of the third video into `{% var video_title %}`"); reference the captured value in
+  subsequent sentences — steps and checks — in either of two forms: `{{ <name> }}` ("Open the
+  video `{{ video_title }}`") renders the value into the sentence and its cache address, so each
+  value is its own step; `{% dynamic <name> %}` ("Open the video `{% dynamic video_title %}`")
+  keeps the value out of the sentence and resolves it at every execution, so the sentence is one
+  step for any value; use a capture **only** for values unknown at test-writing time (page
   dynamics: the title of the N-th element, a generated order number) — write static values (URLs,
   entered and expected literals) into sentences without markers;
+- a value the test itself brings into a sentence rides the `vars=` input, in the same two forms:
+  `{{ vars.<name> }}` renders it into the sentence — each value is its own cache entry;
+  `{% dynamic vars.<name> %}` hands it to the step code at execution — one cache entry for any
+  value; `vars=` accepts values of any type, a callable input runs once per execution;
 - **secrets are forbidden in sentences** (everything lands in the LLM provider's prompt and in
   the repository): describe login behaviorally — "Log in as test user `<role>`";
   take secret values from env/usage files and never write them into steps.
@@ -267,7 +280,9 @@ usages used **in this Routine** that the header's global `Annotations` do not al
 base practices (`pybuggy-web`, `conventions`) are already linked in the CODEMANIFEST header's
 `Annotations` — **do not duplicate** them in the Routine. Only cell-specific tool usages belong
 here (for example, ``Use `faker` for test_id generation``). Omit the section when the Routine has
-no specific usages. Backtick links must resolve in the CODEMANIFEST context.
+no specific usages. Backtick links must resolve in the CODEMANIFEST context. A page-object
+method with arguments is referenced the same way (``Use `page-catalog` for searching the
+catalog — method `search```); the argument values are declared in `Data:` by the argument names.
 
 **Not used** in tests: `Requirements:`/`Constraints:` (when needed, their content moves from the
 case into `Precondition:`/`Data:`); `Algorithm:` is replaced by `Steps:`.
@@ -281,6 +296,14 @@ case into `Precondition:`/`Data:`); `Algorithm:` is replaced by `Steps:`.
     - page-object method steps — in the page's shared cache `pages/.cache/<page>/<method>/` (the activation —
       `__call__`).
       Commit the cache to the repository.
+- A sentence addresses the cache by its rendered text: an interpolated `{{ … }}` value is part
+  of the address — each value is its own entry — while a `{% var %}` capture tag and a
+  `{% dynamic %}` reference tag stay verbatim: one entry for any value, and a strict replay works
+  with whatever the page holds. The arguments of a page-object method follow the same rule: a
+  dynamic input keeps one shared entry for every value, a static one gives each value its own
+  entry. A dynamic step's cache file defines a module-level
+  `DYNAMICS = {}` and reads the value as `DYNAMICS["name"]`; the runtime fills the dict before
+  every execution — the file never contains the value.
 - Run the first run **without** `--strict-mode` (strict = 0 LLM calls — a new step fails in
   strict mode). Run repeated runs and CI **with** `--strict-mode` (replay from the cache).
 - Never edit the cache by hand; to regenerate a step, delete its cache file and let the next

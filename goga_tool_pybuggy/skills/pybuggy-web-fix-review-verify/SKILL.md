@@ -37,9 +37,10 @@ From the "Modified files" section of the execution report, check each file:
    `Prompt:` ↔ `@generation_prompt` match by text and order.
 2. CODEMANIFEST — DSL validity (section structure, order, blank lines between sections);
    existing Routines are not removed; the base Header block is untouched.
-3. `pages/**` — a method with step sentences and no parameters except `self`; `step`/`expect`/`group`
+3. `pages/**` — a method with step sentences; its arguments reach the sentences as step inputs
+   (`vars=`); `step`/`expect`/`group`
    are not redefined; the fixture and `__call__` are untouched; the usage `page-<name>.md` is
-   synchronized with the methods (name, state, sentences verbatim).
+   synchronized with the methods (name, arguments, state, sentences verbatim).
 4. Cache — for each sentence of the modified tests and the invoked methods (including
    `__call__` activation), a file with the same `STEP_TEXT` exists; there are no cache orphans;
    no files of removed/replaced sentences remain.

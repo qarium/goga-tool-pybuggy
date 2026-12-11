@@ -129,7 +129,7 @@ For every page with UI-surface CHs:
 
 For every CH with a UI surface — the sentences from the "after" field (in the order of the future
 `Steps:`; a group item — by its nested items, all inside the context the group names; a page
-method — by its sentences):
+method — by its sentences, its arguments taking their values from the Routine's `Data:`):
 
 1. **Reset**: the precondition state (authentication per Auth; navigation to the page), so that the
    walkthrough starts from the same state as the test.
@@ -141,9 +141,11 @@ method — by its sentences):
     - a check → compare the observed state **verbatim**: the text in quotes is present, the URL
       matches, the state is observable; transient banners/toasts — check them at the trigger moment,
       inside the same step, as the sentence prescribes;
-    - a `{% var <name> %}` capture → the value is observable, record it; a `{{ <name> }}` reference →
-      substitute the captured value;
-    - a `{{ vars.<name> }}` marker → substitute the value of the `vars=` argument from the CH.
+    - a `{% var <name> %}` capture → the value is observable, record it; a `{% dynamic <name> %}` /
+      `{{ <name> }}` reference → substitute the captured value;
+    - a `{{ vars.<name> }}` / `{% dynamic vars.<name> %}` marker → substitute the value of the
+      `vars=` argument from the CH (inside a page method — the argument's value from the call:
+      the CH of the test or the Routine's `Data:`).
 3. **Outcome**:
     - **PASSED** — executed as the sentence describes;
     - **INFEASIBLE** — not executable: the visible name does not resolve on the page, the control

@@ -108,14 +108,16 @@ For each CH of the plan, in §7 order:
    and recorded in the report.
 6. **`usage-add` / `usage-update`** — create/update `.goga/usages/cooks/<key>.md` exactly
    per the plan: structure Domain → Enable → Usage → Examples (a page file carries a method
-   table "name → state → sentences verbatim"); the content comes from the plan's source;
+   table "name(arguments) → state → sentences verbatim"); the content comes from the plan's source;
    unknown parts carry the mark "requires clarification". An existing usage is not
    rewritten outside a confirmed update.
 7. **`page-method-add` / `page-method-edit` / `page-method-delete`** — edit the class in
    `pages/<…>_page.py`: the method is added/changed/deleted per the "after" state; existing
    methods outside the CH are not touched; the fixture and `__call__` are not changed. The
-   usage `page-<name>.md` is synchronized with the method (name, state, sentences verbatim;
-   a deleted method is removed from the table).
+   usage `page-<name>.md` is synchronized with the method (name, arguments, state, sentences
+   verbatim; a deleted method is removed from the table). A method that gains or changes its
+   arguments: every calling Routine declares the values in `Data:` by the argument names (a
+   `data` CH for each).
 8. **`page-add`** — a new page object: `goga tool pybuggy page generate <path> <name>`
    (without `-f`; an existing module is silently skipped — read it and check the
    names/path); the usage `page-<name>.md` is created if the plan requires it.

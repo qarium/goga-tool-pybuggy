@@ -116,8 +116,8 @@ Public methods:
 
 | Method | Meaning |
 |---|---|
-| `step(text, *, tries=None, delay=None, vars=None)` | Execute a step sentence; generate once, then replay from cache |
-| `expect(text, *, tries=None, delay=None, vars=None)` | Assertion step sentence (polled) |
+| `step(text, *, tries=None, delay=None, vars=None)` | Execute a step sentence; generate once, then replay from cache. `vars` — call-local inputs, values of any type |
+| `expect(text, *, tries=None, delay=None, vars=None)` | Assertion step sentence (polled); the same `vars` |
 | `group(prompt, *, speed=None, delay=None) -> StepGroup` | A reusable named group of steps |
 | `run_on_page(action: Callable[[Page], T]) -> T` | Escape hatch: raw Playwright `Page` access |
 | `get_screenshot() -> bytes` | Screenshot bytes of the current page |
@@ -146,6 +146,12 @@ Step sentences, captured `vars`, and cache files land in LLM prompts and logs:
 
 - LLM API keys live only in env/`.env` (`load_env` loads it); never in `web.yml`.
 - No secrets in step sentences — anything written in a step reaches the provider prompt.
+- A value reaches a sentence in either of two forms. Static — `{{ name }}` / `{{ vars.name }}`:
+  the value is rendered into the sentence, the LLM request and the cache address. Dynamic —
+  `{% dynamic name %}` / `{% dynamic vars.name %}` with the value passed through `vars=`: the
+  value resolves at every execution and reaches no request, no log record and no cache address
+  (the error text of a failed comparison may quote it). A page-object method argument travels
+  the same two ways.
 - Cache files are committed to the repository; treat their content as public to the repo.
 
 ---

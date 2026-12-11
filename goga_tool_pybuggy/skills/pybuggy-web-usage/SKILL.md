@@ -43,17 +43,26 @@ reference. The reference is based on the project's cooks file, not on guesswork.
       opened page. The `page.step/expect/group` surface is proxied (the same sentences and keyword-only parameters as
       the runtime's); generate the skeleton with `goga tool pybuggy page generate <path> <name>`; `pages/` fixtures are
       picked up automatically.
-    - **Call protocol: activation first, then methods.** A page method (`page.<method>()`) never navigates — its
+    - **Call protocol: activation first, then methods.** A page method (`page.<method>(<arguments>)`) never navigates — its
       sentences run on the page currently open in the test's single-page session, so the navigation/activation step
       precedes the method calls; a method call is not a group member — it stays outside group blocks. Inside a method
       the surface is the instance's own: `self.step(...)` /
       `self.expect(...)` / `with self.group(...) as g:` with `g.step` / `g.expect`.
-    - Variable capture: the `{% var <name> %}` marker inside a step sentence captures a value from the page; the
-      `{{ <name> }}` marker in subsequent sentences (steps and checks) substitutes the captured value. Sentences are
-      string literals: `{{ … }}` / `{{ vars.<name> }}` are engine markers passed verbatim; a Python value enters a
-      sentence only via the `vars={...}` kwarg (separate namespaces: `{{ name }}` — memory, `{{ vars.name }}` — call
-      inputs). Capture is only for page dynamics (values unknown at test-writing time); static literals are written
-      without markers.
+    - Variable capture: the `{% var <name> %}` marker inside a step sentence captures a value from the page; a
+      captured value is referenced in subsequent sentences (steps and checks) in either of two forms —
+      `{{ <name> }}` (static: the value is rendered into the sentence and its cache address, each value its own
+      cache entry) or `{% dynamic <name> %}` (dynamic: the value resolves at every execution, the sentence keeps
+      one cache entry for any value). Sentences are string literals: `{{ … }}` / `{{ vars.<name> }}` / `{% var %}` /
+      `{% dynamic %}` / `{% static %}` are engine markers passed verbatim; a Python value enters a step only via
+      the `vars={...}` kwarg (separate namespaces: `{{ name }}` — memory, `{{ vars.name }}` — call inputs), in the
+      same two forms — `{{ vars.name }}` or `{% dynamic vars.name %}`. Capture is only for page dynamics (values
+      unknown at test-writing time); static literals are written without markers.
+    - Dynamic inputs: `vars=` accepts values of any type; a callable input runs once per execution of the step (a
+      one-time code, a value read from env at execution) — the runtime never writes the resolved value into a
+      request or a log record; the error text of a failed comparison may quote it.
+    - Page-object methods may take arguments: an argument enters the method's sentences as a step input (`vars=`)
+      in either form — the dynamic one keeps one shared cache entry for every value, the static one gives each
+      value its own entry; capture markers inside a method read and save the vars of the calling test.
     - Page addressing: for pages of the site under test, use a path relative to `site.base_url` in the step sentence (
       the runtime composes site navigation from the directive; switching environments means switching `site.base_url`
       plus one run without `--strict-mode`); for external pages (a foreign origin), use the full URL in the step.
