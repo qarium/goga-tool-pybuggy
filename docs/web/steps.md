@@ -124,7 +124,7 @@ Two sentences share one value (`name` — a plain value passed twice) and one ta
   family as a malformed capture tag.
 - Availability is checked at the call, before any cache or LLM work: a reference to an input
   this step never passed, or to a capture not saved yet, fails with `PrettyplayError` naming the
-  reference. One name reached from both sources in a single sentence is an authoring error too.
+  reference.
 - `vars=` takes values of any type: a static `{{ vars.x }}` interpolates the string form, a
   dynamic value reaches the step code as is (a number stays a number). A callable input runs
   once per execution of the step — the generating run, a settle retry, a cached replay — so
@@ -134,10 +134,12 @@ Two sentences share one value (`name` — a plain value passed twice) and one ta
   keep callables behind the dynamic tag.
 - `{% static expr %}` is the plain interpolation written as a tag — an exact synonym of
   `{{ expr }}` for any Jinja expression: the value enters the sentence and the cache address.
-- Where the value goes: the LLM instruction carries a `<dynamic:name>` placeholder and the
+- Where the value goes: the LLM instruction carries a `<dynamic:key>` placeholder and the
   request names the reference — never the value — in its DYNAMICS block; the generated code reads
-  `DYNAMICS["name"]`, and a deterministic check before the first execution rejects any other
-  way of reading it. The cache address, the log line and the Allure step title keep the tag
+  `DYNAMICS["key"]`, and a deterministic check before the first execution rejects any other
+  way of reading it. The key is what follows `{% dynamic ` in the tag — `vars.slot` for a call
+  input, `video_title` for a capture — so one name may serve as both in one sentence, each read
+  through its own key. The cache address, the log line and the Allure step title keep the tag
   verbatim.
 - Hygiene: the runtime writes a resolved value into no request and no log record. The exception
   is the error of a failed comparison — its text may quote the value, and the requests and logs

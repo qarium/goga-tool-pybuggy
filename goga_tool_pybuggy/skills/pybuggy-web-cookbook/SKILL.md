@@ -302,8 +302,9 @@ case into `Precondition:`/`Data:`); `Algorithm:` is replaced by `Steps:`.
   with whatever the page holds. The arguments of a page-object method follow the same rule: a
   dynamic input keeps one shared entry for every value, a static one gives each value its own
   entry. A dynamic step's cache file defines a module-level
-  `DYNAMICS = {}` and reads the value as `DYNAMICS["name"]`; the runtime fills the dict before
-  every execution — the file never contains the value.
+  `DYNAMICS = {}` and reads the value as `DYNAMICS["key"]` — what follows `{% dynamic ` in the
+  tag, `vars.<name>` for a call input or `<name>` for a capture; the runtime fills the dict
+  before every execution — the file never contains the value.
 - Run the first run **without** `--strict-mode` (strict = 0 LLM calls — a new step fails in
   strict mode). Run repeated runs and CI **with** `--strict-mode` (replay from the cache).
 - Never edit the cache by hand; to regenerate a step, delete its cache file and let the next

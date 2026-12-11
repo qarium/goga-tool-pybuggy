@@ -112,8 +112,9 @@ the following conditions hold:
   first run — generation; right after it — the repeat run of the same test (a stable green). Both
   without `--strict-mode`; strict belongs to accept and CI. A sentence with a `{% dynamic %}`
   reference keeps one cache entry for any value — its file defines `DYNAMICS = {}` and reads
-  `DYNAMICS["name"]`; the runtime fills the dict before every execution (the value is never in
-  the file).
+  `DYNAMICS["key"]` (the key is what follows `{% dynamic ` in the tag: `vars.<name>` for a call
+  input, `<name>` for a capture); the runtime fills the dict before every execution (the value is
+  never in the file).
 - **Executable form of the Browser endpoint address:** write the address from requirements §1 into
   the commands in a form that is executable in the current environment: a loopback address
   (`127.0.0.1`/`localhost`) inside a Docker container (`test -f /.dockerenv`) →
