@@ -233,6 +233,23 @@ class TestBasePageStepProxies:
 
         assert web.expects == [("Поле содержит значение", 2, None, None, None)]
 
+    def test_proxies_pass_vars_of_any_type_through_unchanged(self):
+        """A number and a callable reach the runtime as passed — the page validates and converts nothing."""
+
+        def next_query() -> str:
+            return "lamp"
+
+        sentence = 'Fill the "Search" field with {% dynamic vars.query %}'
+        inputs = {"query": next_query, "limit": 5}
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "")
+
+        page.step(sentence, vars=inputs)
+        page.expect("5 results are shown", vars=inputs)
+
+        assert web.steps == [(sentence, None, None, inputs, None)]
+        assert web.expects == [("5 results are shown", None, None, inputs, None)]
+
     def test_group_delegates_and_returns_the_group(self):
         web = FakeWeb("https://example.com")
         page = BasePage(web, "")

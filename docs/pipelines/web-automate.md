@@ -61,12 +61,16 @@ stage writes no test code — its only code is the page-object methods of step 4
    sentences (the future `page.step`/`page.expect`, gathered by work context into
    `page.group` blocks), Use. Every routine is approved by the
    user (WAIT).
-4. **Pages** — page-method extraction: a parameter-free step sequence repeated across the
-   routines of one page object (verbatim-identical sentences, no capture markers, no
-   varying literals) becomes a method of the page's module under `pages/`, with its usage
-   file `.goga/usages/cooks/page-<name>.md`; the affected routines get a target sentence
-   carrying a `Use` reference instead of the repeated steps. The methods and the routine
-   edits are approved by the user (WAIT); no candidates is an empty report, not a stop.
+4. **Pages** — page-method extraction: a step sequence repeated across the routines of one
+   page object becomes a method of the page's module under `pages/` — identical sentences
+   give a method without arguments, sentences differing only in data give a method with
+   arguments (each differing fragment is one argument, declared in the routine's `Data:`;
+   it enters the method's sentences as a step input — `{% dynamic vars.<name> %}` or
+   `{{ vars.<name> }}`); capture markers stay as written when every occurrence carries the
+   same ones. The method gets its usage file `.goga/usages/cooks/page-<name>.md`; the
+   affected routines get a target sentence carrying a `Use` reference instead of the repeated
+   steps. The methods and the routine edits are approved by the user (WAIT); no candidates is
+   an empty report, not a stop.
 5. **Cell map** — distribute the ready routines across cells (a variant is proposed;
    WAIT).
 6. **Assembly** — assemble the complete CODEMANIFEST of every cell (Header: base block +

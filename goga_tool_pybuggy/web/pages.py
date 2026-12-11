@@ -17,6 +17,12 @@ a same-named button press it in their own contexts, the generated code of one ne
 for the other. A step called inline from a test stays the test's own per-test entry. The
 discrimination is automatic — the caller frame of the proxy is a bound method of this very page
 or it is not — no path is ever passed by hand (see ``_scope_if_page_call``).
+
+The proxy is pass-through: the sentence is the template source and its inputs ride ``vars``
+unchanged — the prettyplay markers (``{{ … }}``, ``{% var %}``, ``{% static %}``,
+``{% dynamic %}``) reach the engine verbatim, and the page adds no template handling of its
+own. A page method may take arguments; the method passes their values into its own sentences
+as step inputs (``vars=``).
 """
 
 from __future__ import annotations
@@ -173,7 +179,7 @@ class BasePage:
         *,
         tries: int | None = None,
         delay: float | None = None,
-        vars: dict[str, str] | None = None,
+        vars: dict[str, object] | None = None,
     ) -> None:
         """Execute one action step sentence through the bound runtime.
 
@@ -186,7 +192,8 @@ class BasePage:
             text: The step sentence — the template source, exactly as ``web.step`` takes it.
             tries: Keyword-only retry count; ``None`` — the settle mode (see ``web.step``).
             delay: Keyword-only quiet pre-step pause in seconds.
-            vars: Keyword-only call-local string inputs of the step.
+            vars: Keyword-only call-local inputs of the step — values of any type, passed to
+                the runtime unchanged.
         """
         self.web.step(text, tries=tries, delay=delay, vars=vars, _scope=_scope_if_page_call(self))
 
@@ -196,7 +203,7 @@ class BasePage:
         *,
         tries: int | None = None,
         delay: float | None = None,
-        vars: dict[str, str] | None = None,
+        vars: dict[str, object] | None = None,
     ) -> None:
         """Execute one assertion step sentence through the bound runtime.
 
@@ -208,7 +215,8 @@ class BasePage:
                 takes it.
             tries: Keyword-only retry count; ``None`` — the settle mode.
             delay: Keyword-only quiet pre-step pause in seconds.
-            vars: Keyword-only call-local string inputs of the expectation.
+            vars: Keyword-only call-local inputs of the expectation — values of any type,
+                passed to the runtime unchanged.
         """
         self.web.expect(text, tries=tries, delay=delay, vars=vars, _scope=_scope_if_page_call(self))
 

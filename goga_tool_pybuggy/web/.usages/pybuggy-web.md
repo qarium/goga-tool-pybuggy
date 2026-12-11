@@ -295,8 +295,8 @@ Two sentences share one value (`name` — a plain value passed twice) and one ta
   `vars.` plus one name — `{% dynamic vars.slot %}` reads the call input `slot`. Anything else (a
   dotted path, a string literal, a filter) fails at the call as an authoring error, the same
   family as a malformed capture tag.
-- Availability is checked before any browser, cache or LLM work: a reference to an input this
-  step never passed, or to a capture not saved yet, fails with `PrettyplayError` naming the
+- Availability is checked at the call, before any cache or LLM work: a reference to an input
+  this step never passed, or to a capture not saved yet, fails with `PrettyplayError` naming the
   reference. One name reached from both sources in a single sentence is an authoring error too.
 - `vars=` takes values of any type: a static `{{ vars.x }}` interpolates the string form, a
   dynamic value reaches the step code as is (a number stays a number). A callable input runs

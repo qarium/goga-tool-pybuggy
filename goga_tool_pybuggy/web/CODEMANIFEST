@@ -190,7 +190,10 @@ Annotations: |
        shared entry of every test of this page.
     4. step, expect and group proxy their sentences to the bound runtime verbatim — the page's
        own surface for tests and scenario methods alike, the keyword-only parameters passed
-       through unchanged — attaching the calling page method's cache scope (the page module's
+       through unchanged (the sentence is the template source — the prettyplay markers
+       `{{ … }}` / `{% var %}` / `{% static %}` / `{% dynamic %}` reach the engine verbatim;
+       the vars keyword carries call-local inputs of any type) — attaching the calling page
+       method's cache scope (the page module's
        path under a .cache segment with the method's own name as the last segment) exactly
        when the proxy call originates from the page's own code: a bound method of this very
        instance, the activation call, or a helper nested inside the page's own source files (a
@@ -209,6 +212,15 @@ Annotations: |
       `prettyplay`); the call is never overridden — scenario logic lives in named methods.
     - step, expect and group are reserved names of the page surface — a subclass never
       redefines them.
+    - The page adds no template handling of its own — the sentence and its inputs reach the
+      runtime verbatim; a wrong sentence (an unavailable name, an unknown marker) is the
+      library's loud authoring error raised at the call.
+    - A page method may take arguments — the method passes their values into its own sentences
+      as step inputs (the vars keyword), in either of two forms: static (`{{ vars.x }}` /
+      `{% static vars.x %}` — the value enters the sentence and the cache address, one cache
+      entry per value) or dynamic (`{% dynamic vars.x %}` — the value stays out of the sentence,
+      one cache entry for every value). Capture markers inside a method read and write the
+      memory of the calling test.
     - The cache scope is derived, never declared — the concrete class's module path
       (type(page).__module__, dots as separators) with the calling method's own name as the
       last segment; a subclass in another module is its own vocabulary, and one method is its
@@ -240,10 +252,11 @@ Annotations: |
       The full page URL — the site base URL with this page's path, slashes normalized; raises
       the loud actionable PrettyplayError when the site base URL is unset.
   methods:
-    "step(text: str, tries: int | None = None, delay: float | None = None, vars: dict[str, str] | None = None)": |
+    "step(text: str, tries: int | None = None, delay: float | None = None, vars: dict[str, object] | None = None)": |
       Execute one action step sentence through the bound runtime — the sentence and the
-      keyword-only parameters passed through verbatim.
-    "expect(text: str, tries: int | None = None, delay: float | None = None, vars: dict[str, str] | None = None)": |
+      keyword-only parameters passed through verbatim; `vars` carries call-local inputs of any
+      type, unchanged.
+    "expect(text: str, tries: int | None = None, delay: float | None = None, vars: dict[str, object] | None = None)": |
       Execute one assertion step sentence through the bound runtime — the same pass-through
       form as the action proxy.
     "group(prompt: str, speed: int | None = None, delay: float | None = None) -> g: StepGroup": |
