@@ -58,9 +58,10 @@ Execute the steps strictly sequentially — one at a time. Validate each step's 
 - Invoke: `goga-tool-pybuggy-web-automate-testcases-pages`
 - Reads: [ROUTINES_REPORT], [TESTCASES_INTAKE] (§2 — page-object bindings), [TOOLS_REPORT]
 - Output: [PAGE_METHODS_REPORT] + methods in `pages/**` + usage files
-  `.goga/usages/cooks/page-<name>.md` + the updated [ROUTINES_REPORT] (non-parameterized sequences
-  repeated across the routines of a page have become target sentences with the reference
-  ``Use `page-<name>` — method `<method>```)
+  `.goga/usages/cooks/page-<name>.md` + the updated [ROUTINES_REPORT] (step sequences repeated
+  across the routines of a page have become target sentences with the reference
+  ``Use `page-<name>` — method `<method>```; a method with arguments takes its values from the
+  Routine's `Data:`)
 - WAIT: approval of the page methods and the edits to the affected routines
 - STOP if: the module `pages/<…>_page.py` is missing despite a confirmed §2 binding; the user
   does not approve the methods after iterations. No candidates — not a STOP (an empty report)
@@ -107,8 +108,9 @@ An empty section = an incomplete sub-skill = STOP of the pipeline.
   only)
 - put locators/selectors/testids into routine annotations (`Prompt:`, step sentences, `Data:`) —
   element addressing goes by visible names in step sentences
-- parameterize page-object methods — a method candidate must be free of the markers
-  `{% var %}` / `{{ … }}` and of literals that change between occurrences
+- merge step sequences that differ in their steps or checks into one page-object method — only
+  sequences repeating across routines become a method, and only their data differences become
+  arguments
 - store REQ identifiers in CODEMANIFESTs and usage files (the coverage registry is session-time;
   usage files are read by agents without topic context)
 - write step sentences anywhere except the `Steps:` of routines (and the page-object methods
@@ -128,9 +130,10 @@ An empty section = an incomplete sub-skill = STOP of the pipeline.
 - group the steps as much as possible by work context — a sequence working with one context
   (a widget, a dialog, a form, an entity) is a group item with nested items, checks included,
   with no step-count limit
-- extract non-parameterized step sequences that repeat across routines into page-object methods
+- extract step sequences that repeat across routines into page-object methods
   (pages stage: a method + the usage file `page-<name>` + a target sentence in the routine with
-  a `Use` reference); reuse existing methods, do not duplicate
+  a `Use` reference) — an identical sequence becomes a method without arguments, a sequence
+  differing only in data becomes a method with arguments; reuse existing methods, do not duplicate
 - offer the user ready solutions at every WAIT; cell boundaries are a design decision
 - after materialization, run `goga lint` and `goga schema tests/`
 - rehearse every materialized Routine in the live browser (primary `Data:` variant) before the

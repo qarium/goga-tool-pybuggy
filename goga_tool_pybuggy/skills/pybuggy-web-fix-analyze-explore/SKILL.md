@@ -130,8 +130,10 @@ failure is on an action):
       `check`);
     - check → compare the observed state **verbatim**: the text is present, the URL matches,
       the state is observable; transient banners/toasts — at the trigger moment, within the same step;
-    - capture `{{ <name> }}` → the value is observable, record it; marker `{{ vars.<name> }}` →
-      substitute the `vars=` argument value.
+    - a `{% var <name> %}` capture → the value is observable, record it; a reference
+      `{% dynamic <name> %}` / `{{ <name> }}` → substitute the captured value;
+    - a marker `{{ vars.<name> }}` / `{% dynamic vars.<name> %}` → substitute the `vars=`
+      argument value (inside a page method — the argument's value from the call).
 3. **Outcome**:
     - **PASSED** — executed as the sentence describes;
     - **INFEASIBLE** — not executable: the visible name does not resolve on the page, the control

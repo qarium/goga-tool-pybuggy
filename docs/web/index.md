@@ -9,7 +9,7 @@ test requesting the fixture fails with pytest's standard `fixture 'web' not foun
 
 The web kind's documentation has three pages: this one — activation, writing tests, run
 modes, and the step cache; [Steps](steps.md) — the step parameters, captured variables,
-groups, the raw-Playwright escape hatch, and the failure verdicts; and the
+dynamic references, groups, the raw-Playwright escape hatch, and the failure verdicts; and the
 [web document](configuration.md) — `.goga/tools/pybuggy/web.yml`, the fixed-path settings
 file written by `goga tool pybuggy init` (test kind `web` or `both`).
 
@@ -65,7 +65,7 @@ def test_duckduckgo_search(web):
 - `web.expect(sentence)` — an **assertion step**: polled until it holds or the polling
   budget ends.
 - Both take the keyword-only `tries` / `delay` / `vars` parameters — repeats, a pre-step
-  pause, and call-local inputs (see [Step parameters](steps.md#step-parameters)).
+  pause, and call-local inputs of any type (see [Step parameters](steps.md#step-parameters)).
 - `web.group(prompt)` — the block for the steps of one work context: group as much as
   possible, checks included; the group renders as one Allure group (see
   [Groups](steps.md#groups)).
@@ -84,8 +84,11 @@ def test_duckduckgo_search(web):
   starts generating only after the trigger already ran (see
   [Transient elements](steps.md#transient-elements)).
 - Capture values from a page into variables addressed by name in later sentences —
-  `{% var <name> %}` captures, `{{ <name> }}` interpolates (see
-  [Capture vars](steps.md#capture-vars-from-a-page)).
+  `{% var <name> %}` captures, a later sentence reads it as `{{ <name> }}` or
+  `{% dynamic <name> %}` (see [Capture vars](steps.md#capture-vars-from-a-page)).
+- A value that changes between runs can stay out of the sentence — `{% dynamic <name> %}` and
+  `{% dynamic vars.<name> %}` resolve at execution and keep one cache entry for every value
+  (see [Dynamic references](steps.md#dynamic-references-values-that-resolve-at-execution)).
 - Everything captured — and every step sentence — reaches the LLM provider prompt and the
   repository: **never put secrets in step sentences** (no passwords, tokens, keys,
   personal data).
@@ -126,6 +129,23 @@ def test_login_form(page_login):
         page.expect("The login form is visible")
 ```
 
+A method may take arguments — the data is passed by the test and enters the method's sentences
+as a step input:
+
+```python
+class CatalogPage(BasePage):
+    def search(self, query: str) -> None:
+        """Search the catalog for a query — the same cache entries for every query."""
+        with self.group("Search the catalog") as g:
+            g.step('Fill the "Search" field with {% dynamic vars.query %}', vars={"query": query})
+            g.step('Click the "Find" button')
+
+
+def test_catalog_search(page_catalog):
+    with page_catalog() as page:
+        page.search("laptop")
+```
+
 - A page object is a **`BasePage` subclass** carrying behavior only — the **address never
   lives in the class**: it arrives as the required constructor argument, the per-page fixture
   binding it (`LoginPage(web, "/login")`).
@@ -144,7 +164,8 @@ def test_login_form(page_login):
 - **The step surface is proxied onto the page** — `page.step` / `page.expect` / `page.group`
   without the `.web` hop; the runtime stays public for everything else
   (`page.web.run_on_page`). step/expect/group are reserved names, never redefined by a
-  subclass.
+  subclass. The page adds no template handling of its own: the sentence and its inputs reach
+  the runtime verbatim.
 - **Encapsulate the page's logic as methods**: closing a cookie banner, a form flow, adding to
   cart — a repeated scenario becomes a method running its steps through the same proxied
   surface. The test reads as domain actions; the sentences live next to the page they belong
@@ -160,6 +181,15 @@ def test_login_form(page_login):
   (position, role, visible text), never against the data of the moment that generated them,
   unless that data is guaranteed in every state the method runs from (see
   [Step cache](#step-cache)).
+- **A method may take arguments.** The data a method works with is passed by the calling test
+  and enters the method's sentences as a step input (`vars=`) — the same two forms as anywhere
+  else: `{% dynamic vars.query %}` keeps the sentence and its cache entry the same for every
+  value, `{{ vars.query }}` gives each value its own entry in the shared cache (fine for a
+  small, stable set of values). Capture markers work inside a method too — it reads and saves
+  the vars of the calling test: `{% var <name> %}` in a method sentence saves into the calling
+  test's memory, `{% dynamic <name> %}` / `{{ <name> }}` read it. Pass to each sentence only the
+  inputs it references, and pass the data of the moment as arguments instead of writing it into
+  the sentences.
 - `page.url` — the joined URL (`<site.base_url>/<path>`, slashes normalized; an empty or `/`
   path keeps the declared base verbatim — its trailing slash is significant); the activation
   call is an ordinary step of the cycle (generated once, replayed from the cache like every
@@ -212,7 +242,9 @@ one test into another.
 | `pytest tests/ --browser-endpoint ws://host:port` | endpoint | runs against a remote Playwright endpoint (`ws://`/`wss://`) or a CDP browser (`http://`/`https://`) for this run — it overrides `browser.endpoint` of the web document; a typed empty string forces the local launch |
 
 Both mode flags **force** their mode on — they never switch off a mode enabled in the web
-document. CI should always run web suites with `--strict-mode`.
+document. CI should always run web suites with `--strict-mode`. A dynamic reference never
+misses on a changed value — its address carries the tag, not the value (see
+[Step cache](#step-cache)).
 
 ## Step cache
 
@@ -246,6 +278,15 @@ files are never deleted
 automatically — a run that fails mid-test keeps the cached steps it never reached. Do not
 edit cache files by hand — delete a step's file to force its regeneration on the next
 non-strict run (deleting a method's file affects every test calling that method).
+
+A step's address is its rendered sentence. An interpolated value is part of it — `Open the video
+'Cool title'` and `Open the video 'New title'` are two entries — while the `{% var %}` capture
+tag and the `{% dynamic %}` reference tag stay verbatim: `Open the video {% dynamic video_title %}`
+is one entry for every title. A page method's arguments follow the same rule: a dynamic input
+keeps one shared entry for every argument value, a static one gives each value its own entry.
+A dynamic step's cache file defines a module-level `DYNAMICS = {}` and reads the value as
+`DYNAMICS["video_title"]`; the runtime fills the dict before every execution — the file never
+contains the value, and the replay uses the current one.
 
 ## Reporting
 

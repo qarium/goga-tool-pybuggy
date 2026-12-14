@@ -91,8 +91,9 @@ the following conditions hold:
 - **Mode: TESTING.** The deliverable is test code (`test_*.py`), not production code. The web-cell
   CODEMANIFEST is a read-only contract and the source of truth.
 - **Runtime:** page fixtures `page_<name>` (activation `with page_<name>() as page:`, the surface
-  `page.step`/`page.expect`/`page.group`), variable captures, per-test `@generation_prompt`
-  decorators (materialize the annotation's `Prompt:` section), the cache next to the test, the
+  `page.step`/`page.expect`/`page.group`), variable captures and dynamic references, per-test
+  `@generation_prompt` decorators (materialize the annotation's `Prompt:` section), the cache
+  next to the test, the
   modes `--strict-mode`/`--interactive`/`--browser-endpoint`. Load
   `goga-tool-pybuggy-web-usage` and `goga-tool-pybuggy-web-cookbook`.
 - **Step sentences:** one step = one action; the address of a page of the site under test is a path
@@ -109,7 +110,11 @@ the following conditions hold:
   (page-method sentences — the shared cache `pages/.cache/<page>/<method>/`, the activation — `__call__`); the cache is
   committed. The
   first run — generation; right after it — the repeat run of the same test (a stable green). Both
-  without `--strict-mode`; strict belongs to accept and CI.
+  without `--strict-mode`; strict belongs to accept and CI. A sentence with a `{% dynamic %}`
+  reference keeps one cache entry for any value — its file defines `DYNAMICS = {}` and reads
+  `DYNAMICS["key"]` (the key is what follows `{% dynamic ` in the tag: `vars.<name>` for a call
+  input, `<name>` for a capture); the runtime fills the dict before every execution (the value is
+  never in the file).
 - **Executable form of the Browser endpoint address:** write the address from requirements §1 into
   the commands in a form that is executable in the current environment: a loopback address
   (`127.0.0.1`/`localhost`) inside a Docker container (`test -f /.dockerenv`) →

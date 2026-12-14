@@ -148,7 +148,7 @@ For each routine — every step sentence, top-level and nested in a group (and t
    a page-object method — **High** (the unit of generation is the sentence, not the group).
    **An expectation verifies only what the test set up**: a value entered/selected/normalized by
    this test's steps (declared in `Data:` — even as the single variant), captured with
-   `{{ <name> }}`, or resulting from the test's operation (after "Save"/reload the field carries
+   `{{ <name> }}` / `{% dynamic <name> %}`, or resulting from the test's operation (after "Save"/reload the field carries
    what the test saved); expecting a literal the test neither set nor captured (a field's
    initial state, a full name, balances, content not created by this test) — **High** (fix —
    a preparation step / value canonicalization, a `{{ <name> }}` capture, or dropping the check).
@@ -173,11 +173,14 @@ For each routine — every step sentence, top-level and nested in a group (and t
    **High** (a linear test is impossible: logic in the body = excessive parameterization).
 8. **Variable captures**: a capture is the marker `{% var <name> %}` inside a step sentence
    ("Save the title of the third video into `{% var video_title %}`"); a reference to a captured
-   value is the marker `{{ <name> }}` in subsequent sentences (steps and checks); names in
-   `{{ … }}` are declared by a `{% var … %}` capture (and listed in `Data:`) — a reference to an
-   undeclared variable is **Medium**; declared but unused — **Medium**; capturing a value known
-   when writing the test (a static URL/literal) — **Medium** (a redundant capture: statics are
-   written into sentences literally; markers are only for page dynamics).
+   value is `{{ <name> }}` or `{% dynamic <name> %}` in subsequent sentences (steps and checks)
+   — both forms are valid: the first renders the value into the sentence and its cache address,
+   the second keeps the value out of the sentence and resolves it at every execution; a name
+   referenced in either form is declared by a `{% var … %}` capture (and listed in `Data:`) — a
+   reference to an undeclared variable is **Medium**; declared but unused — **Medium**;
+   capturing a value known when writing the test (a static URL/literal) — **Medium** (a
+   redundant capture: statics are written into sentences literally; markers are only for page
+   dynamics).
 9. **Steps cover the Purpose**: what the Purpose declares is verified by at least one
    verification sentence — the Purpose promises "search finds products" but there is no
    expectation of the results — **High**.
@@ -192,7 +195,8 @@ For each routine — every step sentence, top-level and nested in a group (and t
    item — its absence is **High**.
 2. **Data:** — the test's internal data: captures, parameterization variants, and **values that
    the test itself sets** (fills in/selects/arranges through preparation) — declared here even
-   as the single variant, and they flow into the steps and checks; a test-set value living only
+   as the single variant, and they flow into the steps and checks and into the arguments of a
+   page-object method the routine calls (by the argument names); a test-set value living only
    in `Steps:` (not declared in `Data:`) — **Medium** (fix — declare it in `Data:` as the single
    variant).
 3. **Prompt:** — only page-generation peculiarities (a cookie banner, a native `<select>`, the
@@ -207,8 +211,10 @@ For each routine — every step sentence, top-level and nested in a group (and t
    absence is **High**.
    ``Use `page-<name>` … — method `<method>` `` resolves fully: the key — to an existing file
    `.goga/usages/cooks/page-<name>.md`, the method — to an existing method of the `pages/**`
-   module of the page (a phantom — **High**); the method's goal sentence must be free of
-   parameterization — `{% var %}` / `{{ … }}` markers or varying literals are **High**; a
+   module of the page (a phantom — **High**); every argument of the method has a value in the
+   Routine's `Data:` by the argument name — a missing value is **High**; the goal sentence names
+   the goal in plain words — step markers inside it are **High** (the sentences live in the
+   method); a
    page-object method without a reference from routines — **Medium** (dead page code).
 5. **Purpose** — a behavioral statement (what and why it checks), not a headline duplicating the
    name — a tautology is **Medium**.
@@ -283,9 +289,11 @@ Before finishing, check:
    (external ones by full URL),
    concrete separate expectations (only what the test set — from `Data:`/a capture/the
    operation's result), secrets, grouping by work context (every multi-step sequence of one
-   context is a group item with nested items), parameterization linearity, captures)?
+   context is a group item with nested items), parameterization linearity, captures and their
+   references in both forms)?
 6. Has routine assembly been checked (signatures and bullets — page fixtures only, auth
-   preconditions, `Prompt:` appropriateness, `Use …`,
+   preconditions, `Prompt:` appropriateness, `Use …` (the arguments of a page-object method
+   declared in `Data:`),
    Purpose↔Steps) and the cells (the merge preserved existing routines, collisions)?
 7. Are `goga lint` and `goga schema tests/` green (including after the edits)?
 8. Was each finding shown one at a time with an Apply/Alternative/Skip choice, and were edits

@@ -108,13 +108,13 @@ methods), then the dependent ones. For every modified test:
    - a group item (the steps of one work context, with nested items) →
      `with page.group("<group item>") as g:` with the nested items as `g.step("…")` /
      `g.expect("…")`;
-   - a goal sentence with a method → `page.<method>()` inside the activation block,
-     outside group blocks;
+   - a goal sentence with a method → `page.<method>(...)` inside the activation block,
+     outside group blocks — the arguments by keyword, their values from the Routine's `Data:`;
    - navigation → the activation `with page_<name>() as page:` (not an inline step
      with a URL);
    - external pages — a full URL in the sentence.
-   Sentences are string literals; the `{{ … }}` / `{{ vars.… }}` markers verbatim;
-   a Python value — only through `vars={...}`.
+   Sentences are string literals; the `{{ … }}` / `{{ vars.… }}` / `{% var %}` /
+   `{% dynamic %}` markers verbatim; a Python value — only through `vars={...}`.
 2. **`Prompt:`** → `@generation_prompt("<bullet>")` (the import
    `from goga_tool_pybuggy import generation_prompt`); the decorator order = the
    bullet order, the texts verbatim; no `Prompt:` — no decorators.

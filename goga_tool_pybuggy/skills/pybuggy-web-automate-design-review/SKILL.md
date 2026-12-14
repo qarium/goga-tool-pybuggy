@@ -59,11 +59,12 @@ consistency). Merge them with the Phase 3 checks.
       `page.step` instead of `g.step` (they silently leave the group), or a group item flattened
       into top-level sentences — **High**;
     - variable captures are stated with their markers: `{% var <name> %}` captures a value in
-      a step sentence, `{{ <name> }}` substitutes the captured value into subsequent sentences
-      (references from `Data:`) — marker distortion is **High**;
-    - sentences are **string literals**: `{{ … }}` / `{{ vars.<name> }}` markers verbatim,
-      python values enter only via the `vars={...}` kwarg — prescribing f-strings/format in
-      sentences or values in sentence text is **High**;
+      a step sentence; a captured value is referenced in subsequent sentences (references from
+      `Data:`) as `{{ <name> }}` or `{% dynamic <name> %}` — both forms are valid — marker
+      distortion is **High**;
+    - sentences are **string literals**: `{{ … }}` / `{{ vars.<name> }}` / `{% var %}` /
+      `{% dynamic %}` markers verbatim, python values enter only via the `vars={...}` kwarg —
+      prescribing f-strings/format in sentences or values in sentence text is **High**;
     - distortion or absence of the mechanics is **High**.
 4. **Per-test instructions:** the `Prompt:` annotation section is materialized with
    `@generation_prompt("<bullet>")` decorators (import
@@ -101,9 +102,10 @@ consistency). Merge them with the Phase 3 checks.
    the design does not modify annotations — a violation is **High**.
 10. **Page methods:**
     - a target sentence referencing ``Use `page-<name>` — method `<method>` `` is materialized
-      by a call to `page_<name>.<method>()` — the methods are already written in `pages/**`
+      by a call to `page_<name>.<method>(...)` — the methods are already written in `pages/**`
       by the pages stage of the testcases pipeline (the contract is the `page-<name>.md`
-      usage files);
+      usage files); a method may take arguments — the call passes them by keyword with the
+      values from the Routine's `Data:` (a missing value is **High**);
     - inline steps are not generated for such a sentence (the sentences live in the method;
       the cache is shared across the method);
     - a navigation sentence with a path is materialized by activating `page_<name>()`
@@ -153,10 +155,11 @@ Before finishing, verify:
 3. Have you verified the test mode (`test_*.py`, no production code) and the Routine ↔
    `location` ↔ `test_<name>.py` trace?
 4. Have you verified the step mechanics (`page.step`/`page.expect`/`page.group` via the page
-   surface, captures — group items as `with page.group(…) as g:` blocks with the nested items
+   surface, captures and their references in both forms — group items as
+   `with page.group(…) as g:` blocks with the nested items
    as `g.step`/`g.expect`), the materialization of `Prompt:` with `@generation_prompt` decorators,
    and the materialization of the target sentence via a page object method call
-   (`page_<name>.<method>()` per `Use page-<name>`, without inline steps)?
+   (`page_<name>.<method>(...)` per `Use page-<name>`, the arguments from `Data:`, without inline steps)?
 5. Have you verified the generation and cache policy (first run via LLM without strict, the
    committed cache, the build's repeat run without strict, accept/CI — strict)?
 6. Is pytest pinned as the validation tool; do the run commands carry the

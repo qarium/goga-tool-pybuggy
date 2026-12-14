@@ -90,12 +90,14 @@ Every wording edit from the apply report is classified:
 ### Step 5. Page methods ↔ usage ↔ cache
 
 1. Every changed method is present in `pages/<…>_page.py` with the "after" sentences
-   (verbatim / with a registered edit); a method with step sentences takes only the `self`
-   parameter (steps are generated into cache files by the sentence text; parameters would spawn
-   an unbounded number of files; a method without steps may take parameters);
+   (verbatim / with a registered edit); a method may take arguments — an argument enters its
+   sentence as a step input (`vars=`): the dynamic form keeps one cache file per sentence for
+   every value, the static form gives each value its own file (fine for a small, stable set of
+   values); the calling tests pass the argument values by keyword from the Routines' `Data:`;
    `step`/`expect`/`group` are not overridden; the fixture and `__call__` are untouched (except
    a CH targeting them).
-2. `page-<name>.md` is synchronized: method name, reachable state, sentences verbatim; a deleted
+2. `page-<name>.md` is synchronized: method name, arguments, reachable state, sentences
+   verbatim; a deleted
    method is removed from the table; a new one is added.
 3. The shared cache `pages/.cache/<page>/<method>/` exists and is not empty for every method the
    coverage tests call; a deleted method has no cache left.
@@ -120,8 +122,9 @@ the text verbatim and in order; no `Prompt:` — no decorators; an extra decorat
     - a locator/selector/testid in a sentence, `Prompt:`, or usage.
 2. Secrets (passwords, tokens, keys, personal data) in sentences, decorators, or usage —
    **Critical**.
-3. `vars=`/markers: a Python value enters a sentence only through `vars={...}` and
-   `{{ vars.<name> }}`; f-strings/`.format` in sentences — **High**.
+3. `vars=`/markers: a Python value enters a step only through `vars={...}` — `{{ vars.<name> }}`
+   interpolates it into the sentence, `{% dynamic vars.<name> %}` hands it to the step code at
+   execution; f-strings/`.format` in sentences — **High**.
 
 ### Step 8. Masking
 

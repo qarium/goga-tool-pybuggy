@@ -4,7 +4,8 @@ The step sentence is the unit of generation: each sentence becomes Playwright co
 an LLM **once**, is cached next to the test, and replays from the cache on every later run.
 The basic forms — `web.step` / `web.expect` / `web.group` — are covered in
 [Web — Overview](index.md#writing-a-web-test); this page covers the step parameters,
-captured variables, groups, the raw-Playwright escape hatch, and the failure verdicts.
+captured variables, dynamic references, groups, the raw-Playwright escape hatch, and the failure
+verdicts.
 
 ## Step parameters
 
@@ -20,20 +21,34 @@ keyword-only parameters:
   (locator ambiguity, Python-level errors of the step code) never re-execute — they
   propagate.
 - `delay=S` — a quiet pause before the step, seconds (non-negative, fractional allowed).
-- `vars={...}` — call-local string inputs of this one step; every value must be a string.
+- `vars={...}` — call-local inputs of this one step: a mapping of names to values of any type.
   A separate namespace from captures: `{{ name }}` reads a captured memory value,
   `{{ vars.name }}` reads a call input — call inputs never establish memory.
 
-A sentence is always a plain string literal: `{{ … }}` and `{{ vars.… }}` are prettyplay
-markers reaching the engine verbatim, and a Python value enters a sentence only through
-`vars=`:
+A sentence is always a plain string literal: `{{ … }}`, `{{ vars.… }}`, `{% var %}`,
+`{% dynamic %}` and `{% static %}` are prettyplay markers reaching the engine verbatim, and a
+Python value enters a step only through `vars=`. There are two forms, and both are valid:
+
+- static — `{{ vars.… }}`: the value is rendered into the sentence and is part of its cache
+  address;
+- dynamic — `{% dynamic vars.… %}`: the value stays out of the sentence and reaches the step
+  code at execution (see
+  [Dynamic references](#dynamic-references-values-that-resolve-at-execution)).
 
 ```python
 page.expect(
-    "The driver row {{ driver_id }} shows {{ vars.expected_telephone }}",
+    "The driver row {% dynamic driver_id %} shows {{ vars.expected_telephone }}",
     vars={"expected_telephone": expected_telephone},
 )
 ```
+
+Here `driver_id` is a value captured earlier in the test (see
+[Capture vars](#capture-vars-from-a-page)) in the dynamic form, `expected_telephone` a Python
+value of the test in the static form; either could take the other form.
+
+Pass to a sentence only the inputs it references: an input that no `{% dynamic %}` names is a
+static binding — on the generating run its value reaches the LLM request and the log line of
+the step.
 
 ## Capture vars from a page
 
@@ -41,25 +56,95 @@ page.expect(
 def test_open_third_video(web):
     web.step("Open https://video.example.com/feed")
     web.step("Save the title of the third video in {% var video_title %}")
-    web.step("Open the video '{{ video_title }}'")
+    web.step("Open the video '{{ video_title }}'")  # static: the title is part of the sentence
 
-    web.expect("The opened video page shows the text '{{ video_title }}'")
+    web.expect("The opened video page shows the text {% dynamic video_title %}")  # dynamic: it is not
 ```
 
 - `{% var <name> %}` inside a step sentence captures a value from the page into a variable —
   place the marker inline at the point of the sentence where the value belongs.
-- `{{ <name> }}` in any later sentence — a step or an expectation — interpolates the captured
-  value; `{{ vars.<name> }}` interpolates a call-local input of this step (the `vars=`
-  parameter) — a separate namespace: `{{ <name> }}` reads memory, `{{ vars.<name> }}` reads
+- A captured value is referenced in any later sentence — a step or an expectation — in one of
+  two forms, and both are valid:
+    - static — `{{ <name> }}`: the value is rendered into the sentence and is part of its cache
+      address, so each value is a separate step with its own generated code; the log line and
+      the Allure step title show the value;
+    - dynamic — `{% dynamic <name> %}`: the value stays out of the sentence and resolves at
+      every execution of the step's code, so the sentence keeps one cache entry for any value —
+      a replay, `--strict-mode` included, works with whatever the page holds at the moment.
+- Choose by the value: one that is the same across runs, or from a small known set, reads
+  naturally in the static form; one that changes between runs (a generated order number, a
+  title other users keep changing) fits the dynamic form — in the static form every new value
+  is a new step, and a strict replay fails on it.
+- A step input travels the same two ways: `{{ vars.<name> }}` (static) and
+  `{% dynamic vars.<name> %}` (dynamic) read a call-local input of this step (the `vars=`
+  parameter) — a separate namespace from captures: `<name>` reads memory, `vars.<name>` reads
   the call inputs, and call inputs never establish memory.
 - Capture only a value the test cannot know at write time — dynamic page data (the title of
   the third video, a generated order number). A value known in advance — a URL, a typed
   text, an expected literal — stays inline in the sentence; capturing it is noise. A
   captured var lives inside its own test only (one session per test, nothing carries
   between tests).
+- A marker is part of the sentence text — sentences are plain string literals, and a Python value
+  rides the `vars=` parameter (see [Step parameters](#step-parameters)).
 - Everything captured — and every step sentence — reaches the LLM provider prompt and the
   repository: **never put secrets in step sentences** (no passwords, tokens, keys, personal
   data).
+
+## Dynamic references — values that resolve at execution
+
+The dynamic form keeps a value out of the sentence: the `{% dynamic %}` tag marks the position,
+and the value resolves at every execution of the step's code. Typical values are those that
+change between runs or between executions of the same step — a name generated per run, a slot
+other users keep booking, a one-time code.
+
+```python
+from uuid import uuid4
+
+
+def next_free_slot() -> str:  # your code — runs once per execution of the step
+    return booking_api.first_free_slot()
+
+
+def test_booking(page_booking):
+    name = f"guest-{uuid4().hex[:8]}"  # a new name on every run
+
+    with page_booking() as page:
+        page.step('Fill the "Guest name" field with {% dynamic vars.name %}', vars={"name": name})
+        page.step('Fill the "Slot" field with {% dynamic vars.slot %}', vars={"slot": next_free_slot})
+        page.step('Click the "Book" button')
+        page.expect("The confirmation shows the guest {% dynamic vars.name %}", vars={"name": name})
+```
+
+Two sentences share one value (`name` — a plain value passed twice) and one takes a callable
+(`next_free_slot`): a callable input runs afresh on every execution, a plain value is passed as is.
+
+- Grammar: one name — `{% dynamic video_title %}` reads the captured var of this test;
+  `vars.` plus one name — `{% dynamic vars.slot %}` reads the call input `slot`. Anything else (a
+  dotted path, a string literal, a filter) fails at the call as an authoring error, the same
+  family as a malformed capture tag.
+- Availability is checked at the call, before any cache or LLM work: a reference to an input
+  this step never passed, or to a capture not saved yet, fails with `PrettyplayError` naming the
+  reference.
+- `vars=` takes values of any type: a static `{{ vars.x }}` interpolates the string form, a
+  dynamic value reaches the step code as is (a number stays a number). A callable input runs
+  once per execution of the step — the generating run, a settle retry, a cached replay — so
+  every execution observes the current value; a callable that raises fails the step with an
+  error naming its input. A value several sentences must share is computed once and passed as a
+  plain value; a callable referenced only through `{{ vars.x }}` interpolates its `str()` form —
+  keep callables behind the dynamic tag.
+- `{% static expr %}` is the plain interpolation written as a tag — an exact synonym of
+  `{{ expr }}` for any Jinja expression: the value enters the sentence and the cache address.
+- Where the value goes: the LLM instruction carries a `<dynamic:key>` placeholder and the
+  request names the reference — never the value — in its DYNAMICS block; the generated code reads
+  `DYNAMICS["key"]`, and a deterministic check before the first execution rejects any other
+  way of reading it. The key is what follows `{% dynamic ` in the tag — `vars.slot` for a call
+  input, `video_title` for a capture — so one name may serve as both in one sentence, each read
+  through its own key. The cache address, the log line and the Allure step title keep the tag
+  verbatim.
+- Hygiene: the runtime writes a resolved value into no request and no log record. The exception
+  is the error of a failed comparison — its text may quote the value, and the requests and logs
+  that follow the failure read that text.
+- A dynamic tag works in `step` / `expect` sentences only — the group prompt is not a template.
 
 ## Transient elements
 
@@ -152,4 +237,5 @@ meets:
   healing on non-strict runs); a diagnosed product defect still fails the test loudly.
 
 In `--strict-mode` nothing regenerates: a cache miss or a failing step fails the test as-is —
-that is exactly what CI replay checks.
+that is exactly what CI replay checks. A dynamic reference never misses on a changed value —
+its address carries the tag, not the value.

@@ -62,18 +62,19 @@ Before saving, each CH is checked (`goga-cell` / `goga-tool-pybuggy-web-cookbook
    `location: test_<name>.py`.
 3. Sentences: one action per sentence, addressing by visible names, page paths — relative to
    base_url, checks — as separate expect-sentences (except transitions — in the trigger
-   sentence), markers `{% var %}` / `{{ }}` / `{{ vars.… }}` — verbatim. The steps the patch adds
-   or changes are grouped by work context (a group item with nested items; checks inside the
-   group); the grouping of untouched steps is not revised.
+   sentence), markers `{% var %}` / `{% dynamic %}` / `{{ }}` / `{{ vars.… }}` — verbatim. The
+   steps the patch adds or changes are grouped by work context (a group item with nested items;
+   checks inside the group); the grouping of untouched steps is not revised.
 4. No secrets; no locators.
 5. The set of affected tests covers the cache impact of each CH (whoever uses the stale cache is
    in the list).
 6. The `code-only` kind is marked explicitly; the other kinds that edit code have a counterpart
    in CODEMANIFEST.
-7. A page-object method with step sentences (`self.step` / `self.expect` / `self.group`) takes
-   no parameters except `self`: steps are generated into separate cache files by the sentence
-   text, and parameters would create an unlimited number of files; a method without steps (for
-   example, `run_on_page`) may take parameters. `step` / `expect` / `group` are not overridden.
+7. A page-object method with step sentences (`self.step` / `self.expect` / `self.group`) may
+   take arguments: an argument enters its sentence as a step input (`vars=`) — the dynamic form
+   `{% dynamic vars.<name> %}` keeps one cache file per sentence for every value, the static
+   form `{{ vars.<name> }}` gives each value its own file (fine for a small, stable set of
+   values). `step` / `expect` / `group` are not overridden.
 
 Fix a violation with a minimal edit in the CH field (within the already accepted decisions) or,
 if the decision requires the user, one more question from step 3.
