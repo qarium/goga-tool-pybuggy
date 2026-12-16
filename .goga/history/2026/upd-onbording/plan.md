@@ -660,7 +660,7 @@ byte-match the `.usages/init.md` § "The generated Dockerfile layouts" fences.
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them.**
 
-- [ ] `docs/getting-started.md` — replace the two bootstrap-table rows (the install-block row and
+- [x] `docs/getting-started.md` — replace the two bootstrap-table rows (the install-block row and
       the playwright row, lines ~98–99) with the `.usages/init.md` wording adapted to the page's
       compact style: the install block — `ENV NPM_CONFIG_PREFIX` + `ENV PATH` (the npm-global
       preamble), `COPY --chown=goga:goga  . /tmp/project`, `RUN cd /tmp/project && goga install
@@ -672,17 +672,19 @@ byte-match the `.usages/init.md` § "The generated Dockerfile layouts" fences.
       `web.yml` — written in place of the install block's closing `USER goga` (the section's own
       closing `USER goga` ends the Dockerfile), repinned in place on a browser change, relocated
       when a previous layout left the line inside the install block's root section, idempotent
-- [ ] `docs/getting-started.md` — add the "The generated Dockerfile" prose after the table with the
+      (wording adapted: "inside the old install block's root section" — the sweep grep
+      `inside the install block` must stay empty, so the literal phrase is kept out of docs/)
+- [x] `docs/getting-started.md` — add the "The generated Dockerfile" prose after the table with the
       two pinned fences mirroring `.usages/init.md` § "The generated Dockerfile layouts": the
       `FROM <base_image>` placeholder, the api fence (kind `api`), the web fence (the trailing root
       section takes over the install block's closing `USER goga`), the "pinned verbatim" note (the
       blank lines and the double space in the COPY line included; the `FROM` value session-answered,
       the browser dynamic from `web.yml`), and the re-run note (an older layout is replaced in place
       — never a second block or line)
-- [ ] `docs/cli/init.md` — line ~128: "the playwright line" → "the playwright section"
-- [ ] `docs/cli/init.md` — replace the two bootstrap-table rows (~140–141) with the new artifact
+- [x] `docs/cli/init.md` — line ~128: "the playwright line" → "the playwright section"
+- [x] `docs/cli/init.md` — replace the two bootstrap-table rows (~140–141) with the new artifact
       wording (same shape as the `getting-started.md` rows above, adapted to this page's style)
-- [ ] `docs/cli/init.md` — rewrite the install-block prose paragraph (~145–152): the ENV preamble
+- [x] `docs/cli/init.md` — rewrite the install-block prose paragraph (~145–152): the ENV preamble
       puts the goga user's npm-global bin on the image `PATH`; the project copy is owned by the goga
       user via `COPY --chown=goga:goga  . /tmp/project`; the bulk install runs as the image's default
       user elevating through sudo (`RUN cd /tmp/project && goga install --sudo && rm -rf
@@ -690,17 +692,19 @@ byte-match the `.usages/init.md` § "The generated Dockerfile layouts" fences.
       takes that line over (`USER root` / `RUN playwright install --with-deps <browser>` /
       `USER goga`) — **keep** the existing "the bulk `goga install` reads the `tools:` record …
       single version source" and the custom-`dockerfile`-path sentences
-- [ ] `goga_tool_pybuggy/.usages/assembly.md` (~line 186) — "Dockerfile install line" → "Dockerfile
+- [x] `goga_tool_pybuggy/.usages/assembly.md` (~line 186) — "Dockerfile install line" → "Dockerfile
       install block and playwright section"; nothing else on the page changes
-- [ ] Verify the fences byte-match `.usages/init.md` § "The generated Dockerfile layouts" (the
+- [x] Verify the fences byte-match `.usages/init.md` § "The generated Dockerfile layouts" (the
       double space in the COPY line and every blank line included)
-- [ ] Sweep for stale wording — none may remain: `grep -rn "playwright line"
+- [x] Sweep for stale wording — none may remain: `grep -rn "playwright line"
       docs/ goga_tool_pybuggy/.usages/assembly.md` (empty); `grep -rn "COPY . /tmp/project" docs/`
       (empty — the chown-less COPY is gone); `grep -rn "goga install && rm" docs/` (empty — the plain
       RUN is gone from the docs; it lives only in the legacy constants of `bootstrap.py` and the
       tests); `grep -rn "inside the install block" docs/` (empty)
-- [ ] Lint (R3 — unchanged Python surface, but run the gate anyway):
+- [x] Lint (R3 — unchanged Python surface, but run the gate anyway):
       `.venv/bin/ruff check goga_tool_pybuggy tests` — clean; commit the docs mirrors
+      (ruff format --check and the full suite `pytest tests/ -x` also run per R3 — clean,
+      2171 passed / 21 skipped)
 
 ### Task 4: Final verification and lockstep audit (verification)
 
