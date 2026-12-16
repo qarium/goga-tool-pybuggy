@@ -36,8 +36,8 @@ models for the one-time generation; **LLM API keys live only in the environment 
 One environment requirement applies to every web run:
 
 - Browser binaries: run `playwright install --with-deps <browser>` locally (the
-  `pybuggy init` bootstrap appends the matching `RUN` line to the project Dockerfile for
-  image runs).
+  `pybuggy init` bootstrap writes the matching browser install as a trailing root
+  section in the project Dockerfile for image runs).
 
 Nothing api-related is required: the api plugin activates only when `api.yml` exists,
 and a **web-only** project writes no `api.yml` — its runs need no api `base_url` at all.

@@ -137,7 +137,11 @@ USER goga
 The layouts are pinned verbatim (the blank lines and the double space in the `COPY`
 line included); the `FROM` value is the session-answered base image and the browser
 stays dynamic from `web.yml` (`chromium` above is the default). Re-running the bootstrap
-over an older layout replaces it in place — never a second block or line.
+over an older layout replaces it in place — never a second block or line. The layout
+assumes the goga-python base-image contract — a `goga` user with its npm-global prefix
+and passwordless `sudo` (the bulk install elevates pip through `--sudo` as the image's
+default user); a custom `base_image` answer must provide the same contract or the image
+build fails.
 
 The command requires a Dockerfile — and the session always creates one (the fixed
 `.goga/Dockerfile` path plus the answered base image), so the mandatory-Dockerfile

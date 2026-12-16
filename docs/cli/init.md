@@ -153,7 +153,10 @@ reads the `tools:` record of the copied project's `.goga/config.yml` (the sessio
 amendment pins `pybuggy: "<N.M>.x"` there), so the block carries no version of its own —
 the project config is the single version source. The Dockerfile path is resolved from
 the consumer config `dockerfile` field so the block lands in the project's actual
-Dockerfile (a custom session answer wins).
+Dockerfile (a custom session answer wins). The layout assumes the goga-python
+base-image contract — a `goga` user with its npm-global prefix and passwordless
+`sudo` (the bulk install elevates pip through `--sudo` as the image's default user);
+a custom `base_image` answer must provide the same contract or the image build fails.
 
 **The mandatory Dockerfile.** A Dockerfile missing after the session fails the
 command with a non-zero exit — pybuggy requires one to carry its install block. The

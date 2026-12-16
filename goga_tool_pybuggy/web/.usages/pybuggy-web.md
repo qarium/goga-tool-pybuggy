@@ -507,5 +507,5 @@ serve allure-results`) — the project convention keeps the flag out of addopts 
 without it allure-pytest writes no result files: steps and failure screenshots go nowhere silently.
 Web-test runs render prettyplay log events in the
 console (human-readable, no payload duplication). Browser binaries are an environment requirement:
-`playwright install --with-deps <browser>` locally; the Dockerfile line appended by `pybuggy init`
-covers images.
+`playwright install --with-deps <browser>` locally; the trailing root section `pybuggy init` writes
+into the project Dockerfile covers images.

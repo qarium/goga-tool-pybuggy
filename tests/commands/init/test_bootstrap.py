@@ -460,6 +460,18 @@ class TestInstallPlaywright:
         assert install_playwright(dockerfile) is None
         assert dockerfile.read_bytes() == snapshot
 
+    def test_install_playwright_over_an_empty_dockerfile(self, tmp_path, monkeypatch):
+        """An empty Dockerfile gets the section alone — no leading blank, one trailing newline."""
+        monkeypatch.chdir(tmp_path)
+        tools = tmp_path / ".goga" / "tools" / "pybuggy"
+        tools.mkdir(parents=True)
+        (tools / "web.yml").write_text("browser: {name: chromium}\n", encoding="utf-8")
+        dockerfile = tmp_path / "Dockerfile"
+        dockerfile.write_text("", encoding="utf-8")
+
+        assert install_playwright(dockerfile) == _PLAYWRIGHT_SECTION
+        assert dockerfile.read_text(encoding="utf-8") == _PLAYWRIGHT_SECTION + "\n"
+
 
 class TestDocumentConfigExamples:
     """The commented example records — the 1.x option surface restored post-session."""
@@ -1043,6 +1055,31 @@ class TestRunBootstrapUsages:
         monkeypatch.chdir(sibling)
         _seed_bootstrap_target(sibling)
         (sibling / "Dockerfile").write_text("FROM qarium/goga-python-3.14:2.1\n", encoding="utf-8")
+
+        assert run_bootstrap(template_mode=False) == 0
+        content = (sibling / "Dockerfile").read_text(encoding="utf-8")
+        assert content == _API_LAYOUT
+        assert "playwright" not in content
+
+    def test_bootstrap_migrates_a_legacy_layout_to_the_pinned_layouts(self, tmp_path, monkeypatch):
+        """A previous release's root-wrapped block migrates through the orchestrated flow, in writer order."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
+        _seed_bootstrap_target(tmp_path)
+        _seed_web_config(tmp_path)
+        riding = _LEGACY_BLOCK.replace("USER goga", "RUN playwright install --with-deps chromium\nUSER goga")
+        dockerfile = tmp_path / "Dockerfile"
+        dockerfile.write_text(f"FROM qarium/goga-python-3.14:2.1\n\n{riding}\n", encoding="utf-8")
+
+        assert run_bootstrap(template_mode=False) == 0
+        assert dockerfile.read_text(encoding="utf-8") == _WEB_LAYOUT
+
+        # The api-kind sibling — the plain legacy block, no web config — migrates to the API layout.
+        sibling = tmp_path / "sibling"
+        sibling.mkdir()
+        monkeypatch.chdir(sibling)
+        _seed_bootstrap_target(sibling)
+        (sibling / "Dockerfile").write_text(f"FROM qarium/goga-python-3.14:2.1\n\n{_LEGACY_BLOCK}\n", encoding="utf-8")
 
         assert run_bootstrap(template_mode=False) == 0
         content = (sibling / "Dockerfile").read_text(encoding="utf-8")
