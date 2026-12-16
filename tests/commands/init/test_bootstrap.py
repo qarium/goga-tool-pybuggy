@@ -43,9 +43,29 @@ _ANNOTATION_INPUT = {
     "conventions": "Use `conventions` for test code: pytest configuration, logging, and Allure reporting.",
 }
 
-# The install block the bootstrap writes into the consumer Dockerfile — the root-user project-copy
-# install step; the bulk ``goga install`` reads the project's ``tools:`` pin, so no version lives here.
-_INSTALL_BLOCK = "USER root\nCOPY . /tmp/project\nRUN cd /tmp/project && goga install && rm -rf /tmp/project\nUSER goga"
+# The install block the bootstrap writes into the consumer Dockerfile — the default-user
+# project-copy install step; the bulk ``goga install`` reads the project's ``tools:`` pin, so no
+# version lives here. The COPY double space and every blank line are pinned byte-exact.
+_INSTALL_RUN_LINE = "RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project"
+_INSTALL_BLOCK = (
+    "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\n"
+    "ENV PATH=/home/goga/.npm-global/bin:$PATH\n"
+    "\n"
+    "COPY --chown=goga:goga  . /tmp/project\n"
+    f"{_INSTALL_RUN_LINE}\n"
+    "\n"
+    "USER goga"
+)
+
+# The previous release's root-wrapped install extent the in-place migration replaces.
+_LEGACY_BLOCK = "USER root\nCOPY . /tmp/project\nRUN cd /tmp/project && goga install && rm -rf /tmp/project\nUSER goga"
+
+# The trailing root section the web-kind Dockerfile gains for the surveyed chromium browser.
+_PLAYWRIGHT_SECTION = "USER root\n\nRUN playwright install --with-deps chromium\n\nUSER goga"
+
+# The pinned composed layouts over the engine's FROM stub.
+_API_LAYOUT = "FROM qarium/goga-python-3.14:2.1\n\n" + _INSTALL_BLOCK + "\n"
+_WEB_LAYOUT = _API_LAYOUT.replace("USER goga\n", _PLAYWRIGHT_SECTION + "\n")  # single closing USER goga
 
 # The packaged usage texts the bootstrap distributes — the api root (incl. ``asserts``), the
 # sandbox subtree, and the web root; stems are unique across the three roots.
@@ -223,30 +243,51 @@ class TestNeverOverwriteGuards:
 
 
 class TestInstallPybuggy:
-    """The root-user project-copy install block — write, stale-line replacement, idempotency."""
+    """The default-user project-copy install block — pinned layout, migrations, idempotency."""
 
-    def test_install_pybuggy_writes_the_root_install_block_and_is_idempotent(self, tmp_path, caplog):
-        """The block appends once, then no-ops at the current block."""
+    def test_install_pybuggy_writes_the_pinned_block_and_is_idempotent(self, tmp_path, caplog):
+        """The block appends once with one blank-line separation, then no-ops at the current block."""
         dockerfile = tmp_path / "Dockerfile"
-        dockerfile.write_text("FROM qarium/goga-python-3.14:2.0\n", encoding="utf-8")
+        dockerfile.write_text("FROM qarium/goga-python-3.14:2.1\n", encoding="utf-8")
 
         with caplog.at_level(logging.INFO):
             block = install_pybuggy(dockerfile)
 
         assert block == _INSTALL_BLOCK
-        assert dockerfile.read_text(encoding="utf-8") == f"FROM qarium/goga-python-3.14:2.0\n{_INSTALL_BLOCK}\n"
+        assert dockerfile.read_text(encoding="utf-8") == _API_LAYOUT
         assert "pybuggy install block added to Dockerfile" in caplog.text
 
+        snapshot = dockerfile.read_bytes()
         assert install_pybuggy(dockerfile) is None
-        assert dockerfile.read_text(encoding="utf-8") == f"FROM qarium/goga-python-3.14:2.0\n{_INSTALL_BLOCK}\n"
+        assert dockerfile.read_bytes() == snapshot
 
-    def test_install_pybuggy_ensures_newline_separator(self, tmp_path):
-        """A Dockerfile without a trailing newline still gets the block on fresh lines."""
+    @pytest.mark.parametrize("riding", [False, True], ids=["plain", "riding-playwright-line"])
+    def test_install_pybuggy_replaces_the_legacy_root_wrapped_block_in_place(self, riding, tmp_path, caplog):
+        """The previous release's root-wrapped extent (a riding playwright line included) is replaced in place."""
+        legacy = _LEGACY_BLOCK
+        if riding:
+            legacy = legacy.replace("USER goga", "RUN playwright install --with-deps chromium\nUSER goga")
+
         dockerfile = tmp_path / "Dockerfile"
-        dockerfile.write_text("FROM qarium/goga-python-3.14:2.0", encoding="utf-8")
+        dockerfile.write_text(f"FROM qarium/goga-python-3.14:2.0\n{legacy}\n", encoding="utf-8")
 
-        assert install_pybuggy(dockerfile) == _INSTALL_BLOCK
-        assert dockerfile.read_text(encoding="utf-8") == f"FROM qarium/goga-python-3.14:2.0\n{_INSTALL_BLOCK}\n"
+        with caplog.at_level(logging.INFO):
+            block = install_pybuggy(dockerfile)
+
+        assert block == _INSTALL_BLOCK
+        content = dockerfile.read_text(encoding="utf-8")
+        assert content == f"FROM qarium/goga-python-3.14:2.0\n{_INSTALL_BLOCK}\n"
+        assert content.count("RUN cd /tmp/project") == 1
+        assert content.count("goga install") == 1
+        assert "USER root\nCOPY . /tmp/project" not in content  # the legacy shape is gone
+        assert "pybuggy install block replaced in Dockerfile" in caplog.text
+
+        if riding:
+            assert "playwright" not in content  # the riding line is consumed with the extent
+
+        snapshot = dockerfile.read_bytes()
+        assert install_pybuggy(dockerfile) is None
+        assert dockerfile.read_bytes() == snapshot
 
     @pytest.mark.parametrize(
         "stale", ["RUN goga install pybuggy -v 2.0", "RUN goga install pybuggy -v 2.0.x"], ids=["concrete", "x-range"]
@@ -267,6 +308,14 @@ class TestInstallPybuggy:
         assert install_pybuggy(dockerfile) is None
         assert dockerfile.read_text(encoding="utf-8") == f"FROM qarium/goga-python-3.14:2.0\n{_INSTALL_BLOCK}\n"
 
+    def test_install_pybuggy_ensures_newline_and_blank_separation(self, tmp_path):
+        """A Dockerfile without a trailing newline still gets exactly one blank line before the block."""
+        dockerfile = tmp_path / "Dockerfile"
+        dockerfile.write_text("FROM qarium/goga-python-3.14:2.1", encoding="utf-8")
+
+        assert install_pybuggy(dockerfile) == _INSTALL_BLOCK
+        assert dockerfile.read_text(encoding="utf-8") == _API_LAYOUT
+
     def test_install_pybuggy_noop_without_file(self, tmp_path):
         """An absent Dockerfile is a no-op — the file is never created."""
         absent = tmp_path / "Dockerfile"
@@ -281,70 +330,83 @@ class TestInstallPybuggy:
             raise importlib.metadata.PackageNotFoundError(name)
 
         dockerfile = tmp_path / "Dockerfile"
-        dockerfile.write_text("FROM qarium/goga-python-3.14:2.0\n", encoding="utf-8")
+        dockerfile.write_text("FROM qarium/goga-python-3.14:2.1\n", encoding="utf-8")
         monkeypatch.setattr(importlib.metadata, "version", _missing)
 
         assert install_pybuggy(dockerfile) == _INSTALL_BLOCK
         assert "-v " not in dockerfile.read_text(encoding="utf-8")
 
+    def test_install_pybuggy_over_an_empty_dockerfile(self, tmp_path):
+        """An empty Dockerfile gets the block with no leading blank — the rule is about preceding content."""
+        dockerfile = tmp_path / "Dockerfile"
+        dockerfile.write_text("", encoding="utf-8")
+
+        assert install_pybuggy(dockerfile) == _INSTALL_BLOCK
+        assert dockerfile.read_text(encoding="utf-8") == _INSTALL_BLOCK + "\n"
+
 
 class TestInstallPlaywright:
-    """The browser install line — root-section anchor, relocation, lenient config reads."""
+    """The trailing root section — anchor replace, repin, relocation, lenient config reads."""
 
-    def test_install_playwright_inserts_inside_the_root_section(self, tmp_path, monkeypatch):
-        """The line lands between the install RUN and the block-closing USER goga, exactly once."""
+    def test_install_playwright_writes_the_trailing_root_section_and_is_idempotent(self, tmp_path, monkeypatch, caplog):
+        """The section takes over the block's closing USER goga; repeats, the block gate, repins all behave."""
         monkeypatch.chdir(tmp_path)
         tools = tmp_path / ".goga" / "tools" / "pybuggy"
         tools.mkdir(parents=True)
         (tools / "web.yml").write_text("browser: {name: chromium}\n", encoding="utf-8")
         dockerfile = tmp_path / "Dockerfile"
-        dockerfile.write_text(f"FROM base\n{_INSTALL_BLOCK}\n", encoding="utf-8")
-        expected = (
-            "FROM base\nUSER root\nCOPY . /tmp/project\n"
-            "RUN cd /tmp/project && goga install && rm -rf /tmp/project\n"
-            "RUN playwright install --with-deps chromium\nUSER goga\n"
-        )
+        dockerfile.write_text(_API_LAYOUT, encoding="utf-8")
 
-        assert install_playwright(dockerfile) == "RUN playwright install --with-deps chromium"
-        assert dockerfile.read_text(encoding="utf-8") == expected
+        with caplog.at_level(logging.INFO):
+            section = install_playwright(dockerfile)
+
+        assert section == _PLAYWRIGHT_SECTION
+        assert dockerfile.read_text(encoding="utf-8") == _WEB_LAYOUT
+        assert "playwright install section added to Dockerfile" in caplog.text
 
         snapshot = dockerfile.read_bytes()
         assert install_playwright(dockerfile) is None
         assert dockerfile.read_bytes() == snapshot
 
-        # The inserted line does not defeat install_pybuggy's idempotency — the block-present
-        # check keys on the install RUN line, whatever sits inside the block.
+        # The trailing section does not defeat install_pybuggy's idempotency — the block-present
+        # gate keys on the install RUN line, whatever follows the block.
         assert install_pybuggy(dockerfile) is None
         assert dockerfile.read_bytes() == snapshot
 
         (tools / "web.yml").write_text("browser: {name: firefox}\n", encoding="utf-8")
 
-        assert install_playwright(dockerfile) == "RUN playwright install --with-deps firefox"
+        assert install_playwright(dockerfile) == _PLAYWRIGHT_SECTION.replace("chromium", "firefox")
         content = dockerfile.read_text(encoding="utf-8")
+        assert content == _WEB_LAYOUT.replace("chromium", "firefox")
         assert content.count("RUN playwright install") == 1
-        assert content == expected.replace("chromium", "firefox")
+        assert content.count("USER root") == 1
 
-    def test_install_playwright_relocates_a_stranded_line(self, tmp_path, monkeypatch):
-        """A playwright line left outside the root section (the pre-fix layout) moves inside it."""
+    def test_install_playwright_relocates_a_line_from_the_legacy_root_section(self, tmp_path, monkeypatch):
+        """A playwright line left inside the previous layout's root section moves to a trailing section."""
         monkeypatch.chdir(tmp_path)
         tools = tmp_path / ".goga" / "tools" / "pybuggy"
         tools.mkdir(parents=True)
         (tools / "web.yml").write_text("browser: {name: chromium}\n", encoding="utf-8")
         dockerfile = tmp_path / "Dockerfile"
-        stranded = f"FROM base\n{_INSTALL_BLOCK}\nRUN playwright install --with-deps chromium\n"
-        dockerfile.write_text(stranded, encoding="utf-8")
+        riding = _LEGACY_BLOCK.replace("USER goga", "RUN playwright install --with-deps chromium\nUSER goga")
+        dockerfile.write_text(f"FROM base\n{riding}\n", encoding="utf-8")
 
-        assert install_playwright(dockerfile) == "RUN playwright install --with-deps chromium"
-        assert dockerfile.read_text(encoding="utf-8") == (
-            "FROM base\nUSER root\nCOPY . /tmp/project\n"
-            "RUN cd /tmp/project && goga install && rm -rf /tmp/project\n"
-            "RUN playwright install --with-deps chromium\nUSER goga\n"
-        )
+        assert install_playwright(dockerfile) == _PLAYWRIGHT_SECTION
 
-        assert install_playwright(dockerfile) is None
+        content = dockerfile.read_text(encoding="utf-8")
+        assert content.count("playwright") == 1
+        assert content.count("RUN playwright install") == 1
+        assert content.endswith(_PLAYWRIGHT_SECTION + "\n")
+
+        # A subsequent install_pybuggy run migrates the legacy block in place — the section survives.
+        assert install_pybuggy(dockerfile) == _INSTALL_BLOCK
+        content = dockerfile.read_text(encoding="utf-8")
+        assert content.count("RUN cd /tmp/project") == 1
+        assert content.count("RUN playwright install") == 1
+        assert content.endswith(_PLAYWRIGHT_SECTION + "\n")
 
     def test_install_playwright_noop_paths(self, tmp_path, monkeypatch, caplog):
-        """Absent Dockerfile, absent/unreadable web config, and a newline-less Dockerfile all behave."""
+        """Absent Dockerfile, absent/unreadable web config, and the no-block defensive appends all behave."""
         monkeypatch.chdir(tmp_path)
         tools = tmp_path / ".goga" / "tools" / "pybuggy"
         tools.mkdir(parents=True)
@@ -385,14 +447,18 @@ class TestInstallPlaywright:
         (tools / "web.yml").write_text("browser:\n  name: chromium\n", encoding="utf-8")
         dockerfile.write_text("FROM base", encoding="utf-8")
 
-        assert install_playwright(dockerfile) == "RUN playwright install --with-deps chromium"
-        assert dockerfile.read_text(encoding="utf-8") == "FROM base\nRUN playwright install --with-deps chromium\n"
+        assert install_playwright(dockerfile) == _PLAYWRIGHT_SECTION
+        assert dockerfile.read_text(encoding="utf-8") == "FROM base\n" + _PLAYWRIGHT_SECTION + "\n"
 
         # The defensive end-of-file append also honors an existing trailing newline.
         dockerfile.write_text("FROM base\n", encoding="utf-8")
 
-        assert install_playwright(dockerfile) == "RUN playwright install --with-deps chromium"
-        assert dockerfile.read_text(encoding="utf-8") == "FROM base\nRUN playwright install --with-deps chromium\n"
+        assert install_playwright(dockerfile) == _PLAYWRIGHT_SECTION
+        assert dockerfile.read_text(encoding="utf-8") == "FROM base\n" + _PLAYWRIGHT_SECTION + "\n"
+
+        snapshot = dockerfile.read_bytes()
+        assert install_playwright(dockerfile) is None
+        assert dockerfile.read_bytes() == snapshot
 
 
 class TestDocumentConfigExamples:
@@ -958,6 +1024,30 @@ class TestRunBootstrapUsages:
         assert set(registered) == {"pybuggy-web", "conventions"}
         assert "`pybuggy-web`" in config["codemanifest"]["annotations"]
         assert "`pybuggy-api`" not in config["codemanifest"]["annotations"]
+
+    def test_bootstrap_web_kind_composes_the_pinned_web_layout(self, tmp_path, monkeypatch):
+        """The web kind composes the pinned WEB layout; the api kind the pinned API layout — no playwright."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
+        _seed_bootstrap_target(tmp_path)
+        _seed_web_config(tmp_path)
+        dockerfile = tmp_path / "Dockerfile"
+        dockerfile.write_text("FROM qarium/goga-python-3.14:2.1\n", encoding="utf-8")
+
+        assert run_bootstrap(template_mode=False) == 0
+        assert dockerfile.read_text(encoding="utf-8") == _WEB_LAYOUT
+
+        # The api-kind sibling — the seed without the web config — composes the API layout.
+        sibling = tmp_path / "sibling"
+        sibling.mkdir()
+        monkeypatch.chdir(sibling)
+        _seed_bootstrap_target(sibling)
+        (sibling / "Dockerfile").write_text("FROM qarium/goga-python-3.14:2.1\n", encoding="utf-8")
+
+        assert run_bootstrap(template_mode=False) == 0
+        content = (sibling / "Dockerfile").read_text(encoding="utf-8")
+        assert content == _API_LAYOUT
+        assert "playwright" not in content
 
     def test_bootstrap_template_mode_skips_existing_targets(self, tmp_path, monkeypatch, caplog):
         """Template mode keeps an existing sandbox-usage sentinel across reruns; bare mode overwrites it."""

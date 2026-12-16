@@ -456,45 +456,45 @@ untouched.
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If
 implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **Contract tests** (expected to FAIL against the current old-layout implementation): in
+- [x] **Contract tests** (expected to FAIL against the current old-layout implementation): in
       `tests/commands/init/test_bootstrap.py` replace the module constants with the shared pinned set
       (below) and realign `TestInstallPybuggy` / `TestInstallPlaywright` to the two fresh-write scenarios —
       `test_install_pybuggy_writes_the_pinned_block_and_is_idempotent` and
       `test_install_playwright_writes_the_trailing_root_section_and_is_idempotent` (full bodies per the
       Test Stack Trace below) — plus the facade check `.venv/bin/python -c "from
       goga_tool_pybuggy.commands.init import install_pybuggy, install_playwright"`
-- [ ] **Code**: replace the module constants in `bootstrap.py` with the pinned set above —
+- [x] **Code**: replace the module constants in `bootstrap.py` with the pinned set above —
       `_INSTALL_RUN_LINE` (+`--sudo`), `_INSTALL_BLOCK` (7-line pinned block), `_LEGACY_RUN_LINE`,
       `_LEGACY_ROOT_BLOCK` (new), `_INSTALL_LINE` and `_PLAYWRIGHT_LINE` carried unchanged
-- [ ] **Code**: rewrite `install_pybuggy` per its algorithm above (5 steps, INFO events,
+- [x] **Code**: rewrite `install_pybuggy` per its algorithm above (5 steps, INFO events,
       `OSError` propagation) and its docstring per the mirror wording above
-- [ ] **Code**: add the `_playwright_section(browser)` builder; rewrite `install_playwright` per its
+- [x] **Code**: add the `_playwright_section(browser)` builder; rewrite `install_playwright` per its
       algorithm above (browser read → existing-line scan: idempotent at form+position / scaffold removal
       (D2) / stranded-line removal → anchor replace or the defensive EOF append → write / INFO /
       return) and its docstring
-- [ ] **Code**: carry `_read_surveyed_browser_name` and `_root_section_anchor` unchanged — verify the
+- [x] **Code**: carry `_read_surveyed_browser_name` and `_root_section_anchor` unchanged — verify the
       latter's docstring does not pin the old-layout wording; adjust it only if it does
-- [ ] **Code**: apply the `init.py` docstring mirrors listed above (`run_bootstrap`,
+- [x] **Code**: apply the `init.py` docstring mirrors listed above (`run_bootstrap`,
       `_register_web_kind`, its `dockerfile` Arg) — no logic changes
-- [ ] **Interface verification**: run the contract tests —
+- [x] **Interface verification**: run the contract tests —
       `.venv/bin/python -m pytest tests/commands/init/test_bootstrap.py -x -q` — the two fresh-write
       scenarios and the facade import pass
-- [ ] **Logic tests**: write the remaining design scenarios in `test_bootstrap.py`
+- [x] **Logic tests**: write the remaining design scenarios in `test_bootstrap.py`
       (`TestInstallPybuggy`: the legacy root-wrapped migration, the stale single-line migration, the
       newline/blank separation, noop without file, version independence, the empty Dockerfile;
       `TestInstallPlaywright`: the relocation, the noop paths; `TestRunBootstrapUsages`: the
       run_bootstrap-level web-kind composition) — full bodies per the Test Stack Trace below — and
       realign the two mirror modules (`test_init.py`, `test_init_integration.py`) per the mirror-update
       bullets below
-- [ ] **Debugging**: `.venv/bin/python -m pytest tests/ -x` — fix the implementation code (never the
+- [x] **Debugging**: `.venv/bin/python -m pytest tests/ -x` — fix the implementation code (never the
       tests) until all tests pass
-- [ ] **Contract re-verification**: verify all contract obligations against the applied CODEMANIFEST —
+- [x] **Contract re-verification**: verify all contract obligations against the applied CODEMANIFEST —
       the pinned Requirements/Constraints bullets (never create / never normalize / never pin a version;
       the composed web layout's single closing `USER goga`), the facade (`__all__` unchanged), the API
       shape (`block:` / `section:` returns), the behavior (every migration branch)
-- [ ] **Lint**: `.venv/bin/ruff check goga_tool_pybuggy tests` and
+- [x] **Lint**: `.venv/bin/ruff check goga_tool_pybuggy tests` and
       `.venv/bin/ruff format --check goga_tool_pybuggy tests` — fix formatting, decompose if necessary
-- [ ] Commit the implementation + the test realignment (R3 gates pass first)
+- [x] Commit the implementation + the test realignment (R3 gates pass first)
 
 **The shared pinned test constants (`tests/commands/init/test_bootstrap.py`, module level):**
 

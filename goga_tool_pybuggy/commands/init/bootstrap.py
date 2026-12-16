@@ -18,11 +18,31 @@ from ...plugins import PluginConfigKeys, WebConfigKeys
 
 logger = logging.getLogger(__name__)
 
-# The root-user install block written into the consumer Dockerfile. The bulk ``goga install`` reads the
-# ``tools:`` record of the copied project's .goga/config.yml (the session's amendment pins pybuggy there),
-# so no version lives in the block — the project config is the single version source.
-_INSTALL_RUN_LINE = "RUN cd /tmp/project && goga install && rm -rf /tmp/project"
-_INSTALL_BLOCK = f"USER root\nCOPY . /tmp/project\n{_INSTALL_RUN_LINE}\nUSER goga"
+# The install block written into the consumer Dockerfile — the default-user project-copy install
+# step: the npm-global ENV preamble, the goga-owned project copy, the sudo-elevated bulk install.
+# The bulk ``goga install`` reads the ``tools:`` record of the copied project's .goga/config.yml
+# (the session's amendment pins pybuggy there), so no version lives in the block — the project
+# config is the single version source.
+_INSTALL_RUN_LINE = "RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project"
+_INSTALL_BLOCK = (
+    "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\n"
+    "ENV PATH=/home/goga/.npm-global/bin:$PATH\n"
+    "\n"
+    "COPY --chown=goga:goga  . /tmp/project\n"  # two spaces after the chown pair — pinned
+    f"{_INSTALL_RUN_LINE}\n"
+    "\n"
+    "USER goga"
+)
+
+# The previous release's root-wrapped install extent — matched whole for the in-place migration;
+# an optional playwright line riding inside the root section is consumed with the extent.
+_LEGACY_RUN_LINE = "RUN cd /tmp/project && goga install && rm -rf /tmp/project"
+_LEGACY_ROOT_BLOCK = re.compile(
+    rf"^USER root\nCOPY \. /tmp/project\n{re.escape(_LEGACY_RUN_LINE)}\n"
+    r"(?:[ \t]*RUN playwright install\b[^\n]*\n)?"
+    r"USER goga$",
+    re.MULTILINE,
+)
 
 # Any single-line pybuggy install step a previous release of this writer may have pinned (the spec
 # shape changed with the x-range pin — e.g. the concrete ``-v 2.0`` before it). Matching the
@@ -35,6 +55,10 @@ _INSTALL_LINE = re.compile(r"^[ \t]*RUN goga install pybuggy\b[^\n]*$", re.MULTI
 # command prefix, not the exact line text, keeps the writer idempotent across browser changes: the
 # found line is repinned, never joined by a second one.
 _PLAYWRIGHT_LINE = re.compile(r"^[ \t]*RUN playwright install\b[^\n]*$", re.MULTILINE)
+
+# The line offset from a section's ``RUN`` line to its ``USER root`` open / ``USER goga`` close —
+# the scaffold shape a section this writer emits carries around the line.
+_SECTION_SCAFFOLD_SPAN = 2
 
 
 def _ensure_map(parent: CommentedMap, key: str) -> CommentedMap:
@@ -420,14 +444,17 @@ def ensure_review_skip(config_path: Path) -> bool:
 
 
 def install_pybuggy(dockerfile_path: Path) -> str | None:
-    """Write the pybuggy-install block — the root-user project-copy install step of the Dockerfile.
+    """Write the pybuggy-install block — the default-user project-copy install step of the Dockerfile.
 
-    The block copies the project into the image and runs the bulk ``goga install`` from it, which
-    reads the ``tools:`` record of the copied ``.goga/config.yml`` (the session's amendment pins
-    pybuggy there) — the block carries no version, the project config is the single version source.
-    An install line written by an older release of this writer (the single ``RUN goga install
-    pybuggy -v …`` shape) is replaced in place by the block — never joined by a second install
-    step — so re-running the bootstrap stays idempotent across releases.
+    The block puts the goga user's npm-global bin directory on the image ``PATH`` (the ``ENV``
+    preamble), copies the project into the image owned by the goga user (``COPY --chown``), and
+    runs the bulk ``goga install`` from the copied project as the image's default user elevating
+    through sudo — which reads the ``tools:`` record of the copied ``.goga/config.yml`` (the
+    session's amendment pins pybuggy there) — so the block carries no version, the project config
+    is the single version source. A root-wrapped block (a playwright line riding inside included)
+    or a single install line written by an older release of this writer is replaced in place by
+    the block — never joined by a second install step — so re-running the bootstrap stays
+    idempotent across releases.
 
     Args:
         dockerfile_path: Path to the project Dockerfile (resolved from the consumer
@@ -448,7 +475,10 @@ def install_pybuggy(dockerfile_path: Path) -> str | None:
     if _INSTALL_RUN_LINE in content:
         return None
 
-    existing = _INSTALL_LINE.search(content)
+    existing = _LEGACY_ROOT_BLOCK.search(content)
+
+    if existing is None:
+        existing = _INSTALL_LINE.search(content)
 
     if existing is not None:
         dockerfile_path.write_text(
@@ -461,7 +491,7 @@ def install_pybuggy(dockerfile_path: Path) -> str | None:
     if content and not content.endswith("\n"):
         content += "\n"
 
-    dockerfile_path.write_text(content + _INSTALL_BLOCK + "\n", encoding="utf-8")
+    dockerfile_path.write_text(content + ("\n" if content else "") + _INSTALL_BLOCK + "\n", encoding="utf-8")
     logger.info("pybuggy install block added to Dockerfile", extra={"path": str(dockerfile_path)})
 
     return _INSTALL_BLOCK
@@ -511,25 +541,97 @@ def _root_section_anchor(lines: list[str]) -> int | None:
     return next((i for i in range(run_idx + 1, len(lines)) if lines[i].strip() == "USER goga"), None)
 
 
+def _playwright_section(browser: str) -> str:
+    """Return the pinned trailing root section installing the playwright ``browser``.
+
+    Args:
+        browser: The surveyed browser name.
+
+    Returns:
+        The section text — ``USER root`` / blank / the ``--with-deps`` ``RUN`` / blank /
+        ``USER goga``; the section's own closing line ends the Dockerfile.
+    """
+    return f"USER root\n\nRUN playwright install --with-deps {browser}\n\nUSER goga"
+
+
+def _section_scaffolded(lines: list[str], idx: int) -> bool:
+    """Return whether the playwright line at ``idx`` sits inside its trailing root-section scaffold.
+
+    Args:
+        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file).
+        idx: The index of the playwright install line.
+
+    Returns:
+        ``True`` when the ``USER root`` open, the two blanks, and the ``USER goga`` close surround
+        the line — the exact shape of a section this writer emitted.
+    """
+    return (
+        idx >= _SECTION_SCAFFOLD_SPAN
+        and idx + _SECTION_SCAFFOLD_SPAN < len(lines)
+        and lines[idx - _SECTION_SCAFFOLD_SPAN].strip() == "USER root"
+        and not lines[idx - 1].strip()
+        and not lines[idx + 1].strip()
+        and lines[idx + _SECTION_SCAFFOLD_SPAN].strip() == "USER goga"
+    )
+
+
+def _playwright_at_target(lines: list[str], target: str) -> bool:
+    """Return whether the current playwright line already sits inside its trailing root section.
+
+    Args:
+        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file).
+        target: The current-form ``RUN playwright install --with-deps <browser>`` line.
+
+    Returns:
+        ``True`` when the line matches the current form and its scaffold — the idempotent state.
+    """
+    idx = next((i for i, text in enumerate(lines) if _PLAYWRIGHT_LINE.match(text)), None)
+
+    return idx is not None and lines[idx].strip() == target and _section_scaffolded(lines, idx)
+
+
+def _drop_existing_playwright(lines: list[str]) -> None:
+    """Remove the existing playwright install line from ``lines`` — in place.
+
+    A scaffolded previous section is removed whole but keeps its closing ``USER goga`` — the file
+    returns to the API layout and the anchor write re-creates the section byte-exact (never a
+    duplicated ``USER root``). A line stranded inside the previous layout's install-block root
+    section carries no scaffold — it is removed alone and relocated.
+
+    Args:
+        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file), mutated in place.
+    """
+    idx = next((i for i, text in enumerate(lines) if _PLAYWRIGHT_LINE.match(text)), None)
+
+    if idx is None:
+        return
+
+    if _section_scaffolded(lines, idx):
+        del lines[idx - _SECTION_SCAFFOLD_SPAN : idx + _SECTION_SCAFFOLD_SPAN]
+    else:
+        del lines[idx]
+
+
 def install_playwright(dockerfile_path: Path) -> str | None:
-    """Write the playwright browser-install ``RUN`` line inside the Dockerfile root section.
+    """Write the playwright browser-install section — the Dockerfile's own trailing root section.
 
     The browser comes from the written ``web.yml`` (the surveyed ``browser.name``); an absent or
-    unreadable document is a lenient no-op with a WARNING. The line anchors immediately before the
-    install block's closing ``USER goga`` — ``--with-deps`` installs OS packages, so it must run as
-    root. A playwright line pinned to a different browser is repinned, and a line left outside the
-    root section by a previous layout is relocated there — never joined by a second, conflicting
-    line — so re-running the bootstrap stays idempotent across browser changes and repairs the
-    pre-fix layout in place. Without an install block (the defensive path) the line appends at the
-    end of the file.
+    unreadable document is a lenient no-op with a WARNING. ``--with-deps`` installs OS packages,
+    so the ``RUN`` sits between its own ``USER root`` open and ``USER goga`` close; the section
+    takes over the install block's closing ``USER goga`` — the section's own closing line ends
+    the Dockerfile. A section pinned to a different browser is repinned byte-exact, and a line
+    left inside the previous layout's install-block root section is relocated to the trailing
+    section — never joined by a second line, never a duplicated ``USER root`` — so re-running the
+    bootstrap stays idempotent across browser changes and repairs the pre-fix layout in place.
+    Without an install block (the defensive path) the section appends at the end of the file.
 
     Args:
         dockerfile_path: Path to the project Dockerfile (resolved from the consumer config
             ``dockerfile`` field by the bootstrap).
 
     Returns:
-        The written ``RUN`` line text, or ``None`` when nothing was written (file absent, web
-        config unreadable, or line already present at the current browser inside the root section).
+        The written trailing section text, or ``None`` when nothing was written (file absent,
+        web config unreadable, or the current section already present at its target position).
 
     Raises:
         OSError: Forwarded unchanged on a Dockerfile read/write failure.
@@ -541,39 +643,37 @@ def install_playwright(dockerfile_path: Path) -> str | None:
 
     if browser is None:
         logger.warning(
-            "web config unreadable — playwright install line skipped", extra={"document": ".goga/tools/pybuggy/web.yml"}
+            "web config unreadable — playwright install section skipped",
+            extra={"document": ".goga/tools/pybuggy/web.yml"},
         )
 
         return None
 
-    line = f"RUN playwright install --with-deps {browser}"
-
+    target = f"RUN playwright install --with-deps {browser}"
     lines = dockerfile_path.read_text(encoding="utf-8").split("\n")
-    existing_idx = next((i for i, text in enumerate(lines) if _PLAYWRIGHT_LINE.match(text)), None)
 
-    if existing_idx is not None:
-        anchor = _root_section_anchor(lines)
+    if _playwright_at_target(lines, target):
+        return None
 
-        if lines[existing_idx].strip() == line and (anchor is None or anchor == existing_idx + 1):
-            return None
+    _drop_existing_playwright(lines)
 
-        del lines[existing_idx]
-
+    section = _playwright_section(browser)
     anchor = _root_section_anchor(lines)
 
-    if anchor is None:
-        # No install block — the defensive path keeps the legacy end-of-file append.
-        if lines and lines[-1] == "":
-            lines.insert(len(lines) - 1, line)
-        else:
-            lines.extend((line, ""))
+    if anchor is not None:
+        lines[anchor : anchor + 1] = section.split("\n")
+    elif lines and lines[-1] == "":
+        lines[len(lines) - 1 : len(lines) - 1] = section.split("\n")
     else:
-        lines.insert(anchor, line)
+        # No install block and no trailing newline — the defensive end-of-file append.
+        lines.extend((*section.split("\n"), ""))
 
     dockerfile_path.write_text("\n".join(lines), encoding="utf-8")
-    logger.info("playwright install line added to Dockerfile", extra={"line": line, "path": str(dockerfile_path)})
+    logger.info(
+        "playwright install section added to Dockerfile", extra={"browser": browser, "path": str(dockerfile_path)}
+    )
 
-    return line
+    return section
 
 
 def register_usages(config_path: Path, usage_keys: dict[str, str]) -> list[str]:
