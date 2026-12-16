@@ -16,8 +16,7 @@ from goga_tool_pybuggy.autonomous.contributions import (
 )
 
 _WINDOW_STAGES = [
-    "review-testcases",
-    "create-testcases",
+    "testcases-review",
     "code-design",
     "design-review",
     "coding-plan",
@@ -65,7 +64,7 @@ class TestBuildAutonomousWorkflowBehavior:
     """The record-driven document shape and the deterministic rebuild."""
 
     def test_build_autonomous_workflow_document_shape(self):
-        """The automate record's document carries the seven-stage window and the build extend entry."""
+        """The automate record's document carries the six-stage window and the build extend entry."""
         document = build_autonomous_workflow(AUTOMATE_CONTRIBUTION)
 
         assert isinstance(document, WorkflowDocument)

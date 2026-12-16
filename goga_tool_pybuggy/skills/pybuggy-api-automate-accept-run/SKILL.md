@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-api-automate-accept-run
-description: Run the topic's test suite and triage each failure jointly with the user — apply an on-the-spot test fix or file a bug record in `goga history path -f bugs.md` with a detailed description and the test case
+description: Run the topic's test suite and triage each failure jointly with the user — apply an on-the-spot test fix or file a bug record in `goga history path -f bugs.md` with a detailed description and the failing tests
 ---
 # Pybuggy API Topic Accept — Run
 
@@ -9,7 +9,7 @@ description: Run the topic's test suite and triage each failure jointly with the
 You own the topic test run and the analysis of every failure. A failed test is a signal with one of two sources:
 a defect in the test itself (materialization, asserts, data — fixed here) or a defect in the service under test
 (the test is correct — file a bug record). Determine the source **jointly with the user**: the test and
-the test case in front of you are arguments; the decision belongs to the human.
+the Routine annotation in front of you are arguments; the decision belongs to the human.
 
 ## Core Principle
 
@@ -23,7 +23,8 @@ visible — never apply skips or `xfail`, regardless of the triage outcome.
 
 1. [ACCEPT_SCOPE] — run command, run directory, TC → Routine → test trace.
 2. [ACCEPT_CONSISTENCY] — applied fixes and outstanding findings.
-3. the path printed by `goga history path -f testcases.md` — test cases for matching failures.
+3. the path printed by `goga history path -f requirements.md` — the §3 requirement statements as triage
+   context (no REQ linkage is stored in the tests or the manifests).
 
 ### Step 2. Run
 
@@ -37,21 +38,22 @@ visible — never apply skips or `xfail`, regardless of the triage outcome.
 
 Assign each test an outcome:
 
-- **PASSED** — green; the test case is confirmed.
-- **FAILED** — assertion mismatch: the test case's expectation vs the SUT's actual behavior. Service bug candidate
-  if both the test case and the test are correct.
+- **PASSED** — green; the Routine's expectation is confirmed.
+- **FAILED** — assertion mismatch: the Routine annotation's expectation vs the SUT's actual behavior. Service bug candidate
+  if both the annotation and the test are correct.
 - **ERROR** — the test never reached an assertion: imports, fixtures, materialization. Test defect candidate.
 
 ### Step 4. Failure triage (WAIT — every failed test)
 
-Process every FAILED/ERROR test, one test per message. Assemble a dossier: the test, the test case (from the
-topic's `testcases.md`), the actual result (assert/traceback), the test case's expectation, the Routine annotation.
+Process every FAILED/ERROR test, one test per message. Assemble a dossier: the test, the Routine annotation
+(Purpose + `Steps:` from the cell's CODEMANIFEST), the actual result (assert/traceback), the §3 requirement
+statement as context.
 
 Dossier analysis (arguments for the user, not a decision on their behalf):
 
-- The test case is correct and the test corresponds to it → the SUT's behavior violates the contract → arguments for a service bug.
-- The test distorts the test case (wrong data, wrong assert, wrong endpoint) → arguments for a test fix.
-- Insufficient data (spec imprecise, SUT behavior ambiguous) → arguments for returning to the test cases.
+- The annotation is correct (its expectation is confirmed by the requirements) and the test corresponds to it → the SUT's behavior violates the contract → arguments for a service bug.
+- The test distorts the annotation (wrong data, wrong assert, wrong endpoint) → arguments for a test fix.
+- Insufficient data (spec imprecise, SUT behavior ambiguous) → arguments for returning to the routines (the testcases stage).
 - The SUT of the topic's target environment is unreachable or answers as the wrong version (a feature
   branch not deployed / deployment lag / wrong `--base-url`) → arguments for restoring the environment
   first (the environment STOP condition covers this) — do not classify the failure as a service bug
@@ -67,13 +69,13 @@ AskUserQuestion (2–4 options):
 - **options**:
   - **label**: "Test fix", **description**: "Defect in the test — fix test_*.py here and rerun"
   - **label**: "Service bug", **description**: "The test is correct — file a record in `goga history path -f bugs.md`"
-  - **label**: "Return to the test cases", **description**: "The test case is ambiguous — re-clarify it via the testcases pipeline"
+  - **label**: "Back to routines", **description**: "The annotation/requirement is ambiguous — re-clarify it via the testcases stage"
 
 ### Step 5. Execute the triage decision
 
 **Test fix** — with user approval:
 
-1. Fix `test_<name>.py` (data, asserts, imports, materialization) against the Routine reference and the test case.
+1. Fix `test_<name>.py` (data, asserts, imports, materialization) against the Routine annotation and the requirement.
 2. Rerun this test in isolation; if it fails again — repeat the triage (Step 4) with a fresh dossier.
 3. Cap fix iterations at two per test; beyond that, mark the test unresolved (into the report; the verdict drops).
 
@@ -88,14 +90,14 @@ in the file (from an earlier run) gets the new tests appended to its table inste
 
 - **Date:** <day/month/year>
 - **Endpoint:** <METHOD /path> (tests/<spec>/<id>/)
-- **Severity:** <max criticality of the failed cases: Critical/High/Medium/Low>
+- **Severity:** <the impact of the failed Routines: Critical/High/Medium/Low>
 
 ### Problem
 <Concretely, 2–5 sentences: what the contract requires and what the SUT actually does (the key fact —
 status, body, behavior). The established cause — one phrase. No retelling of the case steps.>
 
 ### Failing tests
-[Table: test `tests/<spec>/<id>/test_<name>.py` — `test_<name>` | case TC-<N> | Routine | one-line failure essence]
+[Table: test `tests/<spec>/<id>/test_<name>.py` — `test_<name>` | Routine | one-line failure essence]
 
 ### Evidence
 <One factual piece of evidence: the SUT's actual response (status + body) or one test's assert output.
@@ -107,8 +109,8 @@ Full tracebacks are not duplicated — the record stays readable.>
 
 Numbering `BUG-<topic>-<N>` — continuous across the file; take the next free number.
 
-**Return to the test cases** — log it in the report (the test stays failing, the test case goes to the
-`goga-tool-pybuggy-api-automate-testcases` pipeline); continue triaging the remaining failures.
+**Back to routines** — log it in the report (the test stays failing, the Routine annotation goes to the
+`goga-tool-pybuggy-api-automate-testcases` stage); continue triaging the remaining failures.
 
 ### Step 6. Run summary
 
@@ -136,10 +138,10 @@ Fill in every section. Empty sections are forbidden.
 [The executed command and the run directory]
 
 ## Test results
-[Table: Test | Cell | Test case TC-<N> | Run outcome (PASSED/FAILED/ERROR) | Post-triage outcome (passed/fixed/bug/unresolved)]
+[Table: Test | Cell | Routine | Run outcome (PASSED/FAILED/ERROR) | Post-triage outcome (passed/fixed/bug/unresolved)]
 
 ## Triage log
-[Table: Test | Classification (Test defect / Service bug / Ambiguous→testcases) | User decision | Action]
+[Table: Test | Classification (Test defect / Service bug / Ambiguous→routines) | User decision | Action]
 
 ## Fixed tests
 [Table: File | What was fixed | Rerun result. Write `none` if there is nothing]

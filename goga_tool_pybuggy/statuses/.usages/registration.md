@@ -10,10 +10,11 @@ maintainers wiring additional status lines.
 
 ## What the cell provides
 
-- `register_automate_statuses(context)` — registers the automate remainder: the two
-  neutral statuses `automate.testcases-designed` (testcases.md) and
-  `automate.requirements-created` (requirements.md). The other automate artifacts
-  (requirements aside) carry builtin statuses and get no pybuggy status.
+- `register_automate_statuses(context)` — registers the automate remainder: the single
+  neutral status `automate.requirements-created` (requirements.md). The other automate
+  artifacts (design.md, plan.md, completed/plan.md) carry builtin statuses and get no
+  pybuggy status; test cases are Routines of materialized CODEMANIFESTs, not a topic
+  artifact, so the line registers no testcases status.
 - `register_fix_statuses(context)` — registers the single neutral fix line: an
   independent chain anchored at the built-in empty status (collected, analyzed, planned,
   executed, reviewed). The line serves both fix pipelines — the fix artifacts are shared

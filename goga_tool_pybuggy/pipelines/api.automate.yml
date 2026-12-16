@@ -17,34 +17,17 @@ description: "Pybuggy API-test automate lifecycle"
   skills:
     - goga-tool-pybuggy-api-automate-requirements-review
 
-- name: test-design
-  title: "Design testcases"
+- name: create-testcases
+  title: "Design and create testcases"
   communication: true
   skills:
     - goga-tool-pybuggy-api-automate-testcases
 
-- name: test-audit
-  title: "Review testcases"
+- name: testcases-review
+  title: "Review cells CODEMANIFESTs"
   communication: true
   skills:
     - goga-tool-pybuggy-api-automate-testcases-review
-
-- name: prepare-testcases
-  title: "Prepare testcases"
-  communication: true
-  skills:
-    - goga-tool-pybuggy-api-automate-cells
-
-- name: review-testcases
-  title: "Review testcases plan"
-  communication: true
-  skills:
-    - goga-tool-pybuggy-api-automate-cells-review
-
-- name: create-testcases
-  title: "Create testcases"
-  skills:
-    - goga-tool-pybuggy-api-automate-apply
 
 - name: code-design
   title: "Design test code"

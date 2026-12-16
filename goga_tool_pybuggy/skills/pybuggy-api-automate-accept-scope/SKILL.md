@@ -14,21 +14,25 @@ You are the scope executor. You define the acceptance scope of the topic: you en
 
 For the current topic, verify existence and load:
 
-1. the path printed by `goga history path -f testcases.md` — test cases (TC-<N>) and the REQ→TC coverage matrix.
-2. the path printed by `goga history path -f arch.md` — the cells plan (context: expected cells/Routines composition).
-3. `tests/<spec>/<id>/CODEMANIFEST` — all topic cells. Source of truth for the cells composition: the CODEMANIFEST on disk (actual state); the arch plan serves as the expectation for the cross-check.
-4. Generated `test_<name>.py` files — by each Routine's `location`.
-5. `conftest.py` in the root — verify presence (`.env` loading + pybuggy plugin).
-6. Usage files: base `.goga/usages/cooks/pybuggy/` + cell-specific `.goga/usages/cooks/<key>.md` (keys from each cell's Header Usages; the sandbox keys resolve into `.goga/usages/cooks/pybuggy/sandbox/**`).
-7. the path printed by `goga history path -f bugs.md` — check for an existing bugs file (target for appending records).
+1. the path printed by `goga history path -f requirements.md` — §1 (Spec version, Target environment), §2 (the
+   topic endpoints), §4 (Sandbox), §9 (the Routines of earlier topics — existing coverage).
+2. `tests/<spec>/<id>/CODEMANIFEST` — all topic cells. Source of truth for the cells composition: the CODEMANIFEST
+   on disk (actual state).
+3. Generated `test_<name>.py` files — by each Routine's `location`.
+4. `conftest.py` in the root — verify presence (`.env` loading + pybuggy plugin).
+5. Usage files: base `.goga/usages/cooks/pybuggy/` + cell-specific `.goga/usages/cooks/<key>.md` (keys from each cell's Header Usages; the sandbox keys resolve into `.goga/usages/cooks/pybuggy/sandbox/**`).
+6. the path printed by `goga history path -f bugs.md` — check for an existing bugs file (target for appending records).
 
 ### Step 2. Extract Routines and build the trace
 
 From each cell's CODEMANIFEST:
 
 1. Routine names `test_<name>` and their `location: test_<name>.py`.
-2. Map them to the test cases in `goga history path -f testcases.md`: a case is covered either directly by a Routine or by a parameterization variant of a Routine (variants derive from the `Data:`/`Steps:` annotations). A single Routine may cover multiple cases (parameterization).
-3. Mark merged-cells Routines: these are Routines added to an existing cell on top of previous topics (distinguish them by the arch plan/date when possible) — the acceptance scope of this topic includes only the Routines from the current arch plan.
+2. Build the trace Routine → `test_<name>.py`: every Routine of the topic's cells has a materialized test file
+   (a parameterized Routine covers its variants from the `Data:`/`Steps:` annotation — one file).
+3. Mark the Routines of earlier topics: the Routines named in §9 of the requirements as existing coverage belong
+   to previous topics (distinguish them by the Footer `CreatedAt` when possible) — the acceptance scope of this
+   topic is the remaining Routines; the earlier ones are reported but not triaged.
 
 ### Step 3. Determine the run command
 
@@ -51,7 +55,7 @@ From each cell's CODEMANIFEST:
 3. `conftest.py` exists; if missing, record this in the report (Environment notes).
 
 STOP if:
-- topic artifacts are not found (neither testcases nor CODEMANIFEST cells exist);
+- topic artifacts are not found (neither requirements nor CODEMANIFEST cells exist);
 - no generated test files exist at all (the `goga build` phase was not executed).
 
 ---
@@ -69,11 +73,12 @@ Fill in every section. Empty sections are prohibited.
 ## Cells in scope
 [Table: Cell (tests/<spec>/<id>/) | Routine count | test files found (N/M) | Usage keys]
 
-## Trace: testcase → Routine → test file
-[Table: TC-<N> | Routine test_<name> | tests/<spec>/<id>/test_<name>.py | Status (materialized / not)]
+## Trace: Routine → test file
+[Table: Routine test_<name> | tests/<spec>/<id>/test_<name>.py | Status (materialized / not)]
 
-## Uncovered testcases
-[Cases without a Routine — from the `testcases.md` coverage matrix. Write `none` if there is nothing]
+## Routines of earlier topics
+[The Routines listed in §9 of the requirements as existing coverage — outside this topic's scope. Write
+`none` if there are none]
 
 ## Run command
 [The pytest command (with `--base-url <url>` when the requirements define a non-standard target

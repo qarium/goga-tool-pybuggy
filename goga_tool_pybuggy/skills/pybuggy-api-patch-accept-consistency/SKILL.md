@@ -75,7 +75,7 @@ Every finding gets a severity and an action:
 - **Critical** — a Routine of an applied delta without its test file; `pytest.skip`/
   skip-markers/xfail; a test function without a Routine; a moved cell with test files
   left at the old path.
-- **High** — a valid body via `dict`; a lost case step or contract check; a broken
+- **High** — a valid body via `dict`; a lost step or contract check; a broken
   fixture import; a wired usage key missing its file, or a key the changed tests do
   not consume.
 - **Medium** — extra test functions beyond the Routine; a changed file absent from the

@@ -1,21 +1,21 @@
 ---
 name: goga-tool-pybuggy-api-automate-accept-consistency
-description: Pre-run consistency check of the test case → Routine → test_*.py chain — traceability, signatures, location, skip masking, Request model
+description: Pre-run consistency check of the Routine → test_*.py chain — traceability, signatures, location, skip masking, Request model
 ---
 # Pybuggy API Topic Accept — Consistency
 
 ## Identity
 
 You own the static consistency check of artifacts before the test run: every Routine CODEMANIFEST
-is materialized in `test_<name>.py`, every test file matches its Routine, every test case traces
+is materialized in `test_<name>.py`, every test file matches its Routine, every Routine traces
 to a test. CODEMANIFEST is the read-only source of truth; discrepancies are fixed on the `test_*.py`
-side or by returning to the cells/apply pipelines.
+side or by returning to the testcases stage.
 
 ## Core Principle
 
 You **verify** `test_*.py` against the Routines of their cells and **record** findings. CODEMANIFEST stays untouched:
 on desync, either the test file is fixed (with user approval) or a return to
-`goga-tool-pybuggy-api-automate-cells` / `goga-tool-pybuggy-api-automate-apply` is recorded.
+`goga-tool-pybuggy-api-automate-testcases` is recorded.
 
 ## Algorithm
 
@@ -39,12 +39,13 @@ For every Routine of every cell:
 
 ### Step 3. Request body — Request model
 
-For every test according to its case (Flow/Positive/Negative from the path printed by `goga history path -f testcases.md`):
+For every test according to its Routine — the body form the `Steps:` annotation prescribes (`Request(...)` —
+positive/flow; a raw `dict` — negative):
 
 1. A valid body (positive/flow) is materialized through the importable `Request` model from
    `api/<spec>/<id>/api.py` (`json=Request(...)`).
 2. A raw `dict` for a valid body — a finding (request pydantic validation is lost).
-3. A raw `dict` for negative variants — the norm (bypassing pydantic, as the cases prescribe).
+3. A raw `dict` for negative variants — the norm (bypassing pydantic, as the annotation prescribes).
 
 ### Step 4. Skip masking and lost steps
 
@@ -59,8 +60,8 @@ For every test according to its case (Flow/Positive/Negative from the path print
    binds the client to the sandbox as its first action and seeds data / mocks dependencies through the
    sandbox services — a missing bind or seeding = **High** (the test would hit the wrong SUT: the
    configured `base_url` instead of the sandbox instance).
-4. The case checks (status, fields, structure, invariants) are present in the asserts — compare against
-   the expectations section of the case in `goga history path -f testcases.md`.
+4. The checks (status, fields, structure, invariants) are present in the asserts — compare against the
+   `Steps:` items of the Routine annotation (the cell's CODEMANIFEST).
 
 ### Step 5. Usage references
 
@@ -80,14 +81,14 @@ Every finding gets a severity and an action:
 Actions per finding (via AskUserQuestion, one question per message, 2–4 options):
 
 1. **Fix `test_*.py` here** — edit the test file in the test key (following the Routine's DSL reference).
-2. **Return to `goga-tool-pybuggy-api-automate-cells` / `goga-tool-pybuggy-api-automate-apply`** — on structural discrepancies (Routines missing
-   for cases, cells do not match the plan).
+2. **Return to `goga-tool-pybuggy-api-automate-testcases`** — on structural discrepancies (a Routine
+   missing for a requirement, the cells do not match the map).
 3. **Accept as is** — with an explicit risk record in the report.
 
 STOP if:
 - test files are not materialized at all — acceptance is impossible until `goga build`;
-- the user chose a return to cells/apply for Critical findings (the acceptance pipeline terminates
-  early).
+- the user chose a return to the testcases stage for Critical findings (the acceptance pipeline
+  terminates early).
 
 ---
 
@@ -102,19 +103,19 @@ Fill in every section. Empty sections are forbidden.
 [Table: Routine | test file | Function name | Signature/fixture | Status]
 
 ## Request model compliance
-[Table: Test | Case (Flow/Positive/Negative) | Body via Request/dict | Policy compliance]
+[Table: Test | Body form per Steps (Request / dict) | Body in the test | Policy compliance]
 
 ## Skip masking
 [List of pytest.skip/skip-markers/xfail occurrences with file and line. Write `none` if there is nothing]
 
 ## Steps & assertions coverage
-[Table: Test | Case steps reflected | Contract checks present | Gaps]
+[Table: Test | Routine steps reflected | Contract checks present | Gaps]
 
 ## Usage references
 [Table: Cell | Key | File .goga/usages/cooks/<key>.md exists]
 
 ## Findings
-[Table: File | Finding | Severity (Critical/High/Medium) | Action (fix here / return to cells/apply / accept)]
+[Table: File | Finding | Severity (Critical/High/Medium) | Action (fix here / return to testcases / accept)]
 
 ## Applied fixes
 [Edits to test_*.py made with user approval: file | what changed | reason. Write `none` if there is nothing]

@@ -66,12 +66,12 @@ artifact. Ask via AskUserQuestion (one question per message, 2–4 options):
 
    - **The sandbox document exists** — ask the **run target** first (AskUserQuestion, 2–4 options):
 
-     - **"All cases in the sandbox"** — every case of the topic binds its client to the sandbox
+     - **"All cases in the sandbox"** — every Routine of the topic binds its client to the sandbox
        instance; the base URL stays as configured (a bound test ignores `--base-url`), and the
        recorded run commands carry no `--base-url`;
      - **"Target env"** — all requests go to a target environment; continue with the base URL
        sub-question below;
-     - **"Mixed — decided per case"** — the split is made at the `testcases` stage (the per-case
+     - **"Mixed — decided per Routine"** — the split is made at the `testcases` stage (the per-Routine
        environment); continue with the base URL sub-question below (it applies to the target-env
        part of the topic).
 
@@ -134,7 +134,7 @@ decision; for a feature ref, why this ref (which service branch the topic tests)
 
 ## Run target and target environment (base URL)
 
-[run target: all cases sandbox | target env | mixed (decided per case at the `testcases` stage) — asked only when
+[run target: all cases sandbox | target env | mixed (decided per Routine at the `testcases` stage) — asked only when
 `.goga/tools/pybuggy/sandbox.yml` exists; without the document: target env, no question offered. Base URL (target env /
 mixed): standard (.env / BASE_URL) | the explicit URL of the environment under test — recorded test run commands will
 carry `pytest ... --base-url <url>`; for a feature environment, where the branch is deployed. All cases sandbox: the

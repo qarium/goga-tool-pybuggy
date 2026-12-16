@@ -119,7 +119,7 @@ amendment action:
 
 | Hook name | Callable | Address | Registers / contributes |
 |-----------|----------|---------|------------------------|
-| `automate` | `register_automate_statuses` | statuses / register_statuses | the two neutral automate-remainder statuses (testcases, requirements) |
+| `automate` | `register_automate_statuses` | statuses / register_statuses | the single neutral automate-remainder status (requirements) |
 | `fix` | `register_fix_statuses` | statuses / register_statuses | the five neutral fix-line statuses — one line serving both fix pipelines |
 | `patch` | `register_patch_statuses` | statuses / register_statuses | the six api-patch-line statuses (the line is unchanged; the hook name is neutral) |
 | `web.patch` | `register_web_patch_statuses` | statuses / register_statuses | the three web-patch-line statuses |
@@ -139,8 +139,8 @@ The tool identity (`pybuggy`) is assigned by the platform from the package name 
 itself. Every registered status is stored and shown qualified: `pybuggy.<name>`.
 
 One artifact carries at most one status. Two rules hold by construction: no pybuggy status lands on an
-artifact a goga builtin status already marks (the automate remainder registers only testcases.md and
-requirements.md — plan.md, design.md, arch.md, completed/plan.md stay builtin-only), and artifacts shared
+artifact a goga builtin status already marks (the automate remainder registers only requirements.md —
+plan.md, design.md, arch.md, completed/plan.md stay builtin-only), and artifacts shared
 by pybuggy pipelines carry exactly one pipeline-neutral status named after the artifact's meaning (the fix
 line serves both fix pipelines; requirements.md carries one neutral automate status). Every registration of
 every line goes through the cell's shared guard — a registration whose artifact path is already taken is
@@ -150,8 +150,7 @@ The registered topic statuses (artifact paths relative to the topic directory):
 
 | Qualified status | Artifact | Anchors |
 |------------------|----------|---------|
-| `pybuggy.automate.testcases-designed` | `testcases.md` | after `backlog`, before `prototyped` |
-| `pybuggy.automate.requirements-created` | `requirements.md` | after `defined`, before `pybuggy.automate.testcases-designed` |
+| `pybuggy.automate.requirements-created` | `requirements.md` | after `defined`, before `prototyped` |
 | `pybuggy.fix.collected` | `fix-collect.md` | after `empty` |
 | `pybuggy.fix.analyzed` | `fix-analysis.md` | after `pybuggy.fix.collected` |
 | `pybuggy.fix.planned` | `fix-plan.md` | after `pybuggy.fix.analyzed` |
@@ -167,9 +166,9 @@ The registered topic statuses (artifact paths relative to the topic directory):
 | `pybuggy.web.patch.applied` | `patch-apply.md` | after `pybuggy.web.patch.planned` |
 | `pybuggy.web.patch.accepted` | `patch-accept.md` | after `pybuggy.web.patch.applied` |
 
-Sixteen pybuggy statuses plus the nine builtins assemble the 25-entry scale. The automate statuses anchor to
-their built-in neighbors (testcases between backlog and prototyped, requirements between defined and the
-testcases status). The fix, patch, and web patch chains start above the built-in `empty` and stack in
+Fifteen pybuggy statuses plus the nine builtins assemble the 24-entry scale. The requirements status anchors
+between its built-in neighbors `defined` and `prototyped`. The fix, patch, and web patch chains start above
+the built-in `empty` and stack in
 pipeline order, every status anchored to its predecessor — independent chains that never reorder each other.
 Registration is add-only and never cached — package edits apply from the next run, without reinstall.
 

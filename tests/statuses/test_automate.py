@@ -1,7 +1,7 @@
 """Tests for the automate status line — ``statuses/automate.py``.
 
-Contract: the facade signature; behavior: the two literal guard calls of the automate
-remainder in the normative table order.
+Contract: the facade signature; behavior: the single literal guard call of the automate
+remainder.
 """
 
 import inspect
@@ -26,26 +26,27 @@ class TestRegisterAutomateStatusesContract:
 
 
 class TestRegisterAutomateStatusesBehavior:
-    """The two literal guard calls of the automate remainder in the normative order."""
+    """The single literal guard call of the automate remainder."""
 
-    def test_register_automate_statuses_registers_two_statuses_in_order(self, recorder_context):
-        """The remainder registers testcases between builtins and requirements below it."""
+    def test_register_automate_statuses_registers_requirements_between_builtins(self, recorder_context):
+        """The remainder registers requirements between the built-in defined and prototyped statuses."""
         register_automate_statuses(recorder_context)
 
         assert recorder_context.calls == [
-            ("automate.testcases-designed", "testcases.md", "backlog", "prototyped"),
-            (
-                "automate.requirements-created",
-                "requirements.md",
-                "defined",
-                "pybuggy.automate.testcases-designed",
-            ),
+            ("automate.requirements-created", "requirements.md", "defined", "prototyped"),
         ]
+
+    def test_register_automate_statuses_registers_no_testcases_status(self, recorder_context):
+        """A test case is a Routine of a materialized CODEMANIFEST — the line registers no testcases status."""
+        register_automate_statuses(recorder_context)
+
+        assert all("testcases" not in name for name, _, _, _ in recorder_context.calls)
+        assert all(artifact != "testcases.md" for _, artifact, _, _ in recorder_context.calls)
 
     def test_register_automate_statuses_second_run_registers_nothing(self, recorder_context):
         """A second run of the line over the same surface registers no duplicate statuses.
 
-        Every artifact of the line is already tracked, so the guard skips each call — the
+        The artifact of the line is already tracked, so the guard skips the call — the
         one-status-per-artifact invariant that a direct ``register`` bypass would break.
         """
         register_automate_statuses(recorder_context)

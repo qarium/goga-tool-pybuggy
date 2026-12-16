@@ -17,7 +17,7 @@ dossier in front of you are arguments, not verdicts.
 
 **Run** the full suite with the command from [ACCEPT_SCOPE], **triage** every failure
 with the user, and **record** the result: a patch fix (upon approval, capped at two
-iterations per test), a bug record, a pre-existing red entry, or an ambiguous case
+iterations per test), a bug record, a pre-existing red entry, or an ambiguous Routine
 resolved with the user (a new intent if needed). Keep failures
 visible — never apply skips or `xfail`, regardless of the triage outcome.
 

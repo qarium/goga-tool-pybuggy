@@ -87,8 +87,7 @@ class TestContributionTable:
         assert AUTOMATE_CONTRIBUTION.axis == "api.automate"
         assert AUTOMATE_CONTRIBUTION.config_file == "api.yml"
         assert AUTOMATE_CONTRIBUTION.window == [
-            "review-testcases",
-            "create-testcases",
+            "testcases-review",
             "code-design",
             "design-review",
             "coding-plan",

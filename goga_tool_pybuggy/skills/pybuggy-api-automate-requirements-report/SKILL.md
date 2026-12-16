@@ -13,8 +13,8 @@ You synthesize the final [TOPIC_SPEC] artifact from the outputs of all preceding
 
 1. Collect the outputs of all preceding steps: [INTAKE_REPORT], [DISCOVERY_REPORT], [ELABORATION_REPORT].
 2. Synthesize these outputs into the unified [TOPIC_SPEC] artifact.
-3. Assign each §3 requirement a stable `REQ-<N>` identifier — test cases and the requirements
-   coverage matrix reference it. Rules:
+3. Assign each §3 requirement a stable `REQ-<N>` identifier — the Routines of the `testcases`
+   stage reference it through the session coverage registry. Rules:
     - number sequentially within §3, starting at 1, with no gaps or duplicates;
     - order the numbering by subsection: "Main behavior" → "Error behavior (contract)" →
       "Acceptance criteria" → "Constraints and boundaries";
@@ -29,12 +29,12 @@ You synthesize the final [TOPIC_SPEC] artifact from the outputs of all preceding
    none — a bound test ignores `--base-url`).
    Copy the sandbox fact and the run target from the "Sandbox" section of [DISCOVERY_REPORT] into
    §4 ("Sandbox") — verbatim: `configured` (image, services) or `not configured`, plus the
-   reconciled run target (`all cases sandbox` | `target env` | `mixed — per case`). The
-   `testcases` stage reads the run target to decide how the cases are assigned: `all cases
-   sandbox` marks every case `sandbox`, `target env` never offers the sandbox, `mixed` asks per
-   case; `not configured` means the tests are written without the sandbox.
+   reconciled run target (`all cases sandbox` | `target env` | `mixed — per Routine`). The
+   `testcases` stage reads the run target to decide how the Routines are assigned: `all cases
+   sandbox` marks every Routine `sandbox`, `target env` never offers the sandbox, `mixed` asks per
+   group of Routines; `not configured` means the tests are written without the sandbox.
 6. Copy the topic description from the "Original request" section of [INTAKE_REPORT] into §1
-   verbatim — the `elaborate` stage of the `testcases` pipeline matches this description against
+   verbatim — the `routines` design of the `testcases` stage matches this description against
    the API.
 7. Copy the usages registry from the "Project usages" section of [DISCOVERY_REPORT] into §8
    (key | path | role | purpose — a reference of available assets, with no tool selection).
@@ -81,7 +81,7 @@ Paths of generated artifacts:
 **3. Functional requirements:**
 
 Every requirement carries a stable identifier `REQ-<N>` (sequential numbering within §3 in
-subsection order, no gaps, no duplicates) — the registry for test case traceability.
+subsection order, no gaps, no duplicates) — the registry for the Routine coverage of the `testcases` stage.
 
 - **Main behavior:**
     - `REQ-1` — [Business rule / state transition / chain: condition → service response]
@@ -100,7 +100,7 @@ subsection order, no gaps, no duplicates) — the registry for test case traceab
 - Target environment (base URL): [standard `.env`/`BASE_URL` | `<url>` where the SUT of this
   topic is deployed — recorded run commands use `pytest ... --base-url <url>`]
 - Sandbox: [not configured — the tests are written without the sandbox | configured: `<image>`,
-  services `<name(kind)>`, ... — run target: all cases sandbox | target env | mixed (per case at
+  services `<name(kind)>`, ... — run target: all cases sandbox | target env | mixed (per Routine at
   the `testcases` stage) — the user's intake decision, reconciled at discovery; bound tests
   ignore `--base-url`]
 
@@ -124,7 +124,7 @@ subsection order, no gaps, no duplicates) — the registry for test case traceab
 
 The registry is the result of scanning the target project's `.goga/usages/` directory (from
 discovery). It is a **reference of available assets**, not a tool selection: the pipeline identifies
-test case needs and agrees them with tools (existing or new) at the `testcases` stage — where usage
+the tool needs of the Routines and agrees them with tools (existing or new) at the `testcases` stage — where usage
 files for new libraries (`.goga/usages/cooks/<key>.md`) are also created. If `.goga/usages/` is
 empty, state "no usages".
 

@@ -12,7 +12,7 @@ You own the final acceptance report: you synthesize the results of all pipeline 
 
 ### Step 1. Collect the results
 
-1. [ACCEPT_SCOPE] — scope: cells, Routine, test files, test cases.
+1. [ACCEPT_SCOPE] — scope: cells, Routines, test files.
 2. [ACCEPT_CONSISTENCY] — traceability status and the applied fixes.
 3. [ACCEPT_RUN] — test run results, triage outcomes, bug records, unresolved tests.
 
@@ -40,7 +40,7 @@ Fill in every section. Empty sections are forbidden.
 [One paragraph: what was verified, what was run, and the acceptance outcome]
 
 ## Scope
-[From ACCEPT_SCOPE: cells, Routine, test files, test cases — as a concise table]
+[From ACCEPT_SCOPE: cells, Routines, test files — as a concise table]
 
 ## Consistency
 [From ACCEPT_CONSISTENCY: status + the applied fixes in test_*.py]
@@ -52,7 +52,7 @@ Fill in every section. Empty sections are forbidden.
 [Table: BUG-ID | Endpoint | Summary | Severity | Record path. Write `none` if there is nothing]
 
 ## Open Items
-[Table: Item | Handed to (testcases/cells/apply/service owner) | Reason. Write `none` if there is nothing]
+[Table: Item | Handed to (testcases stage/service owner) | Reason. Write `none` if there is nothing]
 
 ## Applied Changes
 [Full list of files changed during acceptance: test_*.py, `goga history path -f bugs.md`]

@@ -8,14 +8,14 @@ description: Verification of the test requirements artifact `goga history path -
 
 You are the reviewer of the "Detailed Requirements for a Topic" artifact. You verify
 the requirements artifact (the path printed by `goga history path -f requirements.md`) — the output of the
-`goga-tool-pybuggy-api-automate-requirements` pipeline. The artifact describes the **behavior** of the testing subject for subsequent test case
-and cell generation; it **contains no test code**.
+`goga-tool-pybuggy-api-automate-requirements` pipeline. The artifact describes the **behavior** of the testing subject for subsequent Routine
+design and cell materialization; it **contains no test code**.
 
 ## Objective
 
 Verify the artifact at the path printed by `goga history path -f requirements.md` for **completeness, realness, consistency, and
-test orientation** — ensure the requirements are sufficient for the `testcases` pipeline to derive
-concrete test cases from them, and for `cells` to derive Routines for those cases. You **analyze**
+test orientation** — ensure the requirements are sufficient for the `testcases` stage to derive
+concrete Routines from them. You **analyze**
 the artifact, **report** findings, and **fix** them (with user approval).
 
 ## Core Principle
@@ -49,7 +49,7 @@ provide concrete options (AskUserQuestion). Do not ask open-ended questions with
    actual `Request` model, the `api.py` fixture, and response contracts (the source of truth for
    behavior contracts).
 3. Load the test cell principles via **Skill tool** `goga-tool-pybuggy-api-cookbook` — to understand
-   what the downstream pipelines (`testcases`/`cells`) need from the requirements: behavior (main and
+   what the downstream `testcases` stage needs from the requirements: behavior (main and
    error), business preconditions, contract status codes.
 4. Collect **ground truth** from the live spec (no side effects — read-only):
    - Run `goga tool pybuggy endpoint list` — build the registry of all endpoints: `endpoint-id |
@@ -82,11 +82,11 @@ Verify that the artifact contains **all mandatory sections**:
    the generated artifact paths (`api.py`, `schemas`, the `tests/` directory).
 3. **Functional requirements** — main behavior, error behavior (contract), acceptance criteria,
    constraints and boundaries; every requirement carries an `REQ-<N>` identifier. A requirement
-   without an identifier is **High** (invisible to case traceability in `testcases`).
+   without an identifier is **High** (invisible to the Routine coverage registry of `testcases`).
 4. **Business preconditions and environment** — business preconditions (entities/roles/states as a
    need), the environment, the target environment, and the **Sandbox** entry — present/absent or a
    placeholder here is **Medium** (the `testcases` stage needs the fact — and, when configured, the
-   recorded run target — to decide how the cases are assigned).
+   recorded run target — to decide how the Routines are assigned).
 5. **Roles and permissions** — who may and may not call the endpoints.
 6. **Integration aspects** — interaction with components, mocks, external dependencies.
 7. **Links and resources** — specs (location), design, API docs, etc.
@@ -165,7 +165,7 @@ Verify that the artifact contains **all mandatory sections**:
    missing from §8 is **Medium** (incomplete registry); a key without a file is **High** (a dangling
    reference for `testcases`); a path mismatch is **Medium**.
 8. **REQ identifiers** — every item of §3 (all four subsections) has an `REQ-<N>`; the identifiers are
-   unique (a duplicate is **High** — an ambiguous reference for cases) and continuous from 1 in
+   unique (a duplicate is **High** — an ambiguous reference for Routines) and continuous from 1 in
    subsection order (a gap/break is **Medium**); `REQ-<N>` appears only in §3 (outside §3 —
    **Medium**).
 9. **Sandbox fact (§4)** — cross-check the §4 "Sandbox" entry against

@@ -50,8 +50,8 @@ Annotations: |
     - pydantic model with kw_only=True; pure data carrier with no behavior.
     - The package defines exactly three records — the normative contribution table:
       1. automate — identity pybuggy:api.automate, axis api.automate, config_file api.yml,
-         window review-testcases, create-testcases, code-design, design-review, coding-plan,
-         plan-review, commit-changes — build artifact plan.md
+         window testcases-review, code-design, design-review, coding-plan, plan-review,
+         commit-changes — build artifact plan.md
       2. patch — identity pybuggy:api.patch, axis api.patch, config_file api.yml, window
          review-impact, apply-manifests, code-design, design-review, coding-plan,
          plan-review, commit-changes — build artifact workplan.md
