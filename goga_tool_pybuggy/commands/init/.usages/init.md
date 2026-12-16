@@ -111,8 +111,8 @@ After the session (bare and template modes only), the command delivers the files
 | commented default records for the absent keys of `.goga/tools/pybuggy/web.yml` — each carrying its prettyplay library default (uncomment to activate the default), the absent browser subkeys nested inside the group | added when the file exists (kind web or both), idempotent |
 | `.goga/usages/conventions.md` — the `conventions` slot | skip-if-exists in both modes |
 | `build.review.skip: true` in `.goga/config.yml` | always enforced, idempotent |
-| the pybuggy install block in the project Dockerfile (the config `dockerfile` field, default `.goga/Dockerfile`) — `USER root` / `COPY . /tmp/project` / `RUN cd /tmp/project && goga install && rm -rf /tmp/project` / `USER goga` | written when the file exists — appended when absent, replacing a previous release's single-line install in place; idempotent at the current block; the bulk `goga install` reads the project's own `tools:` pin, so the block carries no version |
-| the playwright browser-install RUN line in the project Dockerfile — `RUN playwright install --with-deps <browser>`, the browser read from the written `web.yml` | when the web config was written — inserted inside the install block's root section (before its `USER goga`), repinned in place on a browser change, relocated when a previous layout left it outside the root section; idempotent |
+| the pybuggy install block in the project Dockerfile (the config `dockerfile` field, default `.goga/Dockerfile`) — `ENV NPM_CONFIG_PREFIX` + `ENV PATH` (the npm-global preamble), `COPY --chown=goga:goga  . /tmp/project`, `RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project`, `USER goga` | written when the file exists — appended when absent, replacing a previous release's root-wrapped block or single-line install in place; idempotent at the current block; the bulk `goga install` reads the project's own `tools:` pin, so the block carries no version |
+| the playwright trailing root section in the project Dockerfile — `USER root` / blank / `RUN playwright install --with-deps <browser>` / blank / `USER goga`, the browser read from the written `web.yml` | when the web config was written — written in place of the install block's closing `USER goga` (the section's own closing `USER goga` ends the Dockerfile), repinned in place on a browser change, relocated when a previous layout left the line inside the install block's root section; idempotent |
 | the api usage keys (`pybuggy-api`, `pybuggy-asserts`) and `conventions` with their annotation lines in `.goga/config.yml` (`codemanifest`); the `pybuggy-web` usage key with its annotation line | idempotent — `conventions` always; the api pair only when `api.yml` was written; the `pybuggy-web` key only when `web.yml` was written; the sandbox capability usages are copied as files only — never registered (they may or may not apply to a given cell, and the config usages bind every cell) |
 | `conftest.py` at the project root | template: skip existing (INFO); bare: ask, default no |
 
@@ -120,6 +120,45 @@ A Dockerfile missing after the session fails the command with a non-zero exit �
 install block. The session always creates the Dockerfile (the amendments deliver the fixed path and the answered
 FROM), so the missing-file branch is the unreachable safety net of the mandatory-Dockerfile invariant, not a
 declinable outcome of the survey.
+
+### The generated Dockerfile layouts
+
+The bootstrap writes the install block right after the engine's `FROM` stub — kind `api`:
+
+```dockerfile
+FROM <base_image>
+
+ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global
+ENV PATH=/home/goga/.npm-global/bin:$PATH
+
+COPY --chown=goga:goga  . /tmp/project
+RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project
+
+USER goga
+```
+
+Kind `web` or `both` — the trailing root section takes over the install block's closing `USER goga` line (its own
+closing `USER goga` ends the Dockerfile):
+
+```dockerfile
+FROM <base_image>
+
+ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global
+ENV PATH=/home/goga/.npm-global/bin:$PATH
+
+COPY --chown=goga:goga  . /tmp/project
+RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project
+
+USER root
+
+RUN playwright install --with-deps chromium
+
+USER goga
+```
+
+The layouts are pinned verbatim (the blank lines and the double space in the `COPY` line included); the `FROM`
+value is the session-answered base image and the browser stays dynamic from `web.yml` (`chromium` above is the
+default). Re-running the bootstrap over an older layout replaces it in place — never a second block or line.
 
 ## Upgrade mode
 
