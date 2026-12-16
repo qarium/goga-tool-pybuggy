@@ -39,7 +39,8 @@ A manual call is legal as a recovery step after a fixed environment:
 
 - node/npm on PATH and network access to the npm registry are required for the web kind;
   environments without npm install cleanly with a warning.
-- Writes into the npm global tree and the user's home (skills); needs npm-global write
-  rights for the running user.
+- Writes into the npm global tree (the user's npm-global prefix — the generated Dockerfile points
+  `NPM_CONFIG_PREFIX` at `/home/goga/.npm-global`, putting its `bin` on the image PATH) and the user's home
+  (skills); needs npm-global write rights for the running user.
 - Re-runs on every `goga install` — no skip-if-present and no version pinning; npm
   resolves the package each time.

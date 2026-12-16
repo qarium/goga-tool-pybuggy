@@ -156,14 +156,14 @@ def _log_registration(
 
 
 def _register_web_kind(config: Path, dockerfile: Path) -> None:
-    """Register the web usage and pin the playwright install line (bootstrap steps 6b/6c).
+    """Register the web usage and write the playwright trailing root section (bootstrap steps 6b/6c).
 
     The web usage registers in its own call — kind-gated by the written ``web.yml``, separate from
     the always-on api registration of step 7.
 
     Args:
         config: Path to the consumer ``.goga/config.yml`` receiving the registration.
-        dockerfile: The resolved project Dockerfile receiving the playwright line.
+        dockerfile: The resolved project Dockerfile receiving the playwright section.
     """
     usage_keys = {"pybuggy-web": ".goga/usages/cooks/pybuggy/pybuggy-web.md"}
     annotation_lines = {"pybuggy-web": _annotation_for("pybuggy-web")}
@@ -338,7 +338,7 @@ def run_bootstrap(template_mode: bool) -> int:
     Steps 2-8 are wrapped: an ``(OSError, YAMLError, ValueError)`` is ERROR-logged and mapped to exit code 1.
     The kind-dependent sub-steps are gated on the written tool configs — the kind signals: the api
     root's usage copy and the api registration (steps 2 and 7) apply only when ``api.yml`` was
-    written; the web examples, the pybuggy-web registration, and the playwright line (3b, 6b, 6c)
+    written; the web examples, the pybuggy-web registration, and the playwright section (3b, 6b, 6c)
     only when ``web.yml`` was written. The kind answer itself never crosses the session boundary.
 
     Args:

@@ -69,7 +69,7 @@ Annotations: |
   tool config files — api.yml and web.yml — are buffered through the session contribution and written
   by the engine. The bootstrap closes kind-dependently on the written files — the kind signals: the
   api root's usage copy and the api usage registration apply only when api.yml was written; the web
-  examples, the pybuggy-web usage copy and registration, and the Dockerfile playwright line only
+  examples, the pybuggy-web usage copy and registration, and the Dockerfile playwright section only
   when web.yml was written; the sandbox subtree usages and the conventions slot are kind-neutral and
   always deliver. The api and web question sets, usages, and registrations never cross. The web
   config keys are `WebConfigKeys` from Imports — the single source for the survey, the
@@ -184,12 +184,14 @@ Annotations: |
     5. Enforce build.review.skip: true via `ensure_review_skip` — idempotent; runs on every pass, including when the
        session ended immediately on an existing config.
     6. Resolve the Dockerfile path from the consumer config dockerfile field (fallback .goga/Dockerfile), then
-       augment it via `install_pybuggy` — the root-user install block; idempotent; a no-op when the file is
-       absent.
+       augment it via `install_pybuggy` — the install block (the npm-global ENV preamble, the goga-owned
+       project copy, the sudo-elevated bulk install, the closing goga-user line); idempotent; a no-op when the file
+       is absent.
     6b. When the web config was written, register the pybuggy-web usage key and its annotation line via
         `register_usages` and `register_annotations` — idempotent.
     6c. When the web config was written, augment the Dockerfile via `install_playwright` (the browser
-        comes from the written web config; the line lands inside the install block's root section).
+        comes from the written web config; the section lands as its own trailing root section replacing
+        the install block's closing goga-user line — its own closing USER goga ends the Dockerfile).
     7. Register the active api-root usage keys (pybuggy-api, pybuggy-asserts — only when the api
        config was written) plus the kind-neutral `conventions` via `register_usages` and their
        annotation lines via `register_annotations` — idempotent. The sandbox-subtree usages are
@@ -210,8 +212,8 @@ Annotations: |
       wrote it); the `conventions` slot is occupied when it was absent; the root conftest exists.
     - When the web kind was chosen — the web config carries the commented examples of its absent
       keys, the pybuggy-web usage file is copied, its usage key and annotation line are registered,
-      and the Dockerfile carries the playwright install line inside the install block's root section. The api
-      steps no-op naturally when
+      and the Dockerfile carries the playwright install section as its own trailing root section in place of
+      the install block's closing USER goga. The api steps no-op naturally when
       api.yml is absent (web-only) and the web steps no-op when web.yml is absent (api-only) — no
       kind's usages or registrations ever cross into the other's project.
     - The sandbox capability usage files land in the sandbox subdirectory of the cooks directory — their own
@@ -769,67 +771,89 @@ Annotations: |
 "install_pybuggy(dockerfile_path: Path) -> block:str | None":
   location: bootstrap.py
   annotations: |
-    Write the pybuggy-install block to the consumer Dockerfile — the root-user project-copy install step: USER root,
-    COPY the project into the image, run the bulk goga install from the copied project (which reads the tools
-    record of its .goga/config.yml — the session amendment pins pybuggy there), clean the copy up, return to the
-    goga user — so the consumer's test image carries pybuggy installed with the permissions it needs.
+    Write the pybuggy-install block to the consumer Dockerfile — the default-user project-copy install step: put
+    the goga user's npm-global bin directory on the image PATH, copy the project into the image owned by the goga
+    user, run the bulk goga install from the copied project as the image's default user elevating through sudo
+    (which reads the tools record of its .goga/config.yml — the session amendment pins pybuggy there), clean the
+    copy up, return to the goga user — so the consumer's test image carries pybuggy installed with the permissions
+    it needs and a npm-global tree usable by the goga user.
 
     `dockerfile_path`: path to the consumer Dockerfile.
     `block`: the written install block; None when nothing was written.
 
     Algorithm:
     1. No-op (return None) when the Dockerfile does not exist — never create the file here.
-    2. No-op (return None) when the install block's RUN step is already present — the block keys on its
-       install RUN line, so a playwright line riding inside the block does not defeat idempotency.
-    3. When a single-line install step of a previous release is present (the RUN goga install pybuggy prefix,
-       any pin shape): replace it in place with the block — never join a second install step. Write the file
-       back; log INFO; return the block.
-    4. Otherwise ensure the content ends with a newline, append the block, write the file back; log INFO;
-       return the block.
+    2. No-op (return None) when the install block's RUN step is already present — the block keys on its install
+       RUN line, so a trailing playwright section does not defeat idempotency.
+    3. When the previous release's root-wrapped block is present (its root-user opening over the project copy, the
+       plain bulk-install RUN without the sudo elevation, and its closing goga-user line — a playwright line riding
+       inside included): replace the whole extent in place with the block — the ENV preamble takes the old block's
+       position, the separation from the engine's FROM stub preserved. Write the file back; log INFO; return the
+       block.
+    4. When a single-line install step of a previous release is present (the RUN goga install pybuggy prefix, any
+       pin shape): replace it in place with the block — never join a second install step. Write the file back;
+       log INFO; return the block.
+    5. Otherwise ensure the content ends with a newline, append the block separated by exactly one blank line
+       from the preceding content, write the file back; log INFO; return the block.
 
     Requirements:
-    - The block installs pybuggy as the root user over a copied project through the bulk goga installer —
-      the version comes from the project's own tools record, never from a Dockerfile pin.
-    - The existing Dockerfile content is preserved; the install block is the only thing this step ever
-      writes — appended when absent, replacing a previous release's single-line install in place.
+    - The block layout is pinned verbatim — blank lines and the copy-line double space included. In order:
+      ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global; ENV PATH=/home/goga/.npm-global/bin:$PATH; blank line;
+      COPY --chown=goga:goga  . /tmp/project (two spaces after the chown pair);
+      RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project; blank line; USER goga.
+    - The install runs as the image's default user elevating through sudo — no root-user wrap around the
+      install step; the copied project files belong to the goga user.
+    - The block installs pybuggy over the copied project through the bulk goga installer — the version comes from
+      the project's own tools record, never from a Dockerfile pin.
+    - The existing Dockerfile content is preserved; the install block is the only thing this step ever writes —
+      appended when absent, replacing a previous release's root-wrapped block or single-line install in place.
     - Idempotent at the current block within a single Dockerfile.
 
     Constraints:
     - Do not create the Dockerfile when absent — only augment an existing one.
+    - Do not normalize the pinned layout — the blank-line spacing and the copy-line spacing are part of the
+      contract.
     - Do not derive or pin a version — the project config tools record is the single version source.
 
     Use `conventions` for logging and testing.
 
-"install_playwright(dockerfile_path: Path) -> line:str | None":
+"install_playwright(dockerfile_path: Path) -> section:str | None":
   location: bootstrap.py
   annotations: |
-    Write the playwright browser-install RUN line inside the Dockerfile root section — the web-kind
-    environment step (browser binaries are an environment requirement). The line anchors immediately
-    before the install block's closing USER goga: --with-deps installs OS packages, so the line must
-    run as root.
+    Write the playwright browser-install section to the consumer Dockerfile as its own trailing root section —
+    the web-kind environment step (browser binaries are an environment requirement). The section takes over the
+    install block's closing goga-user line: --with-deps installs OS packages, so the RUN must sit between its
+    own root-user open and close — the block's closing USER goga line is replaced by the section, whose own
+    closing USER goga ends the Dockerfile.
 
     `dockerfile_path`: path to the consumer Dockerfile.
-    `line`: the written install line; None when nothing was written.
+    `section`: the written trailing section; None when nothing was written.
 
     Algorithm:
     1. No-op (return None) when the Dockerfile does not exist — never create the file here.
-    2. Read the browser name leniently from the written web.yml (the browser.name key); an absent or
-       unreadable document or key is a no-op with a WARNING.
-    3. When a playwright install line is already present (the RUN playwright install prefix): return None
-       when it equals the current form and already sits at its target position — inside the root section,
-       or anywhere when no install block exists; otherwise remove it — a line left outside the root
-       section by a previous layout is relocated, a different browser is repinned — never joined by a
-       second line.
-    4. Insert the line immediately before the install block's closing USER goga; with no install block
-       (the defensive path) ensure the content ends with a newline and append at the end of the file.
-       Write the file back; log INFO; return the line.
+    2. Read the browser name leniently from the written web.yml (the browser.name key); an absent or unreadable
+       document or key is a no-op with a WARNING.
+    3. When a playwright install line is already present (the RUN playwright install prefix): return None when it
+       equals the current form and already sits at its target position — inside the trailing root section; otherwise
+       remove it together with its previous trailing-root-section scaffold when present — a line left inside the
+       previous layout's install-block root section is relocated, a different browser is repinned — never joined by
+       a second line, never a duplicated root-user opening.
+    4. Replace the install block's closing goga-user line with the trailing root section — the blank line before
+       the section is the blank line that preceded the replaced line; with no install block (the defensive path)
+       ensure the content ends with a newline and append the section at the end of the file. Write the file
+       back; log INFO; return the section.
 
     Requirements:
-    - The line installs the browsers of the surveyed browser name with their dependencies, executed as
-      the root user inside the install block's root section.
-    - The existing Dockerfile content is preserved — the install line is the only line this step
-      ever writes; inserted at the root-section anchor when absent, relocated or repinned in place
-      when a previous form or position differs.
+    - The section installs the browsers of the surveyed browser name with their dependencies, executed as the
+      root user in its own trailing section that takes over the install block's closing goga-user line.
+    - The section layout is pinned verbatim: USER root; blank line; RUN playwright install --with-deps <browser>;
+      blank line; USER goga.
+    - The composed web layout is pinned verbatim: the install block's RUN step, one blank line, then the section —
+      exactly one closing USER goga at the end of the Dockerfile, none between the install RUN and the section's
+      USER root.
+    - The existing Dockerfile content is preserved — the section is the only thing this step ever writes;
+      written in place of the block's closing USER goga when absent, relocated or repinned in place when a
+      previous form or position differs.
     - Idempotent at the current browser and position within a single Dockerfile.
 
     Constraints:
