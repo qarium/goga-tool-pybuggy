@@ -719,26 +719,31 @@ fix back to the owning task; when everything is green, the branch state is the d
 **CRITICAL: `CODEMANIFEST` files — read-only. This task audits that they were never modified after
 the Task 1 baseline.**
 
-- [ ] Full suite: `.venv/bin/python -m pytest tests/ -x` — green
-- [ ] Lint: `.venv/bin/ruff check goga_tool_pybuggy tests` — clean
-- [ ] Format: `.venv/bin/ruff format --check goga_tool_pybuggy tests` — clean
-- [ ] Manifest: `goga lint` — 27 cells / 0 errors
-- [ ] Facades: `.venv/bin/python -c "from goga_tool_pybuggy.commands.init import
+- [x] Full suite: `.venv/bin/python -m pytest tests/ -x` — green (2171 passed, 21 skipped)
+- [x] Lint: `.venv/bin/ruff check goga_tool_pybuggy tests` — clean
+- [x] Format: `.venv/bin/ruff format --check goga_tool_pybuggy tests` — clean (435 files)
+- [x] Manifest: `goga lint` — 27 cells / 0 errors
+- [x] Facades: `.venv/bin/python -c "from goga_tool_pybuggy.commands.init import
       install_pybuggy, install_playwright, run_bootstrap"` and `.venv/bin/python -c "import
       goga_tool_pybuggy; from goga_tool_pybuggy.cli import init_cmd; from
       goga_tool_pybuggy.reg_hooks import declare_pybuggy_session, amend_pybuggy_config"`
-- [ ] Read-only audit: `git diff --stat goga_tool_pybuggy/commands/init/CODEMANIFEST
+      (cell `__all__` verified at 25 names; signatures verified: both writers
+      `(dockerfile_path: Path) -> str | None`, `run_bootstrap(template_mode: bool) -> int`)
+- [x] Read-only audit: `git diff --stat goga_tool_pybuggy/commands/init/CODEMANIFEST
       goga_tool_pybuggy/commands/init/.usages/init.md goga_tool_pybuggy/lifecycle/.usages/install.md`
       against the Task 1 baseline — empty (the contract and its usage mirrors were never touched
       after the baseline commit)
-- [ ] Lockstep audit (positive): both docs pages carry the pinned layouts — the ENV pair, the
+- [x] Lockstep audit (positive): both docs pages carry the pinned layouts — the ENV pair, the
       `--chown` COPY with its double space, the `--sudo` RUN, the closing `USER goga`, the web
       trailing root section; `grep -rn "COPY --chown=goga:goga  . /tmp/project" docs/` finds both
-- [ ] Coverage sanity: `.venv/bin/python -m pytest tests/ --cov=goga_tool_pybuggy
+      (docs/cli/init.md + docs/getting-started.md); all stale-wording sweeps empty
+      (`playwright line` / `COPY . /tmp/project` / `goga install && rm` / `inside the install block`)
+- [x] Coverage sanity: `.venv/bin/python -m pytest tests/ --cov=goga_tool_pybuggy
       --cov-report=term-missing` — the two rewritten routines keep full branch coverage (the
-      design's scenarios enumerate every branch)
-- [ ] Commit any straggler fixes (R3 gates pass first); otherwise confirm a clean tree — the
-      branch is the deliverable
+      design's scenarios enumerate every branch) — bootstrap.py 280 stmts / 0 missed,
+      120 branches / 0 partial, 100%
+- [x] Commit any straggler fixes (R3 gates pass first); otherwise confirm a clean tree — the
+      branch is the deliverable (tree clean before and after verification; no stragglers)
 
 ---
 
@@ -758,28 +763,28 @@ the Task 1 baseline.**
 
 ## Completion Criteria
 
-- [ ] Every contract entity is implemented in the correct `location` (`bootstrap.py`, `init.py`)
-- [ ] Every contract entity is accessible from the facade (the 25-name cell `__all__` unchanged)
-- [ ] The signatures match the declared API (`install_pybuggy … -> block: str | None`;
+- [x] Every contract entity is implemented in the correct `location` (`bootstrap.py`, `init.py`)
+- [x] Every contract entity is accessible from the facade (the 25-name cell `__all__` unchanged)
+- [x] The signatures match the declared API (`install_pybuggy … -> block: str | None`;
       `install_playwright … -> section: str | None`; `run_bootstrap` unchanged)
-- [ ] The descriptions are reflected in behavior — the pinned layouts byte-exact (the COPY double
+- [x] The descriptions are reflected in behavior — the pinned layouts byte-exact (the COPY double
       space, every blank line), the migration / repin / relocation semantics (D1 / D2), both
       idempotency axes
-- [ ] The contract dependencies are met (no new ones; the `ruamel-yaml` lenient read preserved)
-- [ ] The re-exports are unchanged (no facade movement anywhere)
-- [ ] Every coding task followed the TDD workflow (contract tests → code → verification → logic
+- [x] The contract dependencies are met (no new ones; the `ruamel-yaml` lenient read preserved)
+- [x] The re-exports are unchanged (no facade movement anywhere)
+- [x] Every coding task followed the TDD workflow (contract tests → code → verification → logic
       tests → debugging → re-verification → lint)
-- [ ] The contract + logic tests cover the facade, the API shape, and the behavior within the
+- [x] The contract + logic tests cover the facade, the API shape, and the behavior within the
       coding task (all 11 design scenarios + the two mirror-module updates)
-- [ ] Integration coverage exists where the cross-entity scenario requires it (the
+- [x] Integration coverage exists where the cross-entity scenario requires it (the
       `run_bootstrap`-level kind-gating composition test)
-- [ ] No package boundary was expanded (one cell; internal helpers only; no new cells or entities)
-- [ ] The `CODEMANIFEST` files were not modified (read-only; the applied contract is the baseline)
-- [ ] All validation commands pass (the full suite, ruff check + format, `goga lint` 27 / 0, the
+- [x] No package boundary was expanded (one cell; internal helpers only; no new cells or entities)
+- [x] The `CODEMANIFEST` files were not modified (read-only; the applied contract is the baseline)
+- [x] All validation commands pass (the full suite, ruff check + format, `goga lint` 27 / 0, the
       facade checks, the doc sweeps)
-- [ ] The mirrors are in lockstep (`.usages/init.md` and the lifecycle `install.md` untouched-current;
+- [x] The mirrors are in lockstep (`.usages/init.md` and the lifecycle `install.md` untouched-current;
       `assembly.md` phrase updated; both docs pages carry the pinned layouts)
-- [ ] The Mandatory Rules were enforced at every development stage and every local commit (R1
+- [x] The Mandatory Rules were enforced at every development stage and every local commit (R1
       style, R2 tests, R3 lint/format + commit gates, R4 REPL cycle, R5 contract discipline)
-- [ ] The pinned layouts were never normalized — the blank lines and the COPY double space are
+- [x] The pinned layouts were never normalized — the blank lines and the COPY double space are
       contractual; migration preserves the FROM separation as it exists (D1)
