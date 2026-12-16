@@ -320,21 +320,22 @@ commit that state as the baseline the following tasks diff against. The repo's g
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. The contract
 edits are already applied (by the design stage); this task commits them, it does not edit them.**
 
-- [ ] Create the virtualenv: `python3 -m venv .venv`
-- [ ] Install the editable package with the test extras: `.venv/bin/pip install -e '.[test]'`
-- [ ] Verify the baseline suite is green against the current (old-layout) implementation:
+- [x] Create the virtualenv: `python3 -m venv .venv`
+- [x] Install the editable package with the test extras: `.venv/bin/pip install -e '.[test]'`
+- [x] Verify the baseline suite is green against the current (old-layout) implementation:
       `.venv/bin/python -m pytest tests/ -x` — the old-layout tests pass today; any failure here is
-      an environment problem to fix before proceeding
-- [ ] Verify the baseline lint/format state: `.venv/bin/ruff check goga_tool_pybuggy tests` and
+      an environment problem to fix before proceeding (2167 passed, 21 skipped)
+- [x] Verify the baseline lint/format state: `.venv/bin/ruff check goga_tool_pybuggy tests` and
       `.venv/bin/ruff format --check goga_tool_pybuggy tests` — clean
-- [ ] Verify the facades: `.venv/bin/python -c "from goga_tool_pybuggy.commands.init import
+- [x] Verify the facades: `.venv/bin/python -c "from goga_tool_pybuggy.commands.init import
       install_pybuggy, install_playwright, run_bootstrap"` and `.venv/bin/python -c "import
       goga_tool_pybuggy; from goga_tool_pybuggy.cli import init_cmd; from
       goga_tool_pybuggy.reg_hooks import declare_pybuggy_session, amend_pybuggy_config"`
-- [ ] Verify the manifest state: `goga lint` — 27 cells / 0 errors
-- [ ] Commit the contract baseline on the `upd-onbording` branch (the applied `CODEMANIFEST`,
+- [x] Verify the manifest state: `goga lint` — 27 cells / 0 errors
+- [x] Commit the contract baseline on the `upd-onbording` branch (the applied `CODEMANIFEST`,
       `commands/init/.usages/init.md`, `lifecycle/.usages/install.md`, and the topic's history
-      artifacts) — the lint + tests gates (R3) pass before this commit
+      artifacts) — the lint + tests gates (R3) pass before this commit (already committed as
+      `ec11492` before the loop started; the committed tree verified green by every gate above)
 
 ### Task 2: The atomic relayout — writers, docstring mirrors, and the full test realignment (TDD)
 
