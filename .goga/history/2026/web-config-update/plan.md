@@ -875,22 +875,22 @@ of the untouched suite, and the lint baseline. Nothing in the source tree change
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: environment bootstrap only; no source or test edit.
-- [ ] If `.venv/` is missing in the repository root: create it and install the package editable with
+- [x] **STEP 0 (DECLARATION)** — declare this task: environment bootstrap only; no source or test edit.
+- [x] If `.venv/` is missing in the repository root: create it and install the package editable with
       the test extras — `python3 -m venv .venv && .venv/bin/pip install -e ".[test]"`.
       If a compliant virtualenv already exists (an activated one), verify instead of recreating:
       `.venv/bin/python -c "import prettyplay, pluginator, pytest, ruamel.yaml, jinja2, click, pydantic"`.
-- [ ] Record the interpreter used for all later evaluation (M22): every later command runs through
+- [x] Record the interpreter used for all later evaluation (M22): every later command runs through
       `.venv/bin/python` / `.venv/bin/pytest` / `.venv/bin/ruff` (or the equivalent activated venv).
-- [ ] Verify the editable install is hot (M23): touch nothing, run
+- [x] Verify the editable install is hot (M23): touch nothing, run
       `.venv/bin/python -c "import goga_tool_pybuggy.plugins as p; print(p.__file__)"`
       and confirm the path resolves inside the repository working tree (not site-packages).
-- [ ] Baseline the untouched suite: `.venv/bin/pytest tests/ -x -q` — all green (the flat
+- [x] Baseline the untouched suite: `.venv/bin/pytest tests/ -x -q` — all green (the flat
       implementation still matches the not-yet-rebased tests). If red, stop and report — do not
       start Task 2 on a broken baseline.
-- [ ] Baseline the lint: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — clean.
-- [ ] Baseline the contract lint (read-only): `goga lint` — 27 cells, 0 errors.
-- [ ] Lint: nothing changed — re-run `.venv/bin/ruff check goga_tool_pybuggy/ tests/` to close.
+- [x] Baseline the lint: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — clean.
+- [x] Baseline the contract lint (read-only): `goga lint` — 27 cells, 0 errors.
+- [x] Lint: nothing changed — re-run `.venv/bin/ruff check goga_tool_pybuggy/ tests/` to close.
 
 ### Task 2: `WebConfigKeys` and `WebPlugin` — the grouped layout, the group read, the hard cut (TDD coding)
 
