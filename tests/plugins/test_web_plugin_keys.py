@@ -8,6 +8,7 @@ import typing as t
 
 from goga_tool_pybuggy.plugins import defaults as plugin_defaults
 from goga_tool_pybuggy.plugins.web_plugin import WebConfigKeys
+from prettyplay import PrettyConfig
 
 # The contract member list: (name, value) pairs in contract order — the declaration order the
 # documenter walks the nested zone in and the consumers read data-driven.
@@ -98,8 +99,9 @@ class TestWebConfigKeysLogic:
             and member is not WebConfigKeys.AGENT_POLLING
             and "." not in member.value.partition(".")[2]
         ]
+        tails = [member.value.split(".", 1)[1] for member in agent_scalars]
 
-        assert [member.value.split(".", 1)[1] for member in agent_scalars] == [
+        assert tails == [
             "provider",
             "base_url",
             "model",
@@ -118,5 +120,8 @@ class TestWebConfigKeysLogic:
             "probe_timeout",
             "cache_root",
         ]
+        # The mirror is enforced against the live model — every scalar tail is a flat library
+        # field, so a renamed field fails here, at the contract surface, not deep in the walk.
+        assert set(tails) <= set(PrettyConfig.model_fields)
         assert WebConfigKeys.AGENT_POLLING_TIMEOUT.value == "agent.polling.timeout"
         assert WebConfigKeys.AGENT_POLLING_DELAY.value == "agent.polling.delay"

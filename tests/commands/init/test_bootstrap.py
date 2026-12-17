@@ -784,6 +784,32 @@ class TestDocumentWebConfigExamples:
         assert re.search(r"^# base_url", text, re.MULTILINE) is None
         assert "  # base_url: ''" in text  # the agent record is present as usual
 
+    def test_document_web_config_examples_keeps_the_active_top_level_base_url(self, tmp_path, monkeypatch):
+        """A surveyed source with a site answer documents the records, the active top-level
+        ``base_url`` surviving verbatim — driven through the caller's write-back, the path every
+        onboarding with a non-empty site answer takes."""
+        surveyed_with_site = _SURVEYED_MINIMUM_SOURCE.replace(
+            "strict: false\n", "strict: false\nbase_url: https://{{ HOST }}/app\n"
+        )
+        document = _round_trip_yaml().load(surveyed_with_site)
+        document_web_config_examples(document)
+        first = _round_trip_dump(_round_trip_yaml(), document)
+
+        assert "base_url: https://{{ HOST }}/app" in first  # the template survives verbatim
+        assert "  # base_url: ''" in first  # the agent record still lands inside the group
+        assert re.search(r"^# base_url", first, re.MULTILINE) is None  # the active key gains no record
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
+        _seed_bootstrap_target(tmp_path)
+
+        web_config = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
+        web_config.parent.mkdir(parents=True, exist_ok=True)
+        web_config.write_text(surveyed_with_site, encoding="utf-8")
+
+        assert run_bootstrap(template_mode=False) == 0
+        assert web_config.read_text(encoding="utf-8") == first  # the caller writes the documented dump
+
     def test_document_web_config_examples_pins_records_in_walk_order(self):
         """Records land in walk order — the tail records and the polling block above the last active key."""
         document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)

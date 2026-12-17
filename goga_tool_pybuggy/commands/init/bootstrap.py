@@ -121,9 +121,8 @@ _HEADERS_BLOCK = "headers: example (skipped complex member)\n  X-Example: value\
 _LOADER_BLOCK = "loader: example (skipped complex member)\n  packages:\n    - api\n  modules: []"
 
 # The web defaults the example records carry — computed from the library model, the single default
-# source (the same resolution the plugin's own ``_default_*`` constants perform); a library default
-# change re-renders every record without touching this cell. The browser entry is the nested
-# BrowserConfig default in field order.
+# source; a library default change re-renders every record without touching this cell. The browser
+# entry is the nested BrowserConfig default in field order.
 _WEB_DEFAULTS = PrettyConfig().model_dump()
 
 # The scalar shapes that render bare — identifier-like strings (chromium, openai); every other

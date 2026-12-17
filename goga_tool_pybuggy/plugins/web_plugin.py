@@ -174,7 +174,7 @@ def web_cache_path(item: pytest.Item, root: Path) -> str:
     Args:
         item: The pytest item of the requesting test.
         root: The cache root the path is relative to — the rootdir or the explicit
-            ``cache_root`` directive of ``web.yml``; the test module's own directory
+            ``agent.cache_root`` key of ``web.yml``; the test module's own directory
             in the legacy fallback of a module outside the root.
 
     Returns:
@@ -354,8 +354,8 @@ class WebPlugin:
         interactive: The interactive step healing mode — the validated ``agent.interactive``
             of the document plus the ``--interactive`` flag authority.
         browser_endpoint: The typed ``--browser-endpoint`` CLI value — a remote Playwright
-            endpoint overriding the ``browser.endpoint`` directive at the configure-time
-            injection; ``None`` when the flag is not typed.
+            endpoint overriding the ``browser.endpoint`` key of the document at the
+            configure-time injection; ``None`` when the flag is not typed.
         activation: The validated web config — the library ``PrettyConfig``; set by ``configure``,
             ``None`` before it.
     """
@@ -459,8 +459,10 @@ class WebPlugin:
 
         # The hard cut of the former flat layout: the top-level walk judges every key against the
         # grouped allowlist — a former flat directive is an unknown top-level key now, and the
-        # error carries the migration guidance instead of any dual read.
-        offending = sorted(key for key in document if key not in _TOP_LEVEL_KEYS)
+        # error carries the migration guidance instead of any dual read. The keys are named in
+        # document order, coerced to text — a scalar YAML key (a bool, a number) joins the
+        # message instead of crashing the compose.
+        offending = [str(key) for key in document if key not in _TOP_LEVEL_KEYS]
 
         if offending:
             raise ValueError(

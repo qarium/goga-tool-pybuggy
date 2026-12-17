@@ -4,7 +4,7 @@ import inspect
 import logging
 import os
 from pathlib import Path
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
 import goga_tool_pybuggy.plugins.web_plugin as web_plugin_module
@@ -861,6 +861,8 @@ class TestWebPluginConfigure:
 
         for fragment in ("web.yml", "provider", "site", "model", "polling_timeout", "polling_delay"):
             assert fragment in message
+        # The offending keys ride in document order — the declaration order of the flat file.
+        assert "unknown top-level keys — provider, model, site, polling_timeout, polling_delay;" in message
         assert "the grouped web.yml layout carries strict, base_url, agent, browser" in message
         assert "the former flat layout is gone" in message
         assert plugin.activation is None
@@ -879,6 +881,35 @@ class TestWebPluginConfigure:
         assert "web.yml" in message
         assert "extra" in message
         assert "provider" not in message  # the nested groups are never named by the top-level gate
+        assert plugin.activation is None
+
+    @pytest.mark.parametrize(
+        ("document", "named"),
+        [
+            ({2: "x", "provider": "openai"}, "2"),
+            ({True: "x", "provider": "openai"}, "True"),
+        ],
+        ids=["numeric-key", "bool-key"],
+    )
+    def test_configure_fails_configphase_on_scalar_top_level_key(
+        self, monkeypatch: pytest.MonkeyPatch, document, named
+    ):
+        """A scalar YAML key (a number, a YAML 1.1 bool) is named by the hard cut, not crashed on.
+
+        The YAML reader parses ``2:``/``on:`` to a non-string key; the hard-cut message coerces it
+        to text, so the run fails with the clean configphase error instead of a TypeError.
+        """
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", document, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match="unknown top-level keys") as excinfo:
+            plugin.configure()
+
+        message = str(excinfo.value)
+
+        assert named in message
+        assert "provider" in message
         assert plugin.activation is None
 
     def test_configure_fails_configphase_on_unknown_agent_key(self, monkeypatch: pytest.MonkeyPatch):
@@ -1071,17 +1102,49 @@ class TestWebPluginConfigure:
         assert "0-100" in str(excinfo.value.__cause__)
         assert plugin.activation is None
 
-    def test_configure_walks_the_abstract_mapping_interface(self, monkeypatch: pytest.MonkeyPatch):
-        """The nested walk branches on the abstract ``Mapping`` — any mapping-typed document
-        (a ruamel round-trip document included) walks the same path; a null group never
-        reaches the payload, the library default applies."""
-
-        class _CommentedStyleDocument(dict):
-            """A plain dict standing in for any mapping type the reader may hand over."""
-
-        plugin = _configured_plugin(
-            monkeypatch, document=_CommentedStyleDocument(agent=None, browser={"name": "firefox"})
+    def test_configure_fails_configphase_on_scalar_browser_section(self, monkeypatch: pytest.MonkeyPatch):
+        """A scalar browser section rides whole into the validation — the library rejects it."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(
+            plugin, "plugin_config", {"agent": {"provider": "openai"}, "browser": "chromium"}, raising=False
         )
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            plugin.configure()
+
+        assert "browser" in str(excinfo.value.__cause__)
+        assert plugin.activation is None
+
+    def test_configure_scalar_browser_with_typed_endpoint_creates_the_group(self, monkeypatch: pytest.MonkeyPatch):
+        """A typed endpoint over a scalar browser creates the group — the invalid scalar never rides.
+
+        The injection step copies the document browser only when it is a mapping; a scalar is
+        replaced by a fresh group, so the run proceeds on the library browser defaults.
+        """
+        plugin = _configured_plugin(
+            monkeypatch,
+            document={"agent": {"provider": "openai"}, "browser": "chromium"},
+            config=_FakePytestConfig(browser_endpoint="ws://127.0.0.1:9222"),
+        )
+
+        assert plugin.activation is not None
+        assert plugin.activation.browser.endpoint == "ws://127.0.0.1:9222"
+        assert plugin.activation.browser.name == "chromium"  # the library default — the scalar is replaced
+
+    def test_configure_walks_the_abstract_mapping_interface(self, monkeypatch: pytest.MonkeyPatch):
+        """The document gate and the nested walk branch on the abstract ``Mapping`` — a non-dict
+        mapping (a ``MappingProxyType``) passes where a ``dict``-narrowed gate would reject it;
+        a null group never reaches the payload, the library default applies."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(
+            plugin,
+            "plugin_config",
+            MappingProxyType({"agent": None, "browser": {"name": "firefox"}}),
+            raising=False,
+        )
+        plugin.init_pytest_config(_FakePytestConfig())
+        plugin.configure()
 
         assert plugin.activation is not None
         assert plugin.activation.browser.name == "firefox"

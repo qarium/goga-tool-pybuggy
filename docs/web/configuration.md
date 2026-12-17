@@ -164,13 +164,13 @@ Releases before the grouped layout wrote the LLM directives at the top level
 (`provider`, `model`, the attempts, …), the tested site's address under a `site` group,
 and the polling pair as `polling_timeout` / `polling_delay`. Such a document **fails the
 run at pytest configuration** — a hard cut, no dual read, no migration writer. The error
-names `web.yml` and every offending top-level key:
+names `web.yml` and every offending top-level key in document order:
 
 ```text
-.goga/tools/pybuggy/web.yml: unknown top-level keys — model, polling_delay, polling_timeout,
-provider, site; the grouped web.yml layout carries strict, base_url, agent, browser;
-the former flat layout is gone: move the LLM directives under agent and the site address
-to the top-level base_url
+.goga/tools/pybuggy/web.yml: unknown top-level keys — provider, model, site, polling_timeout,
+polling_delay; the grouped web.yml layout carries strict, base_url, agent, browser; the
+former flat layout is gone: move the LLM directives under agent and the site address to
+the top-level base_url
 ```
 
 Migrate by hand: the LLM scalars move under `agent` (`provider` → `agent.provider`,

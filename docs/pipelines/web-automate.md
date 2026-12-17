@@ -195,7 +195,7 @@ Page addressing: a page of the site under test opens through its page object —
 activation call `page_<name>()` is one step sentence whose URL the runtime composes from
 the top-level `base_url` of `web.yml` and the page path, so the sentences name the page,
 never its address. An
-environment switch is therefore a change of the directive plus one run without
+environment switch is therefore a change of the key plus one run without
 `--strict-mode` (the navigation cache regenerates), not a change of the sentences; only
 literal URLs kept in sentences (external pages, URL expectations) are revised by hand. A
 sentence carries a full URL for an external page (a foreign origin) or a query-parameter
