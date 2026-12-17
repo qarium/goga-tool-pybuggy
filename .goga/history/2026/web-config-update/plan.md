@@ -1300,27 +1300,27 @@ integration tests do not substitute per-entity coverage).
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the cross-cell integration surface
+- [x] **STEP 0 (DECLARATION)** — declare this task: the cross-cell integration surface
       (`tests/plugins/test_integration.py`, `tests/config/test_storage.py`).
-- [ ] Create/re-base the shared source: `_WEB_CONFIG_SOURCE` in
+- [x] Create/re-base the shared source: `_WEB_CONFIG_SOURCE` in
       `tests/plugins/test_integration.py` re-based to the nested layout (the `pipelines`
       entries unchanged; `_WEB_PROMPT_CONFIG_SOURCE` re-based with the prompt under
       `agent.generation_prompt`).
-- [ ] Test `test_integration_web_config_drives_the_run` (re-based): the installed plugins read
+- [x] Test `test_integration_web_config_drives_the_run` (re-based): the installed plugins read
       the nested web.yml → configure → the `web` fixture resolves; the fixture resolves; the
       activation fields match the source; the carried assertions unchanged.
-- [ ] Test `test_old_flat_web_config_fails_the_subprocess_run` (new): a scratch project
+- [x] Test `test_old_flat_web_config_fails_the_subprocess_run` (new): a scratch project
       (conftest installing the plugins) with `OLD_FLAT_DOCUMENT` as its web.yml; pytest run in a
       subprocess; asserts the combined output (stdout + stderr) contains `web.yml`, `provider`,
       and `site` (substring checks, traceback-tolerant) and the exit code is nonzero. The
       observable form (a clean ERROR line vs an INTERNALERROR traceback) is pytest's choice for
       a plain `ValueError` from `configure()` — not pinned.
-- [ ] Re-base `tests/config/test_storage.py`: the flat web.yml fixture text → the nested layout
+- [x] Re-base `tests/config/test_storage.py`: the flat web.yml fixture text → the nested layout
       (the `pipelines` entries unchanged); the storage resolves the autonomy axis from the
       re-based file (carried assertions).
-- [ ] Run validation: `.venv/bin/pytest tests/plugins/test_integration.py tests/config/ -x -q`
+- [x] Run validation: `.venv/bin/pytest tests/plugins/test_integration.py tests/config/ -x -q`
       — green.
-- [ ] **Lint**: `.venv/bin/ruff format tests/plugins/test_integration.py
+- [x] **Lint**: `.venv/bin/ruff format tests/plugins/test_integration.py
       tests/config/test_storage.py` then `.venv/bin/ruff check goga_tool_pybuggy/ tests/` —
       green.
 
