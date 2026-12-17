@@ -78,7 +78,7 @@ Cross-check:
    Docker → `host.docker.internal` via `getent`; otherwise verbatim); "from config" — without
    the flag.
 3. base_url render arguments from plan §2, if set: env — prefix `ENV_NAME=… pytest …`; CLI —
-   suffix `--name=value`; the run must render `site.base_url` into the address of the same
+   suffix `--name=value`; the run must render the top-level `base_url` into the address of the same
    environment.
 4. A missing cache for any sentence (compare `STEP_TEXT` with the sentences of the test/method) —
    record it: the strict run will fail with a cache-miss for this test (regeneration is decided by

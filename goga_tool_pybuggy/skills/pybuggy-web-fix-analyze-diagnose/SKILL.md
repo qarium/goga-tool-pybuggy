@@ -51,8 +51,8 @@ Five pieces of evidence, in this order:
 3. **Log evidence**: the technical category from the collection report + the full traceback from the log.
 4. **Stability**: re-run the test in isolation with the same command (without strict; the environment — from
    the collection report's "Run environment" section). Outcomes: fails consistently / flaky / green / skipped.
-5. **Environment**: the browser is reachable at the Browser endpoint address; the site (`site.base_url` after
-   rendering) responds; the LLM provider key is in the environment.
+5. **Environment**: the browser is reachable at the Browser endpoint address; the site (the top-level
+   `base_url` after rendering) responds; the LLM provider key is in the environment.
 
 ### Step 4. Produce [FIX_EVIDENCE]
 

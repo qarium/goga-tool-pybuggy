@@ -61,7 +61,7 @@ From each cell's CODEMANIFEST:
    `--browser-endpoint <address>`; 'from the config' — without the flag. Runs and exploration
    use the same browser.
 3. Add the base_url rendering arguments from §1 of the requirements, if set: env — the prefix
-   `ENV_NAME=… pytest …`; CLI — the suffix `--name=value` — the run must render `site.base_url`
+   `ENV_NAME=… pytest …`; CLI — the suffix `--name=value` — the run must render the top-level `base_url`
    to the address of the same topic environment.
 4. If some test's cache is missing — record it: the run is strict, but a cache-miss for that test
    is expected (follow-up generation — by the triage decision in accept-run).

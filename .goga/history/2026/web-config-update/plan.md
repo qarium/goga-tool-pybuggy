@@ -1380,16 +1380,16 @@ environment-switching notes.
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the packaged skills realignment only.
-- [ ] Inventory the surface:
+- [x] **STEP 0 (DECLARATION)** — declare this task: the packaged skills realignment only.
+- [x] Inventory the surface:
       `grep -rln "site\.base_url\|site:\|polling_timeout\|polling_delay\|generation_prompt"
       goga_tool_pybuggy/skills/` — then, per hit file, distinguish document-layout claims (to
       realign) from runtime-attribute or mapping-table mentions (to keep).
-- [ ] Realign every document-layout hit to the grouped layout (`agent.*` key paths, the
+- [x] Realign every document-layout hit to the grouped layout (`agent.*` key paths, the
       top-level `base_url`, the `agent.polling` subgroup); the read-verbatim instructions read
       the new key paths.
-- [ ] Verify the residue greps return no stale document-layout claims across `skills/`.
-- [ ] **Lint**: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green (unchanged source).
+- [x] Verify the residue greps return no stale document-layout claims across `skills/`.
+- [x] **Lint**: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green (unchanged source).
 
 ### Task 9: Final verification — full suite, lint, contract lint, usages lockstep audit (verification)
 

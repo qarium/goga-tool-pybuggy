@@ -39,15 +39,15 @@ As soon as the data source is determined:
 ### Step 2.2. Read web runtime facts
 
 1. Read `.goga/tools/pybuggy/web.yml` in the target project. Record the active keys **verbatim**:
-    - `provider`, `generation_model` — LLM facts for step generation;
-    - `site.base_url` — the address of the tested site: a value or a Jinja2 template;
+    - `agent.provider`, `agent.generation_model` — LLM facts for step generation;
+    - the top-level `base_url` — the address of the tested site: a value or a Jinja2 template;
     - `browser.endpoint` — the candidate for the "From config" answer in question 2.
 
 ### Step 3. Pin the run environment — WAIT
 
 One question per message (AskUserQuestion, 2–4 options):
 
-1. **base_url render arguments** — only when `site.base_url` is a template with variables:
+1. **base_url render arguments** — only when the top-level `base_url` is a template with variables:
     - "Environment variables" — names and values (the run command gets the prefix
       `ENV_NAME=value pytest …`);
     - "CLI options" — names and values (suffix `--name=value`; each option requires a
@@ -117,12 +117,12 @@ Fill in every section. Empty sections are forbidden.
 
 ## Web runtime facts
 
-[Verbatim from .goga/tools/pybuggy/web.yml: provider, generation_model; classification_prompt /
-generation_prompt, if set]
+[Verbatim from .goga/tools/pybuggy/web.yml: agent.provider, agent.generation_model;
+agent.classification_prompt / agent.generation_prompt, if set]
 
 ## Base URL
 
-[Verbatim from web.yml: `site.base_url: <value/template>`; kind: plain URL | template with variables
+[Verbatim from web.yml: `base_url: <value/template>` (the top-level key); kind: plain URL | template with variables
 `<names>`; fix environment address after rendering: `<full URL>`]
 
 ## Run arguments

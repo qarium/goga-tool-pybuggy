@@ -46,7 +46,7 @@ Establish the following before invoking the goga skill and hold it for the entir
       block is not a group member;
     - one step = one action;
     - addressing: the address of a page of the site under test is a path relative to base_url (`/catalog`,
-      from §2 of the requirements; the site navigation is composed by the runtime from `site.base_url`);
+      from §2 of the requirements; the site navigation is composed by the runtime from the top-level `base_url`);
       a full URL — only for an external page (foreign origin);
     - expectations — as separate `page.expect` calls at the top level and `g.expect` calls
       inside a group; the exception is transient toasts/banners with
@@ -89,7 +89,7 @@ Establish the following before invoking the goga skill and hold it for the entir
 - **Navigation to the site's pages:**
     - a navigation sentence with a path ("Open the page `/login`") materializes
       by **activating the page fixture** `page_<name>()` — the call opens the page in one step,
-      and the URL is composed by the runtime from `site.base_url`;
+      and the URL is composed by the runtime from the top-level `base_url`;
     - an inline step with a full URL — external pages (foreign origin) and query addresses only.
 - **Step generation and cache:**
     - the **first** run of a test generates the Playwright code of each sentence via the LLM
@@ -113,7 +113,7 @@ Establish the following before invoking the goga skill and hold it for the entir
       and carry them over into the design;
     - addressing: the topic's pages are addressed **by paths relative to base_url** (external ones —
       by full URLs, marked as such);
-    - an environment change is a change of `site.base_url` (+ one run without `--strict-mode`);
+    - an environment change is a change of the top-level `base_url` (+ one run without `--strict-mode`);
       step sentences do not change;
     - the recorded run commands carry the base_url rendering arguments (env/CLI) from §1.
 
@@ -174,7 +174,7 @@ Arguments: `$ARGUMENTS`
 - treat the CODEMANIFESTs of web cells as the source of truth
 - anchor `pytest` as the validation tool in the design document
 - carry the Base URL and the topic's target environment into the design's mandates (the topic's pages —
-  by paths relative to base_url; an environment change is a change of `site.base_url`,
+  by paths relative to base_url; an environment change is a change of the top-level `base_url`,
   not of step sentences)
 - reflect the step generation mechanics: the first run — LLM + cache (no strict); the build's
   repeat run — no strict too; accept and CI — strict replay

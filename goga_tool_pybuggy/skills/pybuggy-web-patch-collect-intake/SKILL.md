@@ -69,14 +69,14 @@ Address each topic artifact as `goga history path -f <artifact>`.
 
 1. Read the document `.goga/tools/pybuggy/web.yml` in the target project. Record the active keys
    **verbatim**:
-    - `provider`, `generation_model` — LLM facts for step generation;
-    - `site.base_url` — the address of the site under test: a value or a Jinja2 template.
+    - `agent.provider`, `agent.generation_model` — LLM facts for step generation;
+    - the top-level `base_url` — the address of the site under test: a value or a Jinja2 template.
     - `browser.endpoint` — the candidate for the "From config" answer in question 2;
-    - `classification_prompt`, `generation_prompt` (if set) — verbatim, for context.
+    - `agent.classification_prompt`, `agent.generation_prompt` (if set) — verbatim, for context.
 
 2. AskUserQuestion (one question per message, 2–4 options):
 
-    1. **base_url render arguments** — if `site.base_url` in the config is a template with
+    1. **base_url render arguments** — if the top-level `base_url` in the config is a template with
        variables. Options:
         - "Environment variables" — names and values for the patch environment (the values are
           components of the site address, not secrets; the run command gets the prefix
@@ -119,7 +119,7 @@ STOP if:
 
 - the request is empty and there are no clarifications;
 - the patch goal remains unclear after the clarifications;
-- `.goga/tools/pybuggy/web.yml` is missing or `site.base_url` is empty, and the user has not
+- `.goga/tools/pybuggy/web.yml` is missing or the top-level `base_url` is empty, and the user has not
   initialized the web kind;
 - the topic is not created.
 
@@ -146,12 +146,12 @@ Fill in every section. Empty sections are forbidden.
 
 ## Web-runtime facts
 
-[Verbatim from .goga/tools/pybuggy/web.yml: provider, generation_model; classification_prompt /
-generation_prompt, if set]
+[Verbatim from .goga/tools/pybuggy/web.yml: agent.provider, agent.generation_model;
+agent.classification_prompt / agent.generation_prompt, if set]
 
 ## Base URL
 
-[Verbatim from web.yml: `site.base_url: <value/template>`; kind: simple URL | template with
+[Verbatim from web.yml: `base_url: <value/template>` (the top-level key); kind: simple URL | template with
 variables `<names>`; the patch environment address after rendering: `<full URL>`]
 
 ## Run arguments

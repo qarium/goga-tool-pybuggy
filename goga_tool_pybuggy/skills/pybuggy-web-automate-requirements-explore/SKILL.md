@@ -77,7 +77,7 @@ Time and context limits (exhausting the budget is NOT a STOP: whatever is left u
    ("from the config" or from the user) — the exploration **connects to it** via `attach`
    (bootstrap — item 5 below). If the section is missing / has no address — **STOP** (return
    to intake).
-3. **Base URL and target addresses**: take the Base URL section (the `site.base_url` directive of web.yml —
+3. **Base URL and target addresses**: take the Base URL section (the top-level `base_url` key of web.yml —
    a config fact), Run Arguments, and the Target Pages table from [INTAKE_REPORT]. If the Base URL /
    Target Pages sections are empty — **STOP**: return to intake.
     - **Rendering base_url**: a simple URL — as is; a Jinja2 template — substitute the argument values from
@@ -187,8 +187,8 @@ STOP if:
 
 - playwright-cli is unavailable;
 - `.goga/tools/pybuggy/web.yml` is missing;
-- `site.base_url` is missing in web.yml (intake did not record it — ask the user to
-  define the directive in web.yml: `goga tool pybuggy init` kind web/both, or manually);
+- the top-level `base_url` is missing in web.yml (intake did not record it — ask the user to
+  define the key in web.yml: `goga tool pybuggy init` kind web/both, or manually);
 - the base_url template does not render with the values from Run Arguments (and the user did not
   supply them);
 - the address from Browser Endpoint is unavailable for attach, and the user did not offer another
