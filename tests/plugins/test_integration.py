@@ -11,7 +11,10 @@ import types
 
 import goga_tool_pybuggy
 import pytest
+import yaml
 from goga_tool_pybuggy.plugins import install
+
+from tests.plugins.test_web_plugin import OLD_FLAT_DOCUMENT
 
 # Source root that makes `goga_tool_pybuggy` importable in the subprocess.
 _PROJECT_ROOT = str(pathlib.Path(goga_tool_pybuggy.__file__).resolve().parent.parent)
@@ -93,30 +96,78 @@ from goga_tool_pybuggy import plugins
 plugins.install()
 """
 
-# The surveyed-minimum web document a kind=web session writes.
+# The surveyed-minimum web document a kind=web session writes — the grouped layout.
 _WEB_CONFIG_SOURCE = """\
-provider: openai
-generation_model: g
-classification_model: c
+strict: false
+agent:
+  provider: openai
+  generation_model: g
+  classification_model: c
+  interactive: false
 browser:
   name: chromium
   headless: true
-strict: false
-interactive: false
 """
 
-# The surveyed minimum plus a document-level generation prompt — the per-test extras of the
-# stacked decorators must append after the document text.
-_WEB_PROMPT_CONFIG_SOURCE = _WEB_CONFIG_SOURCE + "generation_prompt: global instructions\n"
+# The surveyed minimum plus a document-level generation prompt under the agent group — the
+# per-test extras of the stacked decorators must append after the document text.
+_WEB_PROMPT_CONFIG_SOURCE = """\
+strict: false
+agent:
+  provider: openai
+  generation_model: g
+  classification_model: c
+  interactive: false
+  generation_prompt: global instructions
+browser:
+  name: chromium
+  headless: true
+"""
 
-# Consumer test of the web kind: the web fixture resolves, both CLI options registered,
-# and no api surface exists (the api plugin gated off registers nothing).
+# Consumer test of the web kind: the web fixture resolves, the activation fields the plugin
+# composed from the nested document reach the runtime build, both CLI options registered,
+# and no api surface exists (the api plugin gated off registers nothing). The module wraps
+# the plugin cell's `build_pretty_config` with a delegating recorder (the runtime exposes no
+# config surface), so the real routine still builds the value the test asserts.
 _WEB_TEST_SOURCE = """\
+from pathlib import Path
+
 import pytest
+
+import goga_tool_pybuggy.plugins.web_plugin as web_plugin_module
+
+_real_build_pretty_config = web_plugin_module.build_pretty_config
+
+
+def _recording_build_pretty_config(config, strict_flag, interactive_flag, prompt_extra=""):
+    Path("recorded_activation.txt").write_text(
+        "\\n".join(
+            [
+                config.provider,
+                config.generation_model,
+                config.classification_model,
+                str(config.interactive),
+                config.browser.name,
+                str(config.browser.headless),
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    return _real_build_pretty_config(config, strict_flag, interactive_flag, prompt_extra=prompt_extra)
+
+
+web_plugin_module.build_pretty_config = _recording_build_pretty_config
 
 
 def test_web_fixture_resolves(web):
     assert web is not None
+
+
+def test_web_activation_fields_match_the_document(web):
+    # configure mapped the nested agent and browser groups onto the flat activation; the
+    # recorder captured it during the fixture setup of this very test.
+    assert Path("recorded_activation.txt").read_text(encoding="utf-8") == "openai\\ng\\nc\\nFalse\\nchromium\\nTrue"
 
 
 def test_web_options_registered(pytestconfig):
@@ -258,14 +309,16 @@ class TestWebPluginEndToEnd:
     """End-to-end: a real pytest subprocess enabling the web plugin through ``plugins.install()``.
 
     Pins the seam no in-process double reaches: the installation gate appending the real
-    ``WebPlugin``, pluginator binding it to ``web.yml``, ``configure`` running at configphase, the
-    ``web`` fixture resolving by its consumer-facing name, and the stacked
-    ``@generation_prompt`` decorators composing through real pytest marker iteration in written
-    order — warning-free under the configphase-registered marker.
+    ``WebPlugin``, pluginator binding it to ``web.yml``, ``configure`` running at configphase with
+    the nested document driving the activation fields into the runtime build, the ``web`` fixture
+    resolving by its consumer-facing name, the stacked ``@generation_prompt`` decorators composing
+    through real pytest marker iteration in written order — warning-free under the
+    configphase-registered marker — and the hard cut observed from outside: a former flat
+    ``web.yml`` fails the subprocess run naming the document and the offending flat keys.
     """
 
-    def test_web_kind_end_to_end_pytest_resolves_web_fixture(self, tmp_path):
-        """A ``web.yml`` project with the bootstrap conftest runs pytest and resolves the fixture."""
+    def test_integration_web_config_drives_the_run(self, tmp_path):
+        """A nested ``web.yml`` run: configure maps the groups, the fixture resolves, the activation matches."""
         # Deliberately no pyproject.toml: the web fixture passes the explicit config, which
         # prettyplay adopts verbatim — the pyproject auto-search (and its FileNotFoundError)
         # never runs for it.
@@ -294,7 +347,41 @@ class TestWebPluginEndToEnd:
         output = result.stdout + result.stderr
         assert result.returncode == 0, output
         assert "test_web_fixture_resolves" in output
+        assert "test_web_activation_fields_match_the_document" in output
         assert "test_web_options_registered" in output
+
+    def test_old_flat_web_config_fails_the_subprocess_run(self, tmp_path):
+        """A former-release flat ``web.yml`` fails the subprocess run naming the flat keys.
+
+        The hard cut observed from outside the process: ``configure`` raises at configphase, the
+        run never collects. The observable form (a clean ERROR line vs an INTERNALERROR
+        traceback) is pytest's choice for a plain ``ValueError`` — only the substrings and the
+        nonzero exit are pinned.
+        """
+        config_dir = tmp_path / ".goga" / "tools" / "pybuggy"
+        config_dir.mkdir(parents=True)
+        (config_dir / "web.yml").write_text(yaml.safe_dump(OLD_FLAT_DOCUMENT), encoding="utf-8")
+        (tmp_path / "conftest.py").write_text(_BOOTSTRAP_CONFTEST_SOURCE, encoding="utf-8")
+        (tmp_path / "test_placeholder.py").write_text("def test_placeholder():\n    assert True\n", encoding="utf-8")
+
+        env = {key: value for key, value in os.environ.items() if key != "BASE_URL"}
+        env["PYTHONPATH"] = _PROJECT_ROOT
+
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", str(tmp_path), "-v", "-p", "no:cacheprovider"],
+            cwd=str(tmp_path),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+
+        output = result.stdout + result.stderr
+        assert result.returncode != 0
+        assert "web.yml" in output
+        assert "provider" in output
+        assert "site" in output
 
     def test_web_kind_stacked_generation_prompts_compose_in_written_order(self, tmp_path):
         """Real pytest run: stacked ``@generation_prompt`` decorators join top-first after the document prompt.

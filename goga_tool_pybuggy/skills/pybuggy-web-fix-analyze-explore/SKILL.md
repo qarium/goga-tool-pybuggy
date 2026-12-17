@@ -53,7 +53,7 @@ interpretation belongs to the classify stage, together with the user.
       (2–4 options): "Verify on the live page" / "Skip the check" (the reason is recorded).
 3. **Browser endpoint**: the "Run Environment" section of the collection report contains the address —
    the investigation connects to it via `attach`. No address — **STOP**.
-4. **Base URL and page addresses**: `site.base_url` (a config fact), render arguments, and the affected
+4. **Base URL and page addresses**: the top-level `base_url` (a config fact), render arguments, and the affected
    pages — from the [FIX_EVIDENCE] dossier (page object paths: `path="/drivers1"`).
     - Rendering the base URL: a plain URL — as is; a template — substitute the argument values (env and
       CLI together). Does not render — **STOP**.

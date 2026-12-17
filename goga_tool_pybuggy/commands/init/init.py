@@ -12,8 +12,11 @@ import click
 import yaml
 from goga.scaffold import Scaffold
 from ruamel.yaml import YAMLError
+from ruamel.yaml.comments import CommentedMap
 
 from .bootstrap import (
+    _round_trip_dump,
+    _round_trip_yaml,
     document_config_examples,
     document_web_config_examples,
     ensure_review_skip,
@@ -156,14 +159,14 @@ def _log_registration(
 
 
 def _register_web_kind(config: Path, dockerfile: Path) -> None:
-    """Register the web usage and pin the playwright install line (bootstrap steps 6b/6c).
+    """Register the web usage and write the playwright trailing root section (bootstrap steps 6b/6c).
 
     The web usage registers in its own call — kind-gated by the written ``web.yml``, separate from
     the always-on api registration of step 7.
 
     Args:
         config: Path to the consumer ``.goga/config.yml`` receiving the registration.
-        dockerfile: The resolved project Dockerfile receiving the playwright line.
+        dockerfile: The resolved project Dockerfile receiving the playwright section.
     """
     usage_keys = {"pybuggy-web": ".goga/usages/cooks/pybuggy/pybuggy-web.md"}
     annotation_lines = {"pybuggy-web": _annotation_for("pybuggy-web")}
@@ -308,6 +311,34 @@ def run_init(tpl: str | None, ref: str | None, upgrade: bool) -> int:
     return run_bootstrap(template_mode=(mode == _TEMPLATE))
 
 
+def _document_web_config(web_config: Path) -> None:
+    """Round-trip the written ``web.yml`` through the pure documenter — bootstrap step 3b.
+
+    The shared round-trip instance loads the file, the pure documenter adds the commented example
+    records of the absent nested keys, and the dump-compare gates the write: an unchanged document
+    (an idempotent repeat run) never touches the file. A non-mapping document is skipped silently
+    — the engine wrote the file, the case is unreachable.
+
+    Args:
+        web_config: Path to the written web config file (``<cwd>/.goga/tools/pybuggy/web.yml``).
+    """
+    yaml = _round_trip_yaml()
+    document = yaml.load(web_config)
+
+    if not isinstance(document, CommentedMap):
+        return
+
+    before = _round_trip_dump(yaml, document)
+    document = document_web_config_examples(document)
+    after = _round_trip_dump(yaml, document)
+
+    if after == before:
+        return
+
+    web_config.write_text(after, encoding="utf-8")
+    logger.info("web config examples documented", extra={"path": str(web_config)})
+
+
 def _kind_gated_roots(api_written: bool, web_written: bool) -> tuple[tuple[str, str], ...]:
     """Return the packaged usage roots active for the written kinds — the bootstrap step-2 gate.
 
@@ -338,7 +369,7 @@ def run_bootstrap(template_mode: bool) -> int:
     Steps 2-8 are wrapped: an ``(OSError, YAMLError, ValueError)`` is ERROR-logged and mapped to exit code 1.
     The kind-dependent sub-steps are gated on the written tool configs — the kind signals: the api
     root's usage copy and the api registration (steps 2 and 7) apply only when ``api.yml`` was
-    written; the web examples, the pybuggy-web registration, and the playwright line (3b, 6b, 6c)
+    written; the web examples, the pybuggy-web registration, and the playwright section (3b, 6b, 6c)
     only when ``web.yml`` was written. The kind answer itself never crosses the session boundary.
 
     Args:
@@ -380,10 +411,7 @@ def run_bootstrap(template_mode: bool) -> int:
         # The web-kind artifacts ride on the written web.yml — every web sub-step below re-checks
         # the same single gate.
         if web_written:
-            documented = document_web_config_examples(web_config)
-
-            if documented:
-                logger.info("web config examples documented", extra={"count": len(documented)})
+            _document_web_config(web_config)
 
         # The conventions slot is delivered skip-if-exists in BOTH modes — never overwritten, never prompted.
         slot = cwd / ".goga" / "usages" / "conventions.md"

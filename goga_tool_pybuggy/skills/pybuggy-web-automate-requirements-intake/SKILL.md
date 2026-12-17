@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-web-automate-requirements-intake
-description: Intake and formalization of the tested web topic's description — creates the topic of the current branch (`goga history ensure`) as soon as the testing subject is determined. Reads the web runtime facts from web.yml — the site address is the site.base_url directive (a value or a Jinja2 template, never asked from the user). Asks the template's render arguments (env/CLI) only when it has variables, the target pages (paths relative to the base URL or full URLs), the auth method, and the browser endpoint (config or user-provided) for exploration and runs
+description: Intake and formalization of the tested web topic's description — creates the topic of the current branch (`goga history ensure`) as soon as the testing subject is determined. Reads the web runtime facts from web.yml — the site address is the top-level base_url key (a value or a Jinja2 template, never asked from the user). Asks the template's render arguments (env/CLI) only when it has variables, the target pages (paths relative to the base URL or full URLs), the auth method, and the browser endpoint (config or user-provided) for exploration and runs
 ---
 
 # Pybuggy Web Topic Requirements — Intake
@@ -53,8 +53,8 @@ the requirements artifact.
    directory, without searching upward). The document is missing — **STOP**: ask the user to run
    `goga tool pybuggy init` (kind `web` or `both`) and retry.
    Record the active keys **verbatim**:
-    - `provider`, `generation_model` — the LLM facts for step generation;
-    - `site.base_url` — the address of the site under test: a value or a Jinja2 template. The
+    - `agent.provider`, `agent.generation_model` — the LLM facts for step generation;
+    - the top-level `base_url` — the address of the site under test: a value or a Jinja2 template. The
       config is its only source; base_url is never requested from the user. Missing/empty —
       **STOP**: ask the user to set it in web.yml (`goga tool pybuggy init` kind `web`/`both`,
       or manually) and retry;
@@ -62,7 +62,7 @@ the requirements artifact.
 
 2. Ask via AskUserQuestion (one question per message, 2–4 options):
 
-    1. **base_url render arguments** — ask only when `site.base_url` in the config is a template with
+    1. **base_url render arguments** — ask only when the top-level `base_url` in the config is a template with
        variables (a plain URL means the question is not asked — there are no arguments): the arguments
        with which the template renders into the topic environment address; the exploration address is
        built from the same arguments.
@@ -136,11 +136,11 @@ Fill in every section. Empty sections are forbidden.
 
 ## Web Runtime Facts
 
-[Verbatim from .goga/tools/pybuggy/web.yml: provider, generation_model — the LLM facts for step generation]
+[Verbatim from .goga/tools/pybuggy/web.yml: agent.provider, agent.generation_model — the LLM facts for step generation]
 
 ## Base URL
 
-[Verbatim from web.yml: `site.base_url: <value/template>`; kind: plain URL | a template with variables
+[Verbatim from web.yml: `base_url: <value/template>` (the top-level key); kind: plain URL | a template with variables
 `<names>`; the topic environment address after rendering: `<full URL>`]
 
 ## Run Arguments

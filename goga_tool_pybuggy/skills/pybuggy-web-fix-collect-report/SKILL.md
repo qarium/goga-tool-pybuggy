@@ -34,8 +34,8 @@ The content of the saved file. Fill in every section.
 
 ## Run Environment
 
-[Web runtime: verbatim from web.yml (provider, generation_model) | Base URL: `site.base_url`
-verbatim, render arguments, address after rendering | Browser endpoint: "from configuration"
+[Web runtime: verbatim from web.yml (agent.provider, agent.generation_model) | Base URL: the
+top-level `base_url` verbatim, render arguments, address after rendering | Browser endpoint: "from configuration"
 (`browser.endpoint: <value>`) / `<address>`; command suffix: no flag /
 `--browser-endpoint <address>` | Authorization: mechanism + source of credentials (env variable
 names / user); no secret values — from [FIX_INTAKE]. The subsequent stages read the environment

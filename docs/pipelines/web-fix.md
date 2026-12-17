@@ -34,7 +34,8 @@ pipeline run the suite locally for you and capture the output.
 
 The stage never opens pages — the live check belongs to analysis. It fixes the **run
 environment** for the whole cycle, verbatim from `web.yml` and your answers: the LLM facts
-(`provider`, `generation_model`), the `site.base_url` with its render arguments (env
+(`agent.provider`, `agent.generation_model`), the top-level `base_url` with its render
+arguments (env
 prefixes / CLI suffixes of the run command, only for a Jinja2 template), the **browser
 endpoint** ("from the config" or an address you enter — `--browser-endpoint` for the runs),
 and the site's authorization mechanism (its credential *source* only — secret values are

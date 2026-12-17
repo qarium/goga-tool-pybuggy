@@ -148,10 +148,19 @@ runs the suite against a remote Playwright endpoint for that run, overriding `br
 the web config (an invalid value fails the run at pytest configuration). Writing web tests means
 authoring step sentences consumed by the `web` fixture (one action per sentence; a site page opens
 through its page object, a full URL only for an external page or a query-parameter address); the
-step cache is rooted at the run's rootdir (or the explicit `cache_root` directive) — the per-test
+step cache is rooted at the run's rootdir (or the explicit `agent.cache_root` directive) — the per-test
 files under a `.cache` segment beside the test module's path, the page-method shared cache of the
-pages' own methods beside the page modules — and is committed to the repository. The tested site's base
-URL is the `site.base_url` directive of the web config — a Jinja2 template rendered once at pytest
-configuration against the environment plus the typed CLI options (the api `base_url` pattern; the
-rendered value is what the http/https validation judges), carried by the runtime and consumed by
-the page objects of the web cell (`BasePage` — see the pybuggy-web usage).
+pages' own methods beside the page modules — and is committed to the repository.
+
+The web config is a grouped layout: the top-level `strict` and `base_url` (the tested site's
+address), the `agent` group holding every LLM directive (the `agent.polling` subgroup for the
+assertion polling pair), and the `browser` section. The tested site's base URL is the
+top-level `base_url` of the web config — a Jinja2 template rendered once at pytest
+configuration against the environment plus the typed CLI options (the api `base_url` pattern;
+the rendered value is what the http/https validation judges), carried by the runtime and
+consumed by the page objects of the web cell (`BasePage`).
+
+The former flat layout is gone: an old flat document fails at pytest configuration with a
+clean error naming `web.yml` and the offending top-level keys — move the LLM keys under
+`agent`, the site address to the top-level `base_url` (no migration writer; the docs carry
+the full new-layout example).

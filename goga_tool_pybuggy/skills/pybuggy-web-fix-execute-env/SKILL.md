@@ -16,8 +16,8 @@ in the plan task.
    in the task. The orchestrator passes the attempt number; on a retry — the previous attempt's failure reason
    and what has already been done.
 2. Execute the task's actions exactly once — one invocation = one attempt. The diagnosis determines the target
-   of the actions: the browser at the Browser endpoint address (launch/availability), the site (`site.base_url`
-   after render), the LLM provider key in the environment, the network. The actions are specific and are recorded
+   of the actions: the browser at the Browser endpoint address (launch/availability), the site (the
+   top-level `base_url` after render), the LLM provider key in the environment, the network. The actions are specific and are recorded
    in the task.
 3. Run the task verification once: rerun the affected tests with the same command (run environment — from
    the "Run Environment" section of `goga history path -f fix-collect.md`; without strict) — the environment-class

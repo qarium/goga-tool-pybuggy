@@ -163,7 +163,7 @@ Arguments: `$ARGUMENTS`
    `goga-tool-pybuggy-web-cookbook`, `goga-cell`, `goga-cell-python`. Read the Base URL and the
    topic's target environment from the path printed by `goga history path -f requirements.md`
    (§1/§4) — the topic's pages in the Tasks are addressed as paths relative to base_url (external
-   pages — by full URLs); switching the environment means switching `site.base_url`, not the step
+   pages — by full URLs); switching the environment means switching the top-level `base_url`, not the step
    sentences.
 3. Call `goga-plan` via the **Skill tool**, passing the web testing mode payload (marker phrase:
    "Pybuggy web testing mode: compile a plan to GENERATE and RUN browser UI tests from CODEMANIFEST

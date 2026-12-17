@@ -31,9 +31,19 @@ _PACKAGED_USAGES = {
 _WEB_PACKAGE = importlib.resources.files("goga_tool_pybuggy.web")
 _PACKAGED_WEB_USAGE = (_WEB_PACKAGE / ".usages" / "pybuggy-web.md").read_text(encoding="utf-8")
 
-# The install block the bootstrap writes into the project Dockerfile — the root-user project-copy
-# install step; the bulk ``goga install`` reads the project's ``tools:`` pin, so no version lives here.
-_INSTALL_BLOCK = "USER root\nCOPY . /tmp/project\nRUN cd /tmp/project && goga install && rm -rf /tmp/project\nUSER goga"
+# The install block the bootstrap writes into the project Dockerfile — the default-user
+# project-copy install step; the bulk ``goga install`` reads the project's ``tools:`` pin, so no
+# version lives here. The COPY double space and every blank line are pinned byte-exact.
+_INSTALL_RUN_LINE = "RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project"
+_INSTALL_BLOCK = (
+    "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\n"
+    "ENV PATH=/home/goga/.npm-global/bin:$PATH\n"
+    "\n"
+    "COPY --chown=goga:goga  . /tmp/project\n"
+    f"{_INSTALL_RUN_LINE}\n"
+    "\n"
+    "USER goga"
+)
 
 # The approved web-usage annotation line (the design pins the text byte-exact).
 _WEB_ANNOTATION_LINE = (
@@ -41,8 +51,9 @@ _WEB_ANNOTATION_LINE = (
     "strict replay)."
 )
 
-# The playwright line the web-kind Dockerfile gains for the surveyed chromium browser.
-_PLAYWRIGHT_LINE = "RUN playwright install --with-deps chromium"
+# The trailing root section the web-kind Dockerfile gains for the surveyed chromium browser —
+# its own closing ``USER goga`` ends the file.
+_PLAYWRIGHT_SECTION = "USER root\n\nRUN playwright install --with-deps chromium\n\nUSER goga"
 
 
 class _FakeCtx:
@@ -765,8 +776,9 @@ class TestRunBootstrap:
         tools.mkdir(parents=True)
         web_config = tools / "web.yml"
         web_config.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\n"
-            "browser:\n  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
+            "strict: false\nagent:\n  provider: openai\n  generation_model: g\n"
+            "  classification_model: c\n  interactive: false\nbrowser:\n"
+            "  name: chromium\n  headless: true\n",
             encoding="utf-8",
         )
 
@@ -789,7 +801,7 @@ class TestRunBootstrap:
         assert not (usages / "asserts.md").exists()
 
         dockerfile = (tmp_path / ".goga" / "Dockerfile").read_text(encoding="utf-8")
-        assert dockerfile.endswith(f"{_PLAYWRIGHT_LINE}\nUSER goga\n")
+        assert dockerfile.endswith(f"{_PLAYWRIGHT_SECTION}\n")
 
         web_text = web_config.read_text(encoding="utf-8")
         assert "# base_url: ''" in web_text
@@ -813,8 +825,9 @@ class TestRunBootstrap:
         )
         web_config = tools / "web.yml"
         web_config.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\n"
-            "browser:\n  name: firefox\n  headless: true\nstrict: false\ninteractive: false\n",
+            "strict: false\nagent:\n  provider: openai\n  generation_model: g\n"
+            "  classification_model: c\n  interactive: false\nbrowser:\n"
+            "  name: firefox\n  headless: true\n",
             encoding="utf-8",
         )
 
@@ -833,11 +846,13 @@ class TestRunBootstrap:
         assert set(usages_record) == {"pybuggy-api", "pybuggy-asserts", "pybuggy-web", "conventions"}
 
         dockerfile = (tmp_path / ".goga" / "Dockerfile").read_text(encoding="utf-8")
-        # The playwright line rides inside the root section — the block is present structurally
-        # (its RUN step), not as one contiguous substring.
-        assert "USER root\nCOPY . /tmp/project\n" in dockerfile
-        assert "RUN cd /tmp/project && goga install && rm -rf /tmp/project\n" in dockerfile
-        assert dockerfile.endswith("RUN playwright install --with-deps firefox\nUSER goga\n")
+        # The trailing root section takes over the install block's closing USER goga — the block
+        # is present structurally (its ENV preamble, chown copy, and RUN step), not as one
+        # contiguous substring.
+        assert "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\nENV PATH=/home/goga/.npm-global/bin:$PATH\n" in dockerfile
+        assert "COPY --chown=goga:goga  . /tmp/project\n" in dockerfile
+        assert _INSTALL_RUN_LINE in dockerfile
+        assert dockerfile.endswith("RUN playwright install --with-deps firefox\n\nUSER goga\n")
         assert _error_records(caplog) == []
 
     def test_run_bootstrap_api_only_skips_web_steps(self, tmp_path, monkeypatch, caplog):

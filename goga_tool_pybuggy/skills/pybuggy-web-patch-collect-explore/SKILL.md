@@ -55,7 +55,7 @@ draft**.
       "Skip the check" (the reason is recorded).
 3. **Browser endpoint**: the Browser Endpoint section [INTAKE_REPORT] contains an address — the
    exploration connects to it via `attach`. No section/address — **STOP**.
-4. **Base URL and page addresses**: the Base URL section (the `site.base_url` directive of web.yml — a
+4. **Base URL and page addresses**: the Base URL section (the top-level `base_url` key of web.yml — a
    config fact), run arguments, and the affected pages from [CORRELATE_REPORT] (page object paths
    from `pages/**`: `path="/drivers1"`).
     - **Rendering base_url**: a plain URL — as is; a Jinja2 template — substitute the argument values

@@ -182,8 +182,8 @@ Registration is add-only and never cached — package edits apply from the next 
   (e.g. `PYBUGGY_REF` for `pull`).
 - `init` is a top-level command and does NOT require the pybuggy config: it runs a goga onboarding session with
   pybuggy invited (an existing `.goga/config.yml` ends the session immediately) and then bootstraps the consumer's
-  pybuggy environment (packaged usages, `conventions` slot, `build.review.skip`, Dockerfile install line, root
-  conftest).
+  pybuggy environment (packaged usages, `conventions` slot, `build.review.skip`, Dockerfile install block and
+  playwright section, root conftest).
 
 The facade also re-exports the capability surfaces of the test kinds — `services` (the
 per-test data-preset decorator of the sandbox kind) and `generation_prompt` (the per-test

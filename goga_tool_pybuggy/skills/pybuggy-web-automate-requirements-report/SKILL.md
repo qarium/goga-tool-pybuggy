@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-web-automate-requirements-report
-description: Assemble the final "Detailed web topic requirements" artifact (the site.base_url directive of web.yml with its render arguments, pages addressed as paths relative to the base URL with their page-object bindings, functional requirements) and save it to the path printed by `goga history path -f requirements.md`
+description: Assemble the final "Detailed web topic requirements" artifact (the top-level base_url key of web.yml with its render arguments, pages addressed as paths relative to the base URL with their page-object bindings, functional requirements) and save it to the path printed by `goga history path -f requirements.md`
 ---
 
 # Pybuggy Web Topic Requirements — Report
@@ -49,9 +49,9 @@ You synthesize the final [TOPIC_SPEC] artifact from the conclusions of all previ
 5. Include only verified facts — from the [EXPLORE_REPORT] dossier and the user's decision from
    [ELABORATION_REPORT] (invariants go into the Constraints block).
 6. Copy the web runtime facts from [INTAKE_REPORT] into §1 ("Web runtime") and §4 — **verbatim**
-   (provider, generation model — the LLM facts of step generation). Downstream pipelines read them
-   from there.
-7. Copy base_url from [INTAKE_REPORT] (the Base URL sections — the `site.base_url` directive of
+   (`agent.provider`, `agent.generation_model` — the LLM facts of step generation). Downstream
+   pipelines read them from there.
+7. Copy base_url from [INTAKE_REPORT] (the Base URL sections — the top-level `base_url` key of
    web.yml — and Run Arguments) into §1 ("Base URL") and §4 — verbatim:
     - the value or the Jinja2 template;
     - the render arguments: env `<name=value>` / CLI `--<name>=<value>` with the topic environment's
@@ -59,7 +59,7 @@ You synthesize the final [TOPIC_SPEC] artifact from the conclusions of all previ
     - the topic environment's address after rendering.
 
    Web test addressing rule: topic pages are addressed by **paths relative to the Base URL**
-   (external pages — by full URLs); switching the environment means switching `site.base_url`
+   (external pages — by full URLs); switching the environment means switching the top-level `base_url`
    (+ one run without `--strict-mode` — the navigation steps regenerate), while the page addressing
    stays unchanged.
     - Every recorded run command is `pytest tests/web/<cell>/ -q` (without `--strict-mode` on the
@@ -104,22 +104,22 @@ follows the format below. Fill in every section.
 - **Service:** [A brief description of the site/service]
 - **Topic description (verbatim):** [The user's original request — from the intake "Original Request"]
 - **Topic goal:** [The refined goal]
-- **Web runtime:** [Verbatim from .goga/tools/pybuggy/web.yml: provider, generation_model —
-  the LLM facts of step generation]
+- **Web runtime:** [Verbatim from .goga/tools/pybuggy/web.yml: agent.provider,
+  agent.generation_model — the LLM facts of step generation]
 - **Browser endpoint:** ["from config" (`browser.endpoint: <value>`) | `<ws(s)://… | http(s)://…>`
   from the user; run command suffix: no flag | `--browser-endpoint <address>` — the browser
   address for exploration and runs, not the site under test]
 - **Re-exploration command:** [the verbatim attach command from the exploration dossier —
   the requirements review runs it to reopen pages when facts are unclear/disputed or UI remarks
   arise]
-- **Base URL:** [`site.base_url` of web.yml, verbatim: `<value/template>`; render arguments:
+- **Base URL:** [the top-level `base_url` of web.yml, verbatim: `<value/template>`; render arguments:
   not needed | env `<name=value>` (run command prefix) | CLI `--<name>=<value>` (run command
   suffix; requires registering `pytest_addoption` in conftest.py) — the source of the tested
   site's address; rendered at run start, an unknown variable fails the run; the topic
   environment's address after rendering: `<full URL>`]
 - **Target environment:** [The topic environment: prod/stage/feature deploy; the environment
   address is the rendered Base URL. Addressing rule: topic pages — paths relative to the Base URL,
-  external pages — full URLs; switching the environment means switching `site.base_url` (+ one run
+  external pages — full URLs; switching the environment means switching the top-level `base_url` (+ one run
   without `--strict-mode`), the page addressing stays unchanged; recorded run commands —
   `pytest tests/web/<cell>/ -q` (first run without `--strict-mode`) + the Browser endpoint suffix +
   the Base URL render arguments]

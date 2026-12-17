@@ -60,7 +60,7 @@ Show the plan in full; ask the user: approve / adjust. Iterate until approved.
 ### `environment` — restore the environment
 
 - Actions per diagnosis: check/start the browser with remote debugging at the Browser endpoint address; site availability
-  (`site.base_url` after rendering); the LLM provider key in the environment; the network. Write the actions
+  (the top-level `base_url` after rendering); the LLM provider key in the environment; the network. Write the actions
   in the task concretely.
 - Verification: rerun of the affected tests with the same command (environment — from `fix-collect.md`, without strict) —
   the class symptoms are eliminated (browser/site/LLM/network). A test that stays red for a new reason is

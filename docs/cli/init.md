@@ -125,7 +125,7 @@ bootstrap is skipped, the code is propagated unchanged.
 Every kind-dependent step is gated on the written tool configs (the kind signals): the
 api steps — the api usage copy and the api usage registration — apply only when `api.yml`
 was written and no-op for a web-only project; the web steps — the web examples, the
-`pybuggy-web` copy and registration, and the playwright line — apply only when `web.yml`
+`pybuggy-web` copy and registration, and the playwright section — apply only when `web.yml`
 was written and no-op for an api-only project. A kind's usages and registrations never
 cross into the other's project.
 
@@ -134,22 +134,29 @@ cross into the other's project.
 | `.goga/usages/cooks/pybuggy/<stem>.md` — the packaged api usages (`api.md`, `asserts.md`) and the web usage (`pybuggy-web.md`) | kind-gated: the api pair only when `api.yml` was written, `pybuggy-web.md` only when `web.yml` was written; template: skip existing (INFO); bare: overwrite |
 | `.goga/usages/cooks/pybuggy/sandbox/<stem>.md` — the packaged sandbox usages (`sandbox-session.md`, `sandbox-file.md`, `data-operations.md`, `migration-set.md`) | template: skip existing (INFO); bare: overwrite; flat copies from earlier distributions stay untouched |
 | commented example records for absent plugin members in `.goga/tools/pybuggy/api.yml` | emitted, idempotent, comment-only |
-| commented example records for absent web keys in `.goga/tools/pybuggy/web.yml` | emitted when the web config was written, idempotent, comment-only |
+| commented example records for absent nested web keys in `.goga/tools/pybuggy/web.yml` | emitted when the web config was written, idempotent, comment-only |
 | `.goga/usages/conventions.md` — the `conventions` slot | skip-if-exists in both modes |
 | `build.review.skip: true` in `.goga/config.yml` | always enforced, idempotent |
-| the pybuggy install block in the project Dockerfile (the config `dockerfile` field, default `.goga/Dockerfile`) — `USER root` / `COPY . /tmp/project` / `RUN cd /tmp/project && goga install && rm -rf /tmp/project` / `USER goga` | written when the file exists — appended when absent, replacing a previous release's single-line install in place; idempotent |
-| the playwright browser-install `RUN` line — `RUN playwright install --with-deps <browser>`, the browser read from the written `web.yml` | when the web config was written — inserted inside the install block's root section (before its `USER goga`), repinned in place on a browser change, relocated when a previous layout left it outside; idempotent |
+| the pybuggy install block in the project Dockerfile (the config `dockerfile` field, default `.goga/Dockerfile`) — `ENV NPM_CONFIG_PREFIX` + `ENV PATH` (the npm-global preamble), `COPY --chown=goga:goga  . /tmp/project`, `RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project`, `USER goga` | written when the file exists — appended when absent, a previous release's root-wrapped block or single-line install replaced in place; idempotent |
+| the playwright trailing root section in the project Dockerfile — `USER root` / blank / `RUN playwright install --with-deps <browser>` / blank / `USER goga`, the browser read from the written `web.yml` | when the web config was written — written in place of the install block's closing `USER goga` (the section's own closing `USER goga` ends the Dockerfile), repinned in place on a browser change, relocated when a previous layout left the line inside the old install block's root section; idempotent |
 | the api usage keys (`pybuggy-api`, `pybuggy-asserts`) and `conventions` with their annotation lines in `.goga/config.yml` (`codemanifest`); the `pybuggy-web` usage key with its annotation line | idempotent — `conventions` always; the api pair only when `api.yml` was written; the `pybuggy-web` key only when `web.yml` was written; the sandbox capability usages are copied as files only — never registered (they may or may not apply to a given cell, and the config usages bind every cell) |
 | `conftest.py` at the project root | template: skip existing (INFO); bare: ask, default no |
 
-The install block runs as the root user over a copied project: `USER root`,
-`COPY . /tmp/project`, `RUN cd /tmp/project && goga install && rm -rf /tmp/project`,
-then back to `USER goga`. The bulk `goga install` reads the `tools:` record of the
-copied project's `.goga/config.yml` (the session amendment pins `pybuggy: "<N.M>.x"`
-there), so the block carries no version of its own — the project config is the single
-version source. The Dockerfile path is resolved from the consumer config `dockerfile`
-field so the block lands in the project's actual Dockerfile (a custom session answer
-wins).
+The install block's ENV preamble puts the goga user's npm-global bin on the image
+`PATH`; the project copy is owned by the goga user via
+`COPY --chown=goga:goga  . /tmp/project`; the bulk install runs as the image's default
+user elevating through sudo (`RUN cd /tmp/project && goga install --sudo && rm -rf
+/tmp/project`); the block closes on `USER goga`, and the web kind's trailing root
+section takes that line over (`USER root` /
+`RUN playwright install --with-deps <browser>` / `USER goga`). The bulk `goga install`
+reads the `tools:` record of the copied project's `.goga/config.yml` (the session
+amendment pins `pybuggy: "<N.M>.x"` there), so the block carries no version of its own —
+the project config is the single version source. The Dockerfile path is resolved from
+the consumer config `dockerfile` field so the block lands in the project's actual
+Dockerfile (a custom session answer wins). The layout assumes the goga-python
+base-image contract — a `goga` user with its npm-global prefix and passwordless
+`sudo` (the bulk install elevates pip through `--sudo` as the image's default user);
+a custom `base_image` answer must provide the same contract or the image build fails.
 
 **The mandatory Dockerfile.** A Dockerfile missing after the session fails the
 command with a non-zero exit — pybuggy requires one to carry its install block. The
@@ -220,16 +227,21 @@ as well — the web minimum, then the web autonomy confirm:
 - `provider` — the LLM provider: a choice of `openai` | `anthropic`, default `openai`.
   The prompt states the purpose: the provider's models write and classify the
   browser-test steps.
+- `agent_base_url` — the LLM API endpoint: **required** (empty input is re-asked); the
+  address that serves the provider's models — a proxy or a self-hosted gateway, a plain
+  address (not a Jinja2 template). The answer writes the `agent.base_url` key of `web.yml`
+  ([web configuration](../web/configuration.md#keys)).
 - `generation_model` — **required** (empty input is re-asked); the model that writes
   the browser-step code.
 - `classification_model` — **required** (empty input is re-asked); the model that
   classifies captured steps.
 - `site_base_url` — the base URL of the tested site: an optional free-text **Jinja2
-  template** (the same engine and context as the api `base_url`); an empty answer
-  writes no `site` group — the bootstrap documents the key as a commented example
-  instead. A non-empty answer writes `site.base_url`, rendered by the web plugin once
+  template** (the same engine and context as the api `base_url`); the answer writes the
+  **top-level `base_url` key of `web.yml`**, rendered by the web plugin once
   at pytest configuration; the page objects of the web kind (`BasePage`) resolve
-  their URLs against it.
+  their URLs against it. An empty answer writes no `base_url` key at all — the key
+  stays undocumented (the bootstrap's example records cover the nested agent and
+  browser keys only).
 - `browser_name` — the browser for web tests: a choice of the five names the runtime
   accepts (`chromium`, `firefox`, `webkit`, `chrome`, `msedge`), default `chromium` —
   an out-of-list name is rejected at the prompt instead of failing later at test
@@ -273,10 +285,11 @@ active entries — so the two complex sections stay visible as comments:
 #   modules: []
 ```
 
-The same documentation pass runs over `web.yml`: every key beyond the surveyed minimum
-(the prompts, the attempts, the polling, the screenshots, the probe timeout,
-`cache_root`, the browser subkeys beyond name/headless) lands as a commented example
-record. The generated api file is valid for
+The same documentation pass runs over `web.yml`: every absent nested key beyond the
+surveyed minimum (the agent prompts, the attempts, the `agent.polling` pair, the
+screenshots, the probe timeout, `agent.cache_root`, the browser subkeys beyond
+name/headless) lands as a commented example record inside its group — the top-level
+`base_url` stays undocumented. The generated api file is valid for
 [configuration](../configuration.md) loading.
 
 ## Idempotency

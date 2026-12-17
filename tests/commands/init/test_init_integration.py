@@ -17,9 +17,23 @@ from goga_tool_pybuggy.commands.init import init_cmd, run_bootstrap, run_session
 _SESSION_SEAM = "goga_tool_pybuggy.commands.init.init.run_session"
 _BOOTSTRAP_SEAM = "goga_tool_pybuggy.commands.init.init.run_bootstrap"
 
-# The install block the bootstrap writes into the project Dockerfile — the root-user project-copy
-# install step; the bulk ``goga install`` reads the project's ``tools:`` pin, so no version lives here.
-_INSTALL_BLOCK = "USER root\nCOPY . /tmp/project\nRUN cd /tmp/project && goga install && rm -rf /tmp/project\nUSER goga"
+# The web-branch required asks of the web minimum — the LLM endpoint right before the models.
+_LLM_ENDPOINT_PROMPT = "LLM API base URL (the endpoint serving the provider's models, required)"
+_GENERATION_MODEL_PROMPT = "Generation model (the LLM writing the browser-step code, required)"
+
+# The install block the bootstrap writes into the project Dockerfile — the default-user
+# project-copy install step; the bulk ``goga install`` reads the project's ``tools:`` pin, so no
+# version lives here. The COPY double space and every blank line are pinned byte-exact.
+_INSTALL_RUN_LINE = "RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project"
+_INSTALL_BLOCK = (
+    "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\n"
+    "ENV PATH=/home/goga/.npm-global/bin:$PATH\n"
+    "\n"
+    "COPY --chown=goga:goga  . /tmp/project\n"
+    f"{_INSTALL_RUN_LINE}\n"
+    "\n"
+    "USER goga"
+)
 
 # Every core gate is declined; no Dockerfile gate exists (the section is skipped, the block asks
 # the image inputs), and the pybuggy tools record is amended regardless of the declined gate.
@@ -246,6 +260,7 @@ class TestSessionSmokeWebKind:
             prompts={
                 "Test kind (api — API tests over specs, web — browser UI tests, both)": "web",
                 "Built image name": "pybuggy-web-smoke:latest",
+                _LLM_ENDPOINT_PROMPT: "https://llm.example",
                 "Generation model (the LLM writing the browser-step code, required)": "glm-5.3",
                 "Classification model (the LLM classifying captured steps, required)": "glm-5.3",
             },
@@ -268,17 +283,23 @@ class TestSessionSmokeWebKind:
             "Run the web.automate pipeline unattended (autonomous mode)?",
         ]
         assert "Language" not in {text for text, _default, _returned in tty.prompts}
+        # The LLM endpoint ask rides the web branch right after the provider, before the models.
+        asked = [text for text, _default, _returned in tty.prompts]
+        assert asked.index(_LLM_ENDPOINT_PROMPT) == asked.index(_GENERATION_MODEL_PROMPT) - 1
 
         # The web branch writes only web.yml — the api branch (base_url, specs, its autonomy)
         # never asks; the declined web confirm writes no pipelines entry.
         web_config_path = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         assert yaml.safe_load(web_config_path.read_text("utf-8")) == {
-            "provider": "openai",  # the unscripted choice default
-            "generation_model": "glm-5.3",
-            "classification_model": "glm-5.3",
-            "browser": {"name": "chromium", "headless": False},  # name defaulted, headless declined
             "strict": False,
-            "interactive": False,
+            "agent": {
+                "provider": "openai",  # the unscripted choice default
+                "base_url": "https://llm.example",
+                "generation_model": "glm-5.3",
+                "classification_model": "glm-5.3",
+                "interactive": False,
+            },
+            "browser": {"name": "chromium", "headless": False},  # name defaulted, headless declined
         }
         assert not (tmp_path / ".goga" / "tools" / "pybuggy" / "api.yml").exists()
 
@@ -289,7 +310,10 @@ class TestSessionSmokeWebKind:
             assert run_bootstrap(template_mode=False) == 0
 
         web_config_text = web_config_path.read_text("utf-8")
-        assert "# base_url:" in web_config_text  # the absent keys documented as commented examples
+        assert "# model: ''" in web_config_text  # the absent keys documented as commented examples
+        # The surveyed endpoint stays active and never gains its commented example.
+        assert "  base_url: https://llm.example" in web_config_text
+        assert "# base_url:" not in web_config_text
 
         config = yaml.safe_load((tmp_path / ".goga" / "config.yml").read_text("utf-8"))
         # The web-only registration set — the api keys never cross into a web-only project.
@@ -302,11 +326,13 @@ class TestSessionSmokeWebKind:
         assert not (tmp_path / ".goga" / "usages" / "cooks" / "pybuggy" / "asserts.md").exists()
 
         dockerfile = (tmp_path / ".goga" / "Dockerfile").read_text("utf-8")
-        # The playwright line rides inside the root section — the block is present structurally
-        # (its RUN step), not as one contiguous substring.
-        assert "USER root\nCOPY . /tmp/project\n" in dockerfile
-        assert "RUN cd /tmp/project && goga install && rm -rf /tmp/project\n" in dockerfile
-        assert dockerfile.endswith("RUN playwright install --with-deps chromium\nUSER goga\n")
+        # The trailing root section takes over the install block's closing USER goga — the block
+        # is present structurally (its ENV preamble, chown copy, and RUN step), not as one
+        # contiguous substring.
+        assert "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\nENV PATH=/home/goga/.npm-global/bin:$PATH\n" in dockerfile
+        assert "COPY --chown=goga:goga  . /tmp/project\n" in dockerfile
+        assert f"{_INSTALL_RUN_LINE}\n" in dockerfile
+        assert dockerfile.endswith("RUN playwright install --with-deps chromium\n\nUSER goga\n")
 
         assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
 
@@ -333,6 +359,7 @@ class TestSessionSmokeWebKind:
             prompts={
                 "Test kind (api — API tests over specs, web — browser UI tests, both)": "web",
                 "Built image name": "pybuggy-web-smoke:latest",
+                _LLM_ENDPOINT_PROMPT: "https://llm.example",
                 "Generation model (the LLM writing the browser-step code, required)": "glm-5.3",
                 "Classification model (the LLM classifying captured steps, required)": "glm-5.3",
             },
