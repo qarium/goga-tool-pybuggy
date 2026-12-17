@@ -134,7 +134,7 @@ cross into the other's project.
 | `.goga/usages/cooks/pybuggy/<stem>.md` — the packaged api usages (`api.md`, `asserts.md`) and the web usage (`pybuggy-web.md`) | kind-gated: the api pair only when `api.yml` was written, `pybuggy-web.md` only when `web.yml` was written; template: skip existing (INFO); bare: overwrite |
 | `.goga/usages/cooks/pybuggy/sandbox/<stem>.md` — the packaged sandbox usages (`sandbox-session.md`, `sandbox-file.md`, `data-operations.md`, `migration-set.md`) | template: skip existing (INFO); bare: overwrite; flat copies from earlier distributions stay untouched |
 | commented example records for absent plugin members in `.goga/tools/pybuggy/api.yml` | emitted, idempotent, comment-only |
-| commented example records for absent web keys in `.goga/tools/pybuggy/web.yml` | emitted when the web config was written, idempotent, comment-only |
+| commented example records for absent nested web keys in `.goga/tools/pybuggy/web.yml` | emitted when the web config was written, idempotent, comment-only |
 | `.goga/usages/conventions.md` — the `conventions` slot | skip-if-exists in both modes |
 | `build.review.skip: true` in `.goga/config.yml` | always enforced, idempotent |
 | the pybuggy install block in the project Dockerfile (the config `dockerfile` field, default `.goga/Dockerfile`) — `ENV NPM_CONFIG_PREFIX` + `ENV PATH` (the npm-global preamble), `COPY --chown=goga:goga  . /tmp/project`, `RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project`, `USER goga` | written when the file exists — appended when absent, a previous release's root-wrapped block or single-line install replaced in place; idempotent |
@@ -232,11 +232,12 @@ as well — the web minimum, then the web autonomy confirm:
 - `classification_model` — **required** (empty input is re-asked); the model that
   classifies captured steps.
 - `site_base_url` — the base URL of the tested site: an optional free-text **Jinja2
-  template** (the same engine and context as the api `base_url`); an empty answer
-  writes no `site` group — the bootstrap documents the key as a commented example
-  instead. A non-empty answer writes `site.base_url`, rendered by the web plugin once
+  template** (the same engine and context as the api `base_url`); the answer writes the
+  **top-level `base_url` key of `web.yml`**, rendered by the web plugin once
   at pytest configuration; the page objects of the web kind (`BasePage`) resolve
-  their URLs against it.
+  their URLs against it. An empty answer writes no `base_url` key at all — the key
+  stays undocumented (the bootstrap's example records cover the nested agent and
+  browser keys only).
 - `browser_name` — the browser for web tests: a choice of the five names the runtime
   accepts (`chromium`, `firefox`, `webkit`, `chrome`, `msedge`), default `chromium` —
   an out-of-list name is rejected at the prompt instead of failing later at test
@@ -280,10 +281,11 @@ active entries — so the two complex sections stay visible as comments:
 #   modules: []
 ```
 
-The same documentation pass runs over `web.yml`: every key beyond the surveyed minimum
-(the prompts, the attempts, the polling, the screenshots, the probe timeout,
-`cache_root`, the browser subkeys beyond name/headless) lands as a commented example
-record. The generated api file is valid for
+The same documentation pass runs over `web.yml`: every absent nested key beyond the
+surveyed minimum (the agent prompts, the attempts, the `agent.polling` pair, the
+screenshots, the probe timeout, `agent.cache_root`, the browser subkeys beyond
+name/headless) lands as a commented example record inside its group — the top-level
+`base_url` stays undocumented. The generated api file is valid for
 [configuration](../configuration.md) loading.
 
 ## Idempotency

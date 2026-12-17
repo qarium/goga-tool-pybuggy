@@ -73,8 +73,8 @@ def test_duckduckgo_search(web):
   Playwright `Page` when a step sentence cannot express the interaction (see
   [Raw Playwright](steps.md#raw-playwright-escape-hatch-run_on_page)).
 - Addressing: with page objects (below) a page of the tested site opens through its
-  activation call — the URL is composed from the [`site.base_url`](configuration.md#keys)
-  directive, never typed into a sentence. A standalone step can carry a full URL (the
+  activation call — the URL is composed from the top-level
+  [`base_url`](configuration.md#keys) key of `web.yml`, never typed into a sentence. A standalone step can carry a full URL (the
   example above), and does so for an external page or a query-parameter address. There is
   no sandbox binding in the web kind.
 - One action per sentence; name the target and the action in plain language.
@@ -95,7 +95,7 @@ def test_duckduckgo_search(web):
 
 ## Tested-site pages (`BasePage`)
 
-When the suite addresses one site, set its base URL once — the `site.base_url` directive of
+When the suite addresses one site, set its base URL once — the top-level `base_url` key of
 [the web document](configuration.md#keys) (a Jinja2 template rendered at pytest
 configuration) — and model pages as classes: a page object **inherits `BasePage`**, carries
 its address at construction (never in the class), and encapsulates the page's logic as
@@ -150,7 +150,8 @@ def test_catalog_search(page_catalog):
   lives in the class**: it arrives as the required constructor argument, the per-page fixture
   binding it (`LoginPage(web, "/login")`).
 - **The page performs its characteristic action on call** — `page_login()` opens the page (one
-  action step carrying the full URL, composed from `site.base_url`) and returns the page, the
+  action step carrying the full URL, composed from the top-level `base_url` of `web.yml`) and
+  returns the page, the
   pattern of the api kind's `Endpoint`; `with page_login() as page:` scopes the work on the
   opened page under a short local name — the exit closes nothing (the `web` fixture owns the
   runtime lifecycle) and never suppresses.
@@ -190,10 +191,11 @@ def test_catalog_search(page_catalog):
   test's memory, `{% dynamic <name> %}` / `{{ <name> }}` read it. Pass to each sentence only the
   inputs it references, and pass the data of the moment as arguments instead of writing it into
   the sentences.
-- `page.url` — the joined URL (`<site.base_url>/<path>`, slashes normalized; an empty or `/`
+- `page.url` — the joined URL (`<base_url>/<path>`, slashes normalized; an empty or `/`
   path keeps the declared base verbatim — its trailing slash is significant); the activation
   call is an ordinary step of the cycle (generated once, replayed from the cache like every
-  step); a missing `site.base_url` fails loudly at the call, naming the directive.
+  step); a missing top-level `base_url` fails loudly at the call, naming the key of
+  `web.yml`.
 - Scaffold the class and its fixture with the generator — `goga tool pybuggy page generate
   /login login` writes the subclass skeleton and the fixture under `pages/` (see
   [page generate](../cli/page-generate.md)); the scenario methods are added by hand inside the
@@ -211,8 +213,9 @@ def test_catalog_search(page_catalog):
   `group` stay reserved — a subclass never redefines them; anything else (raw Playwright
   pre-auth, dialog arming) goes through
   [`run_on_page`](steps.md#raw-playwright-escape-hatch-run_on_page).
-- **Environment switch**: change `site.base_url` — not the code — and run once without
-  `--strict-mode`: the navigation sentences are composed from the directive at runtime, so
+- **Environment switch**: change the top-level `base_url` of the web document — not the
+  code — and run once without
+  `--strict-mode`: the navigation sentences are composed from the key at runtime, so
   their cache regenerates; literal URLs kept in sentences (external pages, URL expectations)
   are revised by hand.
 - Secrets never belong in the base URL (query tokens included) or in anything a page method
@@ -262,7 +265,7 @@ tests/.cache/test_search/test_duckduckgo_search/    # the per-test cache — inl
 pages/.cache/login_page/fill_credentials/3f2a….py  # the page's shared cache — per method
 ```
 
-The cache root is the run's rootdir (or the explicit `cache_root` directive); the per-test
+The cache root is the run's rootdir (or the explicit `agent.cache_root` key); the per-test
 address is the test module's path under it with a `.cache` segment above the module stem,
 class-aware: a test inside `class TestLogin` gets
 `tests/.cache/test_login/TestLogin/<test_name>`. A parametrized test gets a directory per

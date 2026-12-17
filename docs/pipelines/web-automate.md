@@ -161,7 +161,8 @@ Every user-request ↔ observation discrepancy becomes a separate question to th
 before the requirements are fixed.
 
 The stage closes by binding the pages: every confirmed topic page gets a page object — its
-path relative to `site.base_url` taken from the dossier's final URL, the page name agreed
+path relative to the top-level `base_url` of `web.yml` taken from the dossier's final URL,
+the page name agreed
 with you (WAIT), the module scaffolded with `goga tool pybuggy page generate`
 (`pages/<…>_page.py`: the fixture `page_<name>`, the class `<Name>Page` — see
 [page generate](../cli/page-generate.md)). A page object is the only way to navigate to a
@@ -192,7 +193,8 @@ with the nested items as `g.step(...)` / `g.expect(...)`:
 
 Page addressing: a page of the site under test opens through its page object — the
 activation call `page_<name>()` is one step sentence whose URL the runtime composes from
-`site.base_url` and the page path, so the sentences name the page, never its address. An
+the top-level `base_url` of `web.yml` and the page path, so the sentences name the page,
+never its address. An
 environment switch is therefore a change of the directive plus one run without
 `--strict-mode` (the navigation cache regenerates), not a change of the sentences; only
 literal URLs kept in sentences (external pages, URL expectations) are revised by hand. A
@@ -207,8 +209,8 @@ The pipeline's preconditions:
 
 - the web kind initialized: `.goga/tools/pybuggy/web.yml` exists — `goga tool pybuggy
   init` with kind `web` or `both` (see [Web / Configuration](../web/configuration.md)) —
-  and its `site.base_url` is set: the page objects of the requirements stage compose their
-  URLs from the directive, and the stage stops without it;
+  and its top-level `base_url` is set: the page objects of the requirements stage compose
+  their URLs from the key, and the stage stops without it;
 - an external browser: the endpoint comes from the config (`browser.endpoint`) or the
   intake; a host browser runs with remote debugging (Chrome, for example:
   `--remote-debugging-port=9222 --user-data-dir=<dir>`). Browser binaries
@@ -275,8 +277,8 @@ or displace the `build` entry.
 
 - [Web / Overview](../web/index.md) — the `web` fixture, step sentences, the cache, run
   modes.
-- [Web / Configuration](../web/configuration.md) — the `web.yml` keys (browser, provider,
-  models).
+- [Web / Configuration](../web/configuration.md) — the grouped `web.yml` keys (the
+  `agent` group with provider and models, the `browser` group, the top-level `base_url`).
 - [Workflows](workflows.md) — overriding/extending the pipeline with the
   `.goga/workflows/pybuggy:web.automate.yml` file.
 - The `api.*` line ([api.automate](api-automate.md), [api.fix](api-fix.md),

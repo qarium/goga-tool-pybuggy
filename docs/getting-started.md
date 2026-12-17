@@ -57,7 +57,8 @@ runs](pipelines/api-automate.md#autonomous-runs) and [Patch — Autonomous
 runs](pipelines/api-patch.md#autonomous-runs)). The **web branch** (kind `web` or
 `both`) asks the web minimum — the LLM `provider` (its models write and classify the
 browser-test steps), the two required model names, the tested-site base URL (optional, a
-Jinja2 template; the page objects resolve their URLs against it), the browser name (a choice of
+Jinja2 template; the answer writes the top-level `base_url` key of `web.yml`, and the
+page objects resolve their URLs against it), the browser name (a choice of
 the five names the runtime accepts — `chromium`, `firefox`, `webkit`, `chrome`, `msedge`;
 default `chromium`), and the headless confirm (default yes) — then its own autonomy
 confirm, **"Run the web.automate pipeline unattended (autonomous mode)?"** (default No;
@@ -92,7 +93,7 @@ See [Configuration](configuration.md).
 | `.goga/usages/cooks/pybuggy/<stem>.md` — the packaged api usages (`api.md`, `asserts.md`) and the web usage (`pybuggy-web.md`) | kind-gated (the api pair only for the api kind, `pybuggy-web.md` only for the web kind); written (bare overwrites; template skips existing) |
 | `.goga/usages/cooks/pybuggy/sandbox/<stem>.md` — the packaged sandbox usages (`sandbox-session.md`, `sandbox-file.md`, `data-operations.md`, `migration-set.md`) | written (bare overwrites; template skips existing); flat copies from earlier distributions stay untouched |
 | commented example records for absent plugin members in `.goga/tools/pybuggy/api.yml` | emitted (idempotent, comment-only) |
-| commented example records for absent web keys in `.goga/tools/pybuggy/web.yml` | emitted when the web config was written (idempotent, comment-only) |
+| commented example records for absent nested web keys in `.goga/tools/pybuggy/web.yml` | emitted when the web config was written (idempotent, comment-only) |
 | `.goga/usages/conventions.md` — the pybuggy test convention | created when absent; an existing file is left untouched |
 | `build.review.skip: true` in `.goga/config.yml` | always enforced (idempotent) |
 | the pybuggy install block in the project Dockerfile — `ENV NPM_CONFIG_PREFIX` + `ENV PATH` (the npm-global preamble), `COPY --chown=goga:goga  . /tmp/project`, `RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project`, `USER goga` | written when the file exists — appended when absent, a previous release's root-wrapped block or single-line install replaced in place, idempotent; the bulk `goga install` reads the project's own `tools:` pin — no version in the block |

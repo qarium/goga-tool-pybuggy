@@ -1345,23 +1345,23 @@ backtick-reference lint rule applies to CODEMANIFEST edits only).
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the docs realignment only.
-- [ ] Realign `docs/web/configuration.md`: the key tables, the layout examples (the canonical
+- [x] **STEP 0 (DECLARATION)** — declare this task: the docs realignment only.
+- [x] Realign `docs/web/configuration.md`: the key tables, the layout examples (the canonical
       reference verbatim), the surveyed-minimum section, the `site.base_url` Jinja2 section →
       the top-level `base_url` section.
-- [ ] Realign the remaining pages found by `grep -rln "web.yml" docs/`:
+- [x] Realign the remaining pages found by `grep -rln "web.yml" docs/`:
       `docs/web/index.md`, `docs/web/steps.md`, `docs/getting-started.md`,
       `docs/configuration.md`, `docs/plugins/index.md`, `docs/pipelines/web-fix.md`,
       `docs/pipelines/web-patch.md`, `docs/pipelines/web-automate.md`, `docs/cli/init.md`
       (and any further hit) — every shown `web.yml` example becomes the grouped layout; every
       `site.base_url` mention becomes the top-level `base_url`.
-- [ ] Verify no old-layout residue: `grep -rn "site\.base_url\|site:" docs/` and the flat-key
+- [x] Verify no old-layout residue: `grep -rn "site\.base_url\|site:" docs/` and the flat-key
       grep above return no document-layout hits (runtime attribute names like `site_base_url`
       and the plugin's internal mapping notes are legitimate — only document-layout claims
       change).
-- [ ] Validation: `mkdocs build` (the docs extra) or a manual link/anchor sanity pass if
+- [x] Validation: `mkdocs build` (the docs extra) or a manual link/anchor sanity pass if
       mkdocs is unavailable in the venv — no broken page structure introduced.
-- [ ] **Lint**: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green (unchanged source).
+- [x] **Lint**: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green (unchanged source).
 
 ### Task 8: Packaged skills realignment — the shipped automation reads the new keys (documentation)
 
