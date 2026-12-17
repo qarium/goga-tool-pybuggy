@@ -12,8 +12,11 @@ import click
 import yaml
 from goga.scaffold import Scaffold
 from ruamel.yaml import YAMLError
+from ruamel.yaml.comments import CommentedMap
 
 from .bootstrap import (
+    _round_trip_dump,
+    _round_trip_yaml,
     document_config_examples,
     document_web_config_examples,
     ensure_review_skip,
@@ -308,6 +311,34 @@ def run_init(tpl: str | None, ref: str | None, upgrade: bool) -> int:
     return run_bootstrap(template_mode=(mode == _TEMPLATE))
 
 
+def _document_web_config(web_config: Path) -> None:
+    """Round-trip the written ``web.yml`` through the pure documenter — bootstrap step 3b.
+
+    The shared round-trip instance loads the file, the pure documenter adds the commented example
+    records of the absent nested keys, and the dump-compare gates the write: an unchanged document
+    (an idempotent repeat run) never touches the file. A non-mapping document is skipped silently
+    — the engine wrote the file, the case is unreachable.
+
+    Args:
+        web_config: Path to the written web config file (``<cwd>/.goga/tools/pybuggy/web.yml``).
+    """
+    yaml = _round_trip_yaml()
+    document = yaml.load(web_config)
+
+    if not isinstance(document, CommentedMap):
+        return
+
+    before = _round_trip_dump(yaml, document)
+    document = document_web_config_examples(document)
+    after = _round_trip_dump(yaml, document)
+
+    if after == before:
+        return
+
+    web_config.write_text(after, encoding="utf-8")
+    logger.info("web config examples documented", extra={"path": str(web_config)})
+
+
 def _kind_gated_roots(api_written: bool, web_written: bool) -> tuple[tuple[str, str], ...]:
     """Return the packaged usage roots active for the written kinds — the bootstrap step-2 gate.
 
@@ -380,10 +411,7 @@ def run_bootstrap(template_mode: bool) -> int:
         # The web-kind artifacts ride on the written web.yml — every web sub-step below re-checks
         # the same single gate.
         if web_written:
-            documented = document_web_config_examples(web_config)
-
-            if documented:
-                logger.info("web config examples documented", extra={"count": len(documented)})
+            _document_web_config(web_config)
 
         # The conventions slot is delivered skip-if-exists in BOTH modes — never overwritten, never prompted.
         slot = cwd / ".goga" / "usages" / "conventions.md"

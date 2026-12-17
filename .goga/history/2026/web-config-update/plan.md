@@ -1185,24 +1185,24 @@ deleted; `_scalar_text` and `_WEB_DEFAULTS` kept.
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the web documenter and the bootstrap
+- [x] **STEP 0 (DECLARATION)** — declare this task: the web documenter and the bootstrap
       caller (`bootstrap.py`, `init.py`, `tests/commands/init/test_bootstrap.py`).
-- [ ] **Contract tests** (written FIRST, expected to fail): re-base the writer-signature row —
+- [x] **Contract tests** (written FIRST, expected to fail): re-base the writer-signature row —
       `document_web_config_examples.__annotations__ == {"document": CommentedMap, "return":
       CommentedMap}` (the 1A fix pinned); re-base the documenter block of
       `TestDocumentWebConfigExamples` to the nested layout.
-- [ ] **Code — `bootstrap.py`**: add the module-level round-trip factory; rewrite
+- [x] **Code — `bootstrap.py`**: add the module-level round-trip factory; rewrite
       `document_web_config_examples` to the pure seven-step algorithm verbatim (the probe, the
       agent walk, the polling block, the flushes, the column surgery, the browser walk, the
       return); delete `_SITE_BLOCK` and the flat record walk; keep
       `_document_browser_defaults` (its `text` argument now receives the probe dump text).
-- [ ] **Code — `init.py` step 3b**: replace the old step-3 call with the caller wiring verbatim
+- [x] **Code — `init.py` step 3b**: replace the old step-3 call with the caller wiring verbatim
       (Context → Contract Surface): the shared instance, the round-trip load, the
       `isinstance(document, CommentedMap)` guard, `before`/`after` dumps, the write-back only
       when different, the INFO log, the old count log dropped.
-- [ ] **Interface verification**: `.venv/bin/pytest tests/commands/init/test_bootstrap.py -k
+- [x] **Interface verification**: `.venv/bin/pytest tests/commands/init/test_bootstrap.py -k
       "signature or callable" -q` — all pass.
-- [ ] **Logic tests** — the design's scenarios, verbatim:
+- [x] **Logic tests** — the design's scenarios, verbatim:
       - `test_document_web_config_examples_documents_absent_agent_scalars` — the surveyed
         minimum loaded round-trip into a `CommentedMap` (the shared instance); on the re-dumped
         text: `"  # base_url: ''"` present at column 2; every record text of the walk present
@@ -1234,14 +1234,14 @@ deleted; `_scalar_text` and `_WEB_DEFAULTS` kept.
       - Re-base the remaining documenter tests of the block (the walk-order pinning, the
         library-default records) to the nested layout: the records assert the agent-group
         indentation and the polling block; the `# site:` assertions are gone.
-- [ ] **Debugging**: `.venv/bin/pytest tests/commands/init/test_bootstrap.py
+- [x] **Debugging**: `.venv/bin/pytest tests/commands/init/test_bootstrap.py
       tests/commands/init/test_init.py -x -q` — fix the implementation until all bootstrap and
       init tests pass.
-- [ ] **Contract re-verification**: the documenter is pure (no path parameter, no file I/O);
+- [x] **Contract re-verification**: the documenter is pure (no path parameter, no file I/O);
       idempotent; never touches active entries, user comments, or key order; the caller writes
       only on a changed dump; the existing `(OSError, YAMLError, ValueError)` arm still catches
       the load/dump failures.
-- [ ] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/commands/init/bootstrap.py
+- [x] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/commands/init/bootstrap.py
       goga_tool_pybuggy/commands/init/init.py tests/commands/init/test_bootstrap.py` then
       `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green.
 

@@ -8,6 +8,7 @@ distribution over the sandbox subtree.
 import importlib.metadata
 import importlib.resources
 import logging
+import re
 from pathlib import Path
 
 import click
@@ -25,8 +26,13 @@ from goga_tool_pybuggy.commands.init import (
     write_pybuggy_conftest,
     write_test_convention,
 )
+from goga_tool_pybuggy.commands.init.bootstrap import _round_trip_dump, _round_trip_yaml
 from goga_tool_pybuggy.plugins import PluginConfigKeys
+from prettyplay import PrettyConfig
 from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap
+
+from tests.plugins.test_web_plugin import _configured_plugin
 
 _EXPECTED_CONFTEST = (
     "from dotenv import load_dotenv\n\nload_dotenv()\n\nfrom goga_tool_pybuggy import plugins\n\nplugins.install()\n"
@@ -85,6 +91,37 @@ _PACKAGED_USAGES = {
 # The four sandbox stems — download-only: copied as files, never registered in the consumer config.
 _SANDBOX_STEMS = ("sandbox-session", "sandbox-file", "data-operations", "migration-set")
 
+# The surveyed nested minimum as the onboarding engine serializes it — the surveyed members
+# active, every other nested key absent (the web documenter's input shape).
+_SURVEYED_MINIMUM_SOURCE = (
+    "strict: false\n"
+    "agent:\n"
+    "  provider: openai\n"
+    "  generation_model: g\n"
+    "  classification_model: c\n"
+    "  interactive: false\n"
+    "browser:\n"
+    "  name: chromium\n"
+    "  headless: true\n"
+)
+
+# The pinned record texts of the surveyed minimum's absent agent scalars — the walk order.
+_ABSENT_AGENT_RECORDS = (
+    "base_url: ''",
+    "model: ''",
+    "generation_prompt: ''",
+    "classification_prompt: ''",
+    "generation_attempts: 3",
+    "healing_attempts: 2",
+    "llm_request_attempts: 3",
+    "request_max_tokens: 16384",
+    "send_screenshots: false",
+    "send_structure: true",
+    "generation_approve: true",
+    "probe_timeout: 0",
+    "cache_root: ''",
+)
+
 
 def _seed_bootstrap_target(root: Path) -> None:
     """Seed a minimal bootstrappable consumer project — config plus the declared Dockerfile.
@@ -113,18 +150,14 @@ def _seed_api_config(root: Path) -> None:
 
 
 def _seed_web_config(root: Path) -> None:
-    """Seed the web kind signal — a written ``web.yml`` tool config.
+    """Seed the web kind signal — a written ``web.yml`` tool config (the surveyed nested minimum).
 
     Args:
         root: The scratch project root (the test's ``tmp_path``).
     """
     web_config = root / ".goga" / "tools" / "pybuggy" / "web.yml"
     web_config.parent.mkdir(parents=True, exist_ok=True)
-    web_config.write_text(
-        "provider: openai\ngeneration_model: g\nclassification_model: c\n"
-        "browser:\n  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
-        encoding="utf-8",
-    )
+    web_config.write_text(_SURVEYED_MINIMUM_SOURCE, encoding="utf-8")
 
 
 class TestBootstrapContract:
@@ -153,7 +186,7 @@ class TestBootstrapContract:
             (register_annotations, {"config_path": Path, "annotation_lines": dict[str, str], "return": list[str]}),
             (write_pybuggy_conftest, {"path": Path, "return": None}),
             (document_config_examples, {"config_path": Path, "return": list[str]}),
-            (document_web_config_examples, {"config_path": Path, "return": list[str]}),
+            (document_web_config_examples, {"document": CommentedMap, "return": CommentedMap}),
         ],
     )
     def test_writer_signature_matches_contract(self, routine, expected):
@@ -629,216 +662,234 @@ class TestDocumentConfigExamples:
 
 
 class TestDocumentWebConfigExamples:
-    """The commented web default records — the option surface the engine serialization does not carry."""
+    """The commented nested web default records — the keys the engine serialization does not carry."""
 
-    def test_document_web_config_examples_documents_absent_keys(self, tmp_path):
-        """Absent web keys land as commented default records; the second run adds nothing and never touches values."""
-        web = tmp_path / "web.yml"
-        web.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\nbrowser:\n"
-            "  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
-            encoding="utf-8",
-        )
+    def test_document_web_config_examples_documents_absent_agent_scalars(self):
+        """Absent agent scalars land as commented default records at the group's indentation."""
+        document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
 
-        documented = document_web_config_examples(web)
+        assert document_web_config_examples(document) is document
 
-        # every absent member except the six active ones, plus the six absent browser subkeys
-        assert len(documented) == 22
-        text = web.read_text(encoding="utf-8")
-        assert "# base_url: ''" in text
-        assert "# cache_root: ''" in text
-        assert "# send_structure: true" in text
-        assert "# screen: ''" in text
-        assert "# speed: 100" in text
-        assert "# ignore_https_errors: false" in text
-        assert "# site:\n#   base_url: ''" in text
+        text = _round_trip_dump(_round_trip_yaml(), document)
+        assert "  # base_url: ''" in text
+
+        for record in _ABSENT_AGENT_RECORDS:
+            assert text.count(f"# {record}") == 1, record
+
+        assert "  # polling:" in text
+        assert "  #   timeout: null" in text
+        assert "  #   delay: 0.5" in text
+        assert "# site:" not in text
+
+        data = yaml.safe_load(text)
+        assert list(data) == ["strict", "agent", "browser"]
+        assert list(data["agent"]) == ["provider", "generation_model", "classification_model", "interactive"]
+        assert data["agent"]["provider"] == "openai"
+        assert data["browser"] == {"name": "chromium", "headless": True}
+
+    def test_document_web_config_examples_is_idempotent(self, tmp_path, monkeypatch):
+        """A repeat pass adds nothing — the pure dump is stable and the caller never writes."""
+        document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
+        document_web_config_examples(document)
+        first = _round_trip_dump(_round_trip_yaml(), document)
+
+        document_web_config_examples(document)
+        assert _round_trip_dump(_round_trip_yaml(), document) == first
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
+        _seed_bootstrap_target(tmp_path)
+        _seed_web_config(tmp_path)
+
+        assert run_bootstrap(template_mode=False) == 0
+
+        web = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
+        assert web.read_text(encoding="utf-8") == first  # the caller writes the documented dump
 
         snapshot = web.read_bytes()
-        assert document_web_config_examples(web) == []
+        mtime = web.stat().st_mtime_ns
+
+        monkeypatch.setattr(click, "confirm", lambda *_args, **_kwargs: False)
+        assert run_bootstrap(template_mode=False) == 0
         assert web.read_bytes() == snapshot
+        assert web.stat().st_mtime_ns == mtime
 
-        data = YAML().load(web)
-        assert data["provider"] == "openai"
-        assert data["generation_model"] == "g"
-        assert data["classification_model"] == "c"
-        assert data["browser"] == {"name": "chromium", "headless": True}
-        assert data["strict"] is False
-        assert data["interactive"] is False
-
-    def test_document_web_config_examples_records_carry_library_defaults(self, tmp_path):
-        """Every record value equals the library default — the model is the single default source."""
-        from prettyplay import PrettyConfig
-
-        web = tmp_path / "web.yml"
-        web.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\nbrowser:\n"
-            "  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
-            encoding="utf-8",
+    def test_document_web_config_examples_never_touches_active_entries_and_comments(self):
+        """A user comment and an extra active key survive verbatim; the key order stays."""
+        source = _SURVEYED_MINIMUM_SOURCE.replace("agent:\n", "agent:\n  # user comment above provider\n").replace(
+            "  interactive: false\n", "  interactive: false\n  probe_timeout: 3\n"
         )
 
-        documented = document_web_config_examples(web)
+        document = _round_trip_yaml().load(source)
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
+
+        assert "# user comment above provider" in text
+        assert "# probe_timeout" not in text  # the active key never gains a record
+
+        data = yaml.safe_load(text)
+        assert list(data["agent"]) == [
+            "provider",
+            "generation_model",
+            "classification_model",
+            "interactive",
+            "probe_timeout",
+        ]
+        assert data["agent"]["probe_timeout"] == 3
+
+    def test_document_web_config_examples_uncommented_records_validate(self, monkeypatch):
+        """Uncommenting every documented line yields a valid document of exactly the defaults."""
+        document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
+
+        uncommented = "\n".join(("  " + line[4:] if line.startswith("  # ") else line) for line in text.splitlines())
+        plugin = _configured_plugin(monkeypatch, yaml.safe_load(uncommented))
+
+        assert plugin.activation is not None
+        assert plugin.activation.model == ""
+        assert plugin.activation.generation_prompt == ""
+        assert plugin.activation.generation_attempts == 3
+        assert plugin.activation.healing_attempts == 2
+        assert plugin.activation.request_max_tokens == 16384
+        assert plugin.activation.send_screenshots is False
+        assert plugin.activation.send_structure is True
+        assert plugin.activation.probe_timeout == 0
+        assert plugin.activation.cache_root == ""
+        assert plugin.activation.polling_timeout is None
+        assert plugin.activation.polling_delay == 0.5
+        # the surveyed values survive the uncommenting — records never overwrite active keys
+        assert plugin.activation.provider == "openai"
+        assert plugin.activation.browser.screen == ""
+        assert plugin.activation.browser.speed == 100
+        assert plugin.activation.browser.timeout == 30
+
+    def test_document_web_config_examples_noop_without_agent_group(self):
+        """A document without an agent group gets no agent records; the browser walk still runs."""
+        document = _round_trip_yaml().load("strict: false\nbrowser:\n  name: chromium\n  headless: true\n")
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
+
+        assert "# base_url" not in text
+        assert "# polling" not in text
+        assert "  # screen: ''" in text
+        assert "agent" not in yaml.safe_load(text)  # the group is never created
+
+    def test_document_web_config_examples_absent_top_level_base_url_stays_undocumented(self):
+        """The surveyed minimum with an empty site answer documents no top-level base_url."""
+        document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
+
+        assert re.search(r"^# base_url", text, re.MULTILINE) is None
+        assert "  # base_url: ''" in text  # the agent record is present as usual
+
+    def test_document_web_config_examples_pins_records_in_walk_order(self):
+        """Records land in walk order — the tail records and the polling block above the last active key."""
+        document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
+
+        assert text.index("  # base_url: ''") < text.index("  generation_model:")
+        assert text.index("  # model: ''") < text.index("  generation_model:")
+        assert text.index("  # generation_prompt: ''") < text.index("  interactive:")
+        assert text.index("  # generation_attempts: 3") < text.index("  interactive:")
+        assert text.index("  # polling:") < text.index("  interactive:")
+        # the nested browser records sit inside the browser block, above its last active key
+        assert text.index("browser:") < text.index("  # screen: ''") < text.index("  headless:")
+
+    def test_document_web_config_examples_records_carry_library_defaults(self):
+        """Every record value equals the flat library default — the model is the single default source."""
+        document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
 
         defaults = PrettyConfig().model_dump()
-        for record in documented:
-            if record.startswith("site:\n"):  # the nested site block — its lines carry the group defaults
-                nested = {
-                    key: yaml.safe_load(value)
-                    for key, _, value in (line.strip().partition(": ") for line in record.splitlines()[1:])
-                }
+        documented: dict[str, str] = {}
+        agent_zone = False
 
-                assert nested == defaults["site"], record
+        for line in text.splitlines():
+            if line.startswith("agent:"):
+                agent_zone = True
+            elif not line.startswith(" "):
+                agent_zone = False
+            elif agent_zone and line.lstrip().startswith("# "):
+                key, _, value = line.lstrip()[2:].lstrip().partition(": ")
+                documented.setdefault(key, value)
+
+        assert set(documented) == {record.partition(": ")[0] for record in _ABSENT_AGENT_RECORDS} | {
+            "polling:",  # the block head carries no value — its key keeps the colon
+            "timeout",
+            "delay",
+        }
+        assert yaml.safe_load(documented["timeout"]) == defaults["polling_timeout"]
+        assert yaml.safe_load(documented["delay"]) == defaults["polling_delay"]
+
+        # Every scalar record's field equals its flat library default — whatever the model carries.
+        for field, default in defaults.items():
+            if field not in {record.partition(": ")[0] for record in _ABSENT_AGENT_RECORDS}:
                 continue
 
-            key, _, value = record.partition(": ")
-            expected = defaults["browser"][key] if key in defaults["browser"] else defaults[key]
+            assert yaml.safe_load(documented[field]) == default, field
 
-            assert yaml.safe_load(value) == expected, record
-
-    def test_document_web_config_examples_uncommented_records_are_valid_active_keys(self, tmp_path):
-        """Uncommenting every documented line yields a valid document of exactly the defaults.
-
-        The user-facing contract of the records: an uncommented line is a working active key — the
-        nested browser lines land inside the browser mapping at its own indentation.
-        """
-        web = tmp_path / "web.yml"
-        web.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\nbrowser:\n"
-            "  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
-            encoding="utf-8",
-        )
-
-        document_web_config_examples(web)
-
-        uncommented = "\n".join(
-            ("  " + line[4:] if line.startswith("  # ") else line[2:] if line.startswith("# ") else line)
-            for line in web.read_text(encoding="utf-8").splitlines()
-        )
-        data = yaml.safe_load(uncommented)
-        assert data["polling_delay"] == 0.5
-        assert data["polling_timeout"] is None
-        assert data["request_max_tokens"] == 16384
-        assert data["generation_approve"] is True
-        assert data["cache_root"] == ""
-        assert data["browser"]["screen"] == ""
-        assert data["browser"]["endpoint"] == ""
-        assert data["browser"]["accept_dialogs"] is False
-        assert data["browser"]["speed"] == 100
-        assert data["browser"]["timeout"] == 30
-        # the surveyed values survive the uncommenting — records never overwrite active keys
-        assert data["provider"] == "openai"
-        assert data["browser"]["name"] == "chromium"
-        assert data["browser"]["headless"] is True
-
-    def test_document_web_config_examples_pins_before_next_active_key(self, tmp_path):
-        """Records land in walk order pinned before the next active key — browser is the terminal anchor."""
-        web = tmp_path / "web.yml"
-        web.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\nbrowser:\n"
-            "  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
-            encoding="utf-8",
-        )
-
-        document_web_config_examples(web)
-
-        text = web.read_text(encoding="utf-8")
-        assert text.index("# base_url: ''") < text.index("generation_model:")
-        assert text.index("# model: ''") < text.index("generation_model:")
-        assert text.index("# generation_prompt: ''") < text.index("strict:")
-        assert text.index("# classification_prompt: ''") < text.index("strict:")
-        assert text.index("# generation_attempts: 3") < text.index("browser:")
-        assert text.index("# cache_root: ''") < text.index("browser:")
-        # the nested records sit inside the browser block, above its last active key
-        assert text.index("browser:") < text.index("  # screen: ''") < text.index("  headless: true")
-
-    def test_document_web_config_examples_noop_when_absent_or_non_mapping(self, tmp_path):
-        """An absent web config and a non-mapping document are no-ops — the file is never created."""
-        absent = tmp_path / "web.yml"
-        assert document_web_config_examples(absent) == []
-        assert not absent.exists()
-
-        listed = tmp_path / "list.yml"
-        listed.write_text("- a\n- b\n", encoding="utf-8")
-        assert document_web_config_examples(listed) == []
-        assert listed.read_text(encoding="utf-8") == "- a\n- b\n"
-
-    def test_document_web_config_examples_skips_nested_of_non_block_browser(self, tmp_path):
-        """A flow-style or empty browser group gets no nested records — nothing pins into a flow block."""
-        nested_prefixes = ("screen", "endpoint", "accept_dialogs", "speed", "timeout")
-
-        flow = tmp_path / "flow.yml"
-        flow.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\n"
-            "browser: {name: chromium, headless: true}\nstrict: false\ninteractive: false\n",
-            encoding="utf-8",
-        )
-        documented = document_web_config_examples(flow)
-        assert not any(record.startswith(nested_prefixes) for record in documented)
-        assert "# screen:" not in flow.read_text(encoding="utf-8")
-
-        empty = tmp_path / "empty.yml"
-        empty.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\nbrowser: {}\n"
-            "strict: false\ninteractive: false\n",
-            encoding="utf-8",
-        )
-        documented = document_web_config_examples(empty)
-        assert not any(record.startswith(nested_prefixes) for record in documented)
-
-    def test_document_web_config_examples_marker_matches_the_comment_line_only(self, tmp_path):
+    def test_document_web_config_examples_marker_matches_the_comment_line_only(self):
         """A sibling's record line is not the key's own marker — ``model`` still gets documented.
 
         ``model: ''`` is a substring of ``generation_model: ''``; the detection must match the
         emitted comment line so a file carrying the sibling's record (e.g. after a hand edit)
         does not silently skip the key's own.
         """
-        web = tmp_path / "web.yml"
-        web.write_text(
-            "provider: openai\n"
-            "# generation_model: ''\n"
-            "classification_model: c\n"
-            "browser:\n"
-            "  name: chromium\n"
-            "  headless: true\n"
-            "strict: false\n"
-            "interactive: false\n",
-            encoding="utf-8",
+        source = _SURVEYED_MINIMUM_SOURCE.replace(
+            "  generation_model: g\n", "  # generation_model: ''\n  generation_model: g\n"
         )
 
-        documented = document_web_config_examples(web)
+        document = _round_trip_yaml().load(source)
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
 
-        assert "base_url: ''" in documented
-        assert "model: ''" in documented
-        text = web.read_text(encoding="utf-8")
-        assert "# model: ''" in text
+        assert text.count("# model: ''") == 1
         # The present sibling record is detected by its own marker — never duplicated.
-        assert text.count("generation_model: ''") == 1
+        assert text.count("# generation_model: ''") == 1
 
-    def test_document_web_config_examples_drops_pending_without_browser(self, tmp_path):
-        """Without the browser anchor the tail records are dropped silently; the run stays idempotent."""
-        web = tmp_path / "web.yml"
-        web.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\nstrict: false\ninteractive: false\n",
-            encoding="utf-8",
+    def test_document_web_config_examples_skips_nested_of_non_block_browser(self):
+        """A flow-style or empty browser group gets no nested records — nothing pins into a flow block."""
+        nested_prefixes = ("screen", "endpoint", "accept_dialogs", "speed", "ignore_https_errors")
+
+        for browser_source in ("browser: {name: chromium, headless: true}\n", "browser: {}\n"):
+            document = _round_trip_yaml().load(
+                f"strict: false\nagent:\n  provider: openai\n  interactive: false\n{browser_source}"
+            )
+            document_web_config_examples(document)
+            text = _round_trip_dump(_round_trip_yaml(), document)
+
+            assert not any(f"# {key}:" in text for key in nested_prefixes), browser_source
+            assert "# polling:" in text  # the agent walk still documents its own group
+
+    def test_document_web_config_examples_skips_nested_of_non_block_agent(self):
+        """A flow-style agent group gets no records — nothing pins into a flow block."""
+        document = _round_trip_yaml().load(
+            "strict: false\nagent: {provider: openai, interactive: false}\n"
+            "browser:\n  name: chromium\n  headless: true\n"
         )
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
 
-        documented = document_web_config_examples(web)
+        assert "# base_url" not in text
+        assert "# polling" not in text
+        assert "  # screen: ''" in text  # the browser walk still runs
 
-        assert [record.split("\n", 1)[0] for record in documented] == [
-            "base_url: ''",
-            "model: ''",
-            "generation_prompt: ''",
-            "classification_prompt: ''",
-        ]
-        text = web.read_text(encoding="utf-8")
-        assert text.index("# base_url:") < text.index("generation_model:")
-        assert text.index("# generation_prompt: ''") < text.index("strict:")
-        assert "# polling_timeout" not in text
-        assert "# cache_root" not in text
-        assert "# browser:" not in text
+    def test_document_web_config_examples_documents_agent_without_browser_group(self):
+        """Without a browser group the agent records still land — the group is never created."""
+        document = _round_trip_yaml().load("strict: false\nagent:\n  provider: openai\n  interactive: false\n")
+        document_web_config_examples(document)
+        text = _round_trip_dump(_round_trip_yaml(), document)
 
-        snapshot = web.read_bytes()
-        assert document_web_config_examples(web) == []
-        assert web.read_bytes() == snapshot
+        assert "# base_url: ''" in text
+        assert "# polling:" in text
+        assert "browser" not in yaml.safe_load(text)
+
+        document_web_config_examples(document)
+        assert _round_trip_dump(_round_trip_yaml(), document) == text
 
 
 class TestRegistrations:
@@ -1037,8 +1088,26 @@ class TestRunBootstrapUsages:
         assert "`pybuggy-web`" in config["codemanifest"]["annotations"]
         assert "`pybuggy-api`" not in config["codemanifest"]["annotations"]
 
+    def test_bootstrap_skips_documentation_of_a_non_mapping_web_config(self, tmp_path, monkeypatch, caplog):
+        """A non-mapping web document is skipped silently — the documentation never crashes the pass."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
+        _seed_bootstrap_target(tmp_path)
+        web_config = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
+        web_config.parent.mkdir(parents=True, exist_ok=True)
+        web_config.write_text("- just\n- a list\n", encoding="utf-8")
+
+        with caplog.at_level(logging.INFO):
+            assert run_bootstrap(template_mode=False) == 0
+
+        assert web_config.read_text(encoding="utf-8") == "- just\n- a list\n"
+        assert "web config examples documented" not in caplog.text
+
     def test_bootstrap_web_kind_composes_the_pinned_web_layout(self, tmp_path, monkeypatch):
-        """The web kind composes the pinned WEB layout; the api kind the pinned API layout — no playwright."""
+        """The web kind composes the pinned WEB layout; the api kind the pinned API layout — no playwright.
+
+        The playwright browser comes from the nested ``browser.name`` of the seeded minimum.
+        """
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
         _seed_bootstrap_target(tmp_path)

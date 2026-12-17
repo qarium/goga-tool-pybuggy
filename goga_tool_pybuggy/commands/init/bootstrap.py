@@ -158,14 +158,84 @@ def _scalar_text(value: object) -> str:
     return text if _BARE_TEXT.fullmatch(text) else "''"
 
 
-# The commented browser record of a fully absent browser group — the group with every nested key
-# at its library default.
-_BROWSER_BLOCK = "\n".join(
-    [
-        f"{WebConfigKeys.BROWSER.value}:",
-        *(f"  {key}: {_scalar_text(value)}" for key, value in _WEB_DEFAULTS[WebConfigKeys.BROWSER.value].items()),
-    ]
+# The polling subgroup key inside the agent group — the nested pair's container.
+_POLLING_GROUP = WebConfigKeys.AGENT_POLLING.value.partition(".")[2]
+
+# The agent scalar members the example walk covers, in ``WebConfigKeys`` declaration order — the
+# walk order is the record order. Every member's tail is its flat library field name (the default
+# source of its record); the polling subgroup and its pair are walked separately (the block
+# below), and the browser nested keys are deliberately absent — the browser walk covers them.
+_AGENT_RECORD_MEMBERS = tuple(
+    member
+    for member in WebConfigKeys
+    if member is not WebConfigKeys.AGENT_POLLING
+    and member.value.startswith(f"{WebConfigKeys.AGENT.value}.")
+    and member.value.count(".") == 1
 )
+
+# The polling subgroup's example record — the flat polling pair re-mapped into the subgroup shape
+# (``timeout``/``delay`` nested under the group key at their relative indent).
+_POLLING_RECORD = (
+    f"{_POLLING_GROUP}:\n"
+    f"  timeout: {_scalar_text(_WEB_DEFAULTS['polling_timeout'])}\n"
+    f"  delay: {_scalar_text(_WEB_DEFAULTS['polling_delay'])}"
+)
+
+
+def _round_trip_yaml() -> YAML:
+    """Return a fresh round-trip YAML instance — the shared web-document dump settings.
+
+    The documenter's probe dump and the bootstrap caller's load/dump both build their instance
+    here, so the measured comment columns and the compared dump texts can never drift apart.
+
+    Returns:
+        The configured instance — quote-preserving, line-wrapping disabled.
+    """
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 4096
+
+    return yaml
+
+
+def _round_trip_dump(yaml: YAML, document: CommentedMap) -> str:
+    """Return the round-trip dump of ``document`` as text.
+
+    Args:
+        yaml: The round-trip instance the caller loaded ``document`` with.
+        document: The round-trip document.
+
+    Returns:
+        The emitted text — the probe source and the write-back payload of the web documentation.
+    """
+    stream = StringIO()
+    yaml.dump(document, stream)
+
+    return stream.getvalue()
+
+
+def _flush_records(group: CommentedMap, key: str, records: list[str], column: int) -> None:
+    """Pin ``records`` as the before-comment block of ``key`` inside ``group``, draining the buffer.
+
+    The new tokens land at ``column`` — the group's own emitted indentation, measured by the
+    caller's probe — so an uncommented record line parses back inside the group; only the tokens
+    this call added are retargeted, a prior flush of the same key keeps its own column.
+
+    Args:
+        group: The round-trip mapping the records document (the ``agent`` / ``browser`` group).
+        key: The active key the records pin above.
+        records: The buffered record texts; emptied by the call.
+        column: The emitted column of the group's nested keys.
+    """
+    if not records:
+        return
+
+    known = len((group.ca.items.get(key) or [None, []])[1] or [])
+    group.yaml_set_comment_before_after_key(key, before="\n".join(records))
+    records.clear()
+
+    for token in group.ca.items[key][1][known:]:
+        token.start_mark.column = column
 
 
 def write_test_convention(path: Path) -> None:
@@ -207,24 +277,6 @@ def _example_record(member: PluginConfigKeys) -> str:
         return _LOADER_BLOCK
 
     return f"{member.value}: (skipped optional scalar)"
-
-
-def _web_example_record(member: WebConfigKeys) -> str:
-    """Return the commented example record text of one web config key — the key with its default.
-
-    The browser and site groups resolve to their full nested blocks; every other key to the
-    one-line ``key: default`` record the user uncomments to activate the default.
-
-    Args:
-        member: The web config key to document.
-
-    Returns:
-        The record text emitted as ``# ``-prefixed comment lines.
-    """
-    if member is WebConfigKeys.BROWSER:
-        return _BROWSER_BLOCK
-
-    return f"{member.value}: {_scalar_text(_WEB_DEFAULTS[member.value])}"
 
 
 def document_config_examples(config_path: Path) -> list[str]:
@@ -292,7 +344,7 @@ def _document_browser_defaults(yaml: YAML, data: CommentedMap, text: str) -> lis
     Args:
         yaml: The round-trip YAML instance the caller dumps with.
         data: The round-trip web config document.
-        text: The current file text — the marker detection source.
+        text: The probe dump text — the marker detection source.
 
     Returns:
         The record texts added; empty when the group is absent, empty, flow-style, or fully active.
@@ -314,80 +366,81 @@ def _document_browser_defaults(yaml: YAML, data: CommentedMap, text: str) -> lis
 
     # Probe-dump to measure the group's emitted indentation — the token column the new lines must
     # carry to sit inside the block (the default column 0 would land them at the top level).
-    probe = StringIO()
-    yaml.dump(data, probe)
-    block = re.search(rf"(?m)^{WebConfigKeys.BROWSER.value}:\n([ \t]+)\S", probe.getvalue())
+    block = re.search(rf"(?m)^{WebConfigKeys.BROWSER.value}:\n([ \t]+)\S", _round_trip_dump(yaml, data))
 
     if block is None:  # a flow-style or single-line group — nothing to pin into
         return []
 
-    anchor = list(browser)[-1]
-    known = len((browser.ca.items.get(anchor) or [None, []])[1] or [])
-    browser.yaml_set_comment_before_after_key(anchor, before="\n".join(records))
-
-    for token in browser.ca.items[anchor][1][known:]:
-        token.start_mark.column = len(block.group(1))
+    _flush_records(browser, list(browser)[-1], records, len(block.group(1)))
 
     return records
 
 
-def document_web_config_examples(config_path: Path) -> list[str]:
-    """Document the absent web config keys of ``web.yml`` as commented default records.
+def _document_agent_defaults(document: CommentedMap, text: str) -> None:
+    """Document the absent scalar keys of the agent group as commented default records.
 
-    Idempotent comment-only edit: top-level records are pinned in ``WebConfigKeys`` walk order
-    before the next active key (``browser`` is the terminal anchor), the absent nested keys of the
-    browser group above its last active nested key; every record carries its library default, and
-    active keys are never modified.
+    The walk covers the agent scalar members in ``WebConfigKeys`` declaration order: an absent
+    key accumulates its default record, the buffer flushing above the next active key of the
+    group; the remaining records (the tails and the polling block) flush above the group's last
+    active key — a before-comment pins above a key only, and a tail pinned below it would
+    uncomment to an indented orphan.
 
     Args:
-        config_path: Path to the web config file (``<cwd>/.goga/tools/pybuggy/web.yml``).
-
-    Returns:
-        The record texts added; empty when the file is absent, holds no mapping, or every
-        absent key is already documented.
-
-    Raises:
-        YAMLError: If the existing file contains invalid YAML.
+        document: The round-trip web config document.
+        text: The probe dump text — the marker detection and indentation source.
     """
-    if not config_path.exists():
-        return []
+    agent = document.get(WebConfigKeys.AGENT.value)
 
-    yaml = YAML()
-    yaml.preserve_quotes = True
-    yaml.width = 4096
+    if not isinstance(agent, CommentedMap) or not agent:
+        return  # an absent, empty, or non-mapping group is never documented, never created
 
-    data = yaml.load(config_path)
+    block = re.search(rf"(?m)^{WebConfigKeys.AGENT.value}:\n([ \t]+)\S", text)
 
-    if not isinstance(data, CommentedMap):
-        return []
+    if block is None:  # a flow-style or single-line group — nothing to pin into
+        return
 
-    text = config_path.read_text(encoding="utf-8")
+    column = len(block.group(1))
     pending: list[str] = []
-    documented: list[str] = []
 
-    for member in WebConfigKeys:
-        if member is WebConfigKeys.FILENAME:
-            continue
+    for member in _AGENT_RECORD_MEMBERS:
+        tail = member.value.partition(".")[2]
+        record = f"{tail}: {_scalar_text(_WEB_DEFAULTS[tail])}"
 
-        record = _web_example_record(member)
-        # The marker is the emitted comment line — carrying the ``# `` prefix keeps a sibling's
-        # record line (``model`` inside ``generation_model``'s) from matching.
-        marker = f"# {record.splitlines()[0]}"
-
-        if member.value in data:
-            if pending:
-                data.yaml_set_comment_before_after_key(member.value, before="\n".join(pending))
-                documented.extend(pending)
-                pending = []
-        elif marker not in text:
+        if tail in agent:
+            _flush_records(agent, tail, pending, column)
+        elif f"# {record}" not in text:
+            # The marker is the emitted comment line — the ``# `` prefix keeps a sibling's record
+            # line (``model`` inside ``generation_model``'s) from matching.
             pending.append(record)
 
-    documented.extend(_document_browser_defaults(yaml, data, text))
+    if _POLLING_GROUP not in agent and f"{_POLLING_GROUP}:" not in text:
+        pending.append(_POLLING_RECORD)
 
-    if documented:
-        yaml.dump(data, config_path)
+    _flush_records(agent, list(agent)[-1], pending, column)
 
-    return documented
+
+def document_web_config_examples(document: CommentedMap) -> CommentedMap:
+    """Document the absent nested web config keys as commented example records — a pure edit.
+
+    The agent walk covers the scalar members in ``WebConfigKeys`` declaration order — every
+    absent key gets its default record, the buffer flushing above the next active key of the
+    group and the tail records with the polling block above the group's last active key — and
+    the browser walk the absent nested keys of the browser group. Active entries, user comments,
+    and key order are never touched; the absent top-level ``base_url`` stays undocumented.
+
+    Args:
+        document: The round-trip web config document — the caller owns the load and the write-back.
+
+    Returns:
+        The same document with the commented example records added.
+    """
+    yaml = _round_trip_yaml()
+    text = _round_trip_dump(yaml, document)
+
+    _document_agent_defaults(document, text)
+    _document_browser_defaults(yaml, document, text)
+
+    return document
 
 
 def ensure_review_skip(config_path: Path) -> bool:

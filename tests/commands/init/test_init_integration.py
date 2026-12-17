@@ -283,12 +283,14 @@ class TestSessionSmokeWebKind:
         # never asks; the declined web confirm writes no pipelines entry.
         web_config_path = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         assert yaml.safe_load(web_config_path.read_text("utf-8")) == {
-            "provider": "openai",  # the unscripted choice default
-            "generation_model": "glm-5.3",
-            "classification_model": "glm-5.3",
-            "browser": {"name": "chromium", "headless": False},  # name defaulted, headless declined
             "strict": False,
-            "interactive": False,
+            "agent": {
+                "provider": "openai",  # the unscripted choice default
+                "generation_model": "glm-5.3",
+                "classification_model": "glm-5.3",
+                "interactive": False,
+            },
+            "browser": {"name": "chromium", "headless": False},  # name defaulted, headless declined
         }
         assert not (tmp_path / ".goga" / "tools" / "pybuggy" / "api.yml").exists()
 
