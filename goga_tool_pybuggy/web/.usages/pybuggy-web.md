@@ -13,9 +13,9 @@ the document present, the standard `goga_tool_pybuggy.plugins.install()` call (t
 pybuggy project) registers the web plugin and the `web` fixture; without it nothing web-related is
 registered and a test requesting `web` fails with pytest's standard "fixture 'web' not found".
 `pybuggy init` (test kind: web or both) writes the document — the surveyed minimum (LLM provider,
-generation/classification model, the tested-site base URL, browser, headless) as active keys, the
-remaining keys as commented examples inside the file. LLM API keys live only in env/`.env`; the
-document never contains keys.
+the LLM API endpoint, generation/classification model, the tested-site base URL, browser,
+headless) as active keys, the remaining keys as commented examples inside the file. LLM API keys
+live only in env/`.env`; the document never contains keys.
 
 ## Write a web test
 

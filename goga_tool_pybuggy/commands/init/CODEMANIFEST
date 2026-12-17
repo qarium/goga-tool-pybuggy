@@ -64,8 +64,8 @@ Annotations: |
   the kind, the base image, and the built-image name; every kind-dependent survey happens at the
   amendment moment, where the tool reads the kind from the answer view and branches: the api branch
   surveys the api options, the specs (first and additional), and the api autonomy confirms; the web branch
-  surveys the web minimum (LLM provider, generation/classification model, browser, headless) and the web
-  autonomy confirm. Both
+  surveys the web minimum (LLM provider, the LLM API endpoint, generation/classification model,
+  browser, headless) and the web autonomy confirm. Both
   tool config files — api.yml and web.yml — are buffered through the session contribution and written
   by the engine. The bootstrap closes kind-dependently on the written files — the kind signals: the
   api root's usage copy and the api usage registration apply only when api.yml was written; the web
