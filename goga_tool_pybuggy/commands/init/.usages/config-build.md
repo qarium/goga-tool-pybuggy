@@ -44,16 +44,18 @@ The api branch (kind `api` or `both`), asked by pybuggy at the amendment moment:
 
 The web branch (kind `web` or `both`), asked by pybuggy at the amendment moment:
 
-- `provider` — the LLM provider: a choice of `openai` or `anthropic` (default `openai`). The prompt states the
-  purpose: the provider's models write and classify the browser-test steps.
-- `generation_model` — **required**; re-asked when empty. The prompt states the job: this model writes the
-  browser-step code.
-- `classification_model` — **required**; re-asked when empty. The prompt states the job: this model classifies
-  captured steps.
-- `site_base_url` — the base URL of the tested site: an optional free-text **Jinja2 template** (the same engine
-  and context as the api `base_url`); an empty answer writes no `site` group — the bootstrap documents the key
-  as a commented example instead. A non-empty answer writes `site.base_url`, rendered by the web plugin once at
-  pytest configuration; the page objects of the web kind (`BasePage`) resolve their URLs against it.
+- `provider` — the LLM provider: a choice of `openai` or `anthropic` (default `openai`), written to
+  `agent.provider`. The prompt states the purpose: the provider's models write and classify the browser-test
+  steps.
+- `generation_model` — **required**; re-asked when empty; written to `agent.generation_model`. The prompt states
+  the job: this model writes the browser-step code.
+- `classification_model` — **required**; re-asked when empty; written to `agent.classification_model`. The prompt
+  states the job: this model classifies captured steps.
+- `site_base_url` — the tested site's address: an optional free-text **Jinja2 template** (the same engine and
+  context as the api `base_url`); the answer writes the top-level `base_url` of web.yml, rendered by the web
+  plugin once at pytest configuration, and the page objects of the web kind (`BasePage`) resolve their URLs
+  against it. An empty answer writes no top-level `base_url` — the key stays undocumented (the docs carry the
+  full new-layout example with it).
 - `browser_name` — the browser for web tests: a choice of the five names the runtime accepts
   (`chromium`, `firefox`, `webkit`, `chrome`, `msedge`); default `chromium`. An out-of-list name is rejected at
   the prompt — it would only fail later at test startup.
@@ -79,12 +81,13 @@ records in the file itself (uncomment and fill them when needed):
       #     - api
       #   modules: []
 
-The remaining web keys are never surveyed either — only the web minimum lands as active keys in `web.yml`, and the
-bootstrap documents every absent web key (models' prompts, attempts, polling, screenshots, probe timeout,
-`cache_root`, the site group when its answer was empty, the browser subkeys beyond name/headless) as commented
-default records: each record line carries its prettyplay library default, so uncommenting it activates exactly
-that default (the site and browser subkeys as nested records inside their groups, at the group's own
-indentation).
+The remaining web keys are never surveyed either — the nested keys the user skips are never surveyed; only the web
+minimum lands as active keys in `web.yml`, and the bootstrap documents every absent nested key (models' prompts,
+attempts, polling, screenshots, probe timeout, `agent.cache_root`, the browser subkeys beyond name/headless) as
+commented example records inside the `agent` group (the `agent.polling` block included) and the `browser` group:
+each record line carries its prettyplay library default, so uncommenting it activates exactly that default (the
+records at the group's own indentation). The absent top-level `base_url` is the one exception — it stays
+undocumented (the docs carry the full new-layout example with it).
 
 ## The contribution
 
@@ -96,10 +99,11 @@ contribution, and the engine commits it. Both tool config files are written by t
   (unanswered keys are dropped, never written empty; the bootstrap adds their commented examples afterwards), plus
   the `pipelines` axis entries — one record with `autonomous: true` per accepted confirm (`api.automate`,
   `api.patch`) — the section is absent when every confirm was declined;
-- the web tool config file `.goga/tools/pybuggy/web.yml` (kind web or both) — the surveyed minimum as active keys
-  (`provider`, `generation_model`, `classification_model`, `site.base_url` when answered non-empty,
-  `browser.name`, `browser.headless`) plus the `strict: false` / `interactive: false` defaults, plus — per an
-  accepted web confirm — the `pipelines` entry
+- the web tool config file `.goga/tools/pybuggy/web.yml` (kind web or both) — the surveyed minimum in the nested
+  layout, in the fixed key order — `strict`, the top-level `base_url` (when answered non-empty), `agent`
+  (`provider`, `generation_model`, `classification_model`, `interactive`), `browser` (`name`, `headless`),
+  `pipelines` last. `strict` and `interactive` are active written defaults (`false`), not surveyed answers; per an
+  accepted web confirm the `pipelines` entry rides last
   (`web.automate` with `autonomous: true`; absent when the confirm was declined; the web plugin drops the foreign
   section before its validation); the bootstrap adds the commented examples of the remaining
   keys afterwards;

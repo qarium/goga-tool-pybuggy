@@ -41,7 +41,7 @@ def test_duckduckgo_search(web):
   transient element is long gone and the polling can never observe it. The sentence is the unit of generation: wrapping
   the two in a group or a page-object method does not help — fold the check into the triggering sentence.
 - Addressing: with page objects (below) a page of the tested site opens through its activation
-  call — the URL is composed from the `site.base_url` directive of the web config (consumed by
+  call — the URL is composed from the top-level `base_url` of the web config (consumed by
   `BasePage`), never typed into a sentence. A standalone step can carry a full URL (the example
   above), and does so for an external page or a query-parameter address. There is no sandbox binding.
 - One action per step sentence; name the target and the action in plain language: the target is
@@ -54,7 +54,7 @@ keyword-only parameters:
 
 - `tries=N` — the total number of executions of the step's code, the first execution included.
   `None` (default) — the settle mode: on a pollable failure the same code re-executes after
-  `polling_delay` while time remains inside `polling_timeout` (web.yml). The settle window
+  `agent.polling.delay` while time remains inside `agent.polling.timeout` (web.yml). The settle window
   starts at the **first execution**, never at the first failure; the step's internal auto-waits
   count inside it, and the first execution may consume the whole window (no repetitions follow).
   Non-pollable failures (locator ambiguity, Python-level errors of the step code) never
@@ -86,7 +86,7 @@ take the other form.
 
 ## Tested-site pages (`BasePage`)
 
-When the suite addresses one site, set its base URL once — the `site.base_url` directive of the
+When the suite addresses one site, set its base URL once — the top-level `base_url` of the
 web config (a Jinja2 template rendered at pytest configuration) — and model pages as classes:
 a page object **inherits `BasePage`**, carries its address at construction (never in the
 class), and encapsulates the page's own logic as methods — the web counterpart of the api
@@ -140,7 +140,7 @@ def test_catalog_search(page_catalog):
   lives in the class**: it arrives as the required constructor argument, the per-page fixture
   binding it (`LoginPage(web, "/login")`); the class-level `path` declaration form is gone.
 - **The page performs its characteristic action on call** — `page_login()` opens the page (one
-  action step carrying the full URL, composed from `site.base_url`) and returns the page, the
+  action step carrying the full URL, composed from the top-level `base_url`) and returns the page, the
   pattern of the api kind's `Endpoint`; `with page_login() as page:` scopes the work on the
   opened page under a short local name — the exit closes nothing (the `web` fixture owns the
   runtime lifecycle) and never suppresses.
@@ -177,7 +177,7 @@ def test_catalog_search(page_catalog):
   instead of baking it into the sentences.
 - `page.url` joins the site base URL with the page path (slashes normalized); a path without a
   non-empty segment (`""` or `"/"`) yields the declared base URL **verbatim** — a trailing
-  slash in `site.base_url` is significant (servers may answer 404 to the slashed-off form);
+  slash in the top-level `base_url` is significant (servers may answer 404 to the slashed-off form);
   the activation
   call is an ordinary step of the cycle (generated once, cached, replayed, healed) — step,
   expect and group are reserved names, never redefined by a subclass.
@@ -192,7 +192,7 @@ def test_catalog_search(page_catalog):
   scenario methods added inside it survive); `__init__.py` markers are created only when missing
   and never overwritten — even with `-f`.
 - Only the tested site's own pages become page objects: an external page (an origin other than
-  the rendered `site.base_url`) and a query-parameter address open through an ordinary step
+  the rendered top-level `base_url`) and a query-parameter address open through an ordinary step
   sentence carrying the full URL — the steps run through any page fixture the test already
   holds.
 - **The entry-page pattern (auth)**: the site's login flow lives in the entry page object, never
@@ -204,11 +204,11 @@ def test_catalog_search(page_catalog):
   calls after the activation. `step` / `expect` / `group` stay reserved — a subclass never
   redefines them; anything else (raw Playwright pre-auth, dialog arming) goes through
   `run_on_page`.
-- Environment switch: change `site.base_url` — not the code — and run once without
+- Environment switch: change the top-level `base_url` — not the code — and run once without
   `--strict-mode`: the navigation sentences are composed from the directive at runtime, so their
   cache regenerates; literal URLs kept in sentences (external pages, URL expectations) are
   revised by hand.
-- A missing `site.base_url` fails loudly at first use (`url` or the activation call), never at
+- A missing top-level `base_url` fails loudly at first use (`url` or the activation call), never at
   construction.
 - The no-secrets rule covers everything a page method renders into a sentence — the base URL,
   the vars, the literals: real secrets (passwords, tokens, keys) never go into a step sentence —
@@ -393,7 +393,7 @@ def test_checkout(web):
     web.step("Open https://shop.example.com/checkout")
 ```
 
-- The text **appends** to `web.yml:generation_prompt` (newline-joined) for this test only — the
+- The text **appends** to `web.yml:agent.generation_prompt` (newline-joined) for this test only — the
   file stays the single project-wide source, the decorator carries only the extras; other
   tests are unaffected.
 - The marked test gets the web runtime even without an explicit `web` parameter (an automatic
@@ -461,7 +461,7 @@ tests/.cache/test_search/test_duckduckgo_search/    # the per-test cache — inl
 pages/.cache/login_page/fill_credentials/3f2a….py  # the page's shared cache — per method + __call__ for activation
 ```
 
-The cache root is the run's rootdir (or the explicit `cache_root` directive); the per-test
+The cache root is the run's rootdir (or the explicit `agent.cache_root` directive); the per-test
 address is the test module's path under it with a `.cache` segment above the module stem,
 class-aware: a test inside `class TestLogin` gets
 `tests/.cache/test_login/TestLogin/<test_name>`. A parametrized test gets a directory per

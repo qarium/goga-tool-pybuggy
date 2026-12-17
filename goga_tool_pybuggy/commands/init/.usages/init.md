@@ -48,10 +48,12 @@ amendment hook right after the engine survey:
 - the **web branch** (kind `web` or `both`) — the web minimum: the LLM provider (`openai`/`anthropic`, default
   `openai`; the prompt states that the provider's models write and classify the browser-test steps), the
   generation and classification models (required; each prompt states which job the model does), the tested-site
-  base URL (optional, a Jinja2 template; an empty answer leaves the key to the commented example record), the
-  browser name (a choice of `chromium`/`firefox`/`webkit`/`chrome`/`msedge`, default `chromium`), and headless
-  (default yes) — then the autonomy confirm `Run the web.automate pipeline unattended (autonomous mode)?`
-  (default no), the web minimum first and autonomy last, the same closing pattern as the api branch.
+  base URL (optional, a Jinja2 template; the answer writes the top-level `base_url` of web.yml — an empty answer
+  leaves the key absent and undocumented), the browser name (a choice of
+  `chromium`/`firefox`/`webkit`/`chrome`/`msedge`, default `chromium`), and headless (default yes) — the written
+  minimum is the nested layout (the `agent` group, the `browser` group, no `site` group) — then the autonomy
+  confirm `Run the web.automate pipeline unattended (autonomous mode)?` (default no), the web minimum first and
+  autonomy last, the same closing pattern as the api branch.
 
 The api and web question sets never cross; a `both` session asks both branches in order (api first, web after it).
 
@@ -108,7 +110,7 @@ After the session (bare and template modes only), the command delivers the files
 | `.goga/usages/cooks/pybuggy/<stem>.md` — the packaged api usages (`api.md`, `asserts.md`) and the web usage (`pybuggy-web.md`) | kind-gated: the api pair copies only when `api.yml` was written, `pybuggy-web.md` only when `web.yml` was written (a `both` session ships both); template: skip existing (INFO); bare: overwrite |
 | `.goga/usages/cooks/pybuggy/sandbox/<stem>.md` — the packaged sandbox capability usages (`sandbox-session.md`, `sandbox-file.md`, `data-operations.md`, `migration-set.md`) | always (kind-neutral); template: skip existing (INFO); bare: overwrite; pre-existing flat copies stay untouched |
 | commented example records for the absent members of `.goga/tools/pybuggy/api.yml` | added when the file exists (kind api or both), idempotent |
-| commented default records for the absent keys of `.goga/tools/pybuggy/web.yml` — each carrying its prettyplay library default (uncomment to activate the default), the absent browser subkeys nested inside the group | added when the file exists (kind web or both), idempotent |
+| commented default records for the absent keys of `.goga/tools/pybuggy/web.yml` in the nested layout — each carrying its prettyplay library default (uncomment to activate the default), agent records at the group's indentation, the `agent.polling` block inside `agent`, browser records as today, no `site` block | added when the file exists (kind web or both), idempotent |
 | `.goga/usages/conventions.md` — the `conventions` slot | skip-if-exists in both modes |
 | `build.review.skip: true` in `.goga/config.yml` | always enforced, idempotent |
 | the pybuggy install block in the project Dockerfile (the config `dockerfile` field, default `.goga/Dockerfile`) — `ENV NPM_CONFIG_PREFIX` + `ENV PATH` (the npm-global preamble), `COPY --chown=goga:goga  . /tmp/project`, `RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project`, `USER goga` | written when the file exists — appended when absent, replacing a previous release's root-wrapped block or single-line install in place; idempotent at the current block; the bulk `goga install` reads the project's own `tools:` pin, so the block carries no version |
