@@ -117,12 +117,13 @@ class TestBasePageUrl:
         assert BasePage(FakeWeb("https://cabinet.example.com/app/"), path).url == "https://cabinet.example.com/app/"
 
     def test_unset_base_url_fails_loudly_naming_the_directive(self):
-        """A missing `site.base_url` is the loud actionable failure naming web.yml."""
+        """A missing top-level `base_url` is the loud actionable failure naming web.yml."""
         with pytest.raises(PrettyplayError) as excinfo:
             _ = BasePage(FakeWeb(), "").url
 
-        assert "site.base_url" in str(excinfo.value)
+        assert "base_url" in str(excinfo.value)
         assert "web.yml" in str(excinfo.value)
+        assert "site.base_url" not in str(excinfo.value)
 
 
 class TestBasePageSubclassing:

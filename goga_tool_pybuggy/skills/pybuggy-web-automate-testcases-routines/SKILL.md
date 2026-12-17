@@ -38,7 +38,7 @@ You show each routine to the user and wait for approval; apply edits when needed
    (one action per sentence), checks as separate expect sentences. A routine that starts on a page with a page
    object (§2 — the `page_<name>` binding) includes it:
    ``Use `page-<name>` `` — the navigation sentence ("Open the `/login` page") materializes as activation of
-   `page_<name>()`; the runtime composes the URL from `site.base_url`.
+   `page_<name>()`; the runtime composes the URL from the top-level `base_url`.
 3. **Error behavior** → negative routines — only when error-REQs exist in §3 (negative coverage in UI tests is a
    rare case: if the subsection is empty or the user deliberately excluded it, do not design negative routines
    and do not invent them): error condition → expected page reaction (validation text / empty state / 404).

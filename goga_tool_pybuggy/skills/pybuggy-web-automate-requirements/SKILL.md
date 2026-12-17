@@ -1,6 +1,6 @@
 ---
 name: goga-tool-pybuggy-web-automate-requirements
-description: Requirements elicitation pipeline for browser UI testing of a topic — the orchestrator interviews the user (the site address comes from the config — the site.base_url template; only its render arguments are asked, and only when the template has variables; the target pages as paths relative to the base URL or full URLs), explores the live pages via playwright-cli, reconciles the claims with the observations, and stores the artifact at the path printed by `goga history path -f requirements.md`
+description: Requirements elicitation pipeline for browser UI testing of a topic — the orchestrator interviews the user (the site address comes from the config — the top-level base_url template; only its render arguments are asked, and only when the template has variables; the target pages as paths relative to the base URL or full URLs), explores the live pages via playwright-cli, reconciles the claims with the observations, and stores the artifact at the path printed by `goga history path -f requirements.md`
 ---
 
 # Pybuggy Web Topic Requirements
@@ -67,7 +67,7 @@ next.
   for each confirmed page — via `goga tool pybuggy page generate`, if not yet
   generated
 - WAIT: agreeing on the page-object names with the user
-- STOP if: `site.base_url` is not set; the `goga tool pybuggy page generate` CLI is unavailable;
+- STOP if: the top-level `base_url` is not set; the `goga tool pybuggy page generate` CLI is unavailable;
   the user does not approve the names after iterations
 
 ### Step 5. Report
@@ -110,13 +110,13 @@ An empty section = an incomplete sub-skill = STOP of the pipeline.
 - record the test-writing browser endpoint (Browser Endpoint: "from the config" / the user's address) at intake and
   carry it into the artifact — it determines the exploration attach and the `--browser-endpoint` suffix of test run
   commands
-- take base_url only from the config (`site.base_url` in web.yml — a value or a Jinja2 template, verbatim into the
+- take base_url only from the config (the top-level `base_url` in web.yml — a value or a Jinja2 template, verbatim into the
   artifact; base_url is not requested from the user) and, when necessary, clarify its render arguments for the run (
   env/CLI with the values of the topic environment) — they define the address of the topic environment and the argument
   prefix/suffix of every recorded test run command
 - address the topic's pages by paths relative to base_url (`/catalog`); address external pages by full URLs marked "
   external"; record the resulting URLs (after redirects) verbatim — an environment change is now a change of
-  `site.base_url`, not of page addressing
+  the top-level `base_url`, not of page addressing
 - bind every confirmed page of the topic to a page object:
     - pages stage: `goga tool pybuggy page generate <path> <name>` — fixture `page_<name>`, class `<Name>Page`, module
       `pages/**`

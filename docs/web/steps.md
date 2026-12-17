@@ -14,7 +14,8 @@ keyword-only parameters:
 
 - `tries=N` — the total number of executions of the step's code, the first execution
   included. `None` (default) — the **settle mode**: on a pollable failure the same code
-  re-executes after `polling_delay` while time remains inside `polling_timeout`
+  re-executes after `agent.polling.delay` while time remains inside
+  `agent.polling.timeout`
   ([web.yml](configuration.md#keys)). The settle window starts at the **first execution**,
   never at the first failure; the step's internal auto-waits count inside it, and the first
   execution may consume the whole window (no repetitions follow). Non-pollable failures

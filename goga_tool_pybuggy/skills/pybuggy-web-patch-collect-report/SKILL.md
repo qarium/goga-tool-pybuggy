@@ -125,8 +125,8 @@ Save to the path printed by `goga history path -f patch-plan.md`. Fill in every 
 
 **2. Run environment:**
 
-- **Web runtime:** [verbatim from web.yml: provider, generation_model]
-- **Base URL:** [`site.base_url` of web.yml verbatim: `<value/template>`; render arguments: not
+- **Web runtime:** [verbatim from web.yml: agent.provider, agent.generation_model]
+- **Base URL:** [the top-level `base_url` of web.yml verbatim: `<value/template>`; render arguments: not
   needed | env `<name=value>` (command prefix) | CLI `--<name>=<value>` (suffix; requires
   registering `pytest_addoption`); the patch environment address after rendering: `<full URL>`]
 - **Browser endpoint:** ["from the config" (`browser.endpoint: <value>`) | `<address>` from

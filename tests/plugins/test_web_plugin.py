@@ -4,7 +4,7 @@ import inspect
 import logging
 import os
 from pathlib import Path
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
 import goga_tool_pybuggy.plugins.web_plugin as web_plugin_module
@@ -12,7 +12,7 @@ import goga_tool_pybuggy.web.allure_hooks as allure_hooks_module
 import pytest
 from goga_tool_pybuggy.plugins import defaults
 from goga_tool_pybuggy.plugins.loaders import ModuleLoader
-from goga_tool_pybuggy.plugins.web_plugin import WebConfigKeys, WebPlugin, web_cache_path
+from goga_tool_pybuggy.plugins.web_plugin import WebPlugin, web_cache_path
 from goga_tool_pybuggy.web.allure_hooks import AllureStepHooks
 from goga_tool_pybuggy.web.logging_setup import EventLogFormatter
 from prettyplay import PrettyConfig
@@ -20,10 +20,61 @@ from pydantic import ValidationError
 from yaml import YAMLError
 
 VALID_DOCUMENT = {
-    "provider": "openai",
-    "generation_model": "g",
-    "classification_model": "c",
+    "agent": {"provider": "openai", "generation_model": "g", "classification_model": "c"},
     "browser": {"name": "chrome"},
+}
+
+# The full nested web.yml document — every group and every scalar the grouped layout carries
+# (the top-level strict and base_url, the agent group with its polling subgroup, the browser
+# group); the base_url is a template rendered against the environment at configphase.
+NESTED_DOCUMENT = {
+    "strict": False,
+    "base_url": "https://{{ SITE_HOST }}/app",
+    "agent": {
+        "provider": "openai",
+        "base_url": "https://llm.example",
+        "model": "m",
+        "generation_model": "g",
+        "classification_model": "c",
+        "generation_prompt": "gp",
+        "classification_prompt": "cp",
+        "interactive": False,
+        "generation_attempts": 3,
+        "healing_attempts": 2,
+        "llm_request_attempts": 3,
+        "request_max_tokens": 16384,
+        "send_screenshots": False,
+        "send_structure": True,
+        "generation_approve": True,
+        "probe_timeout": 0,
+        "cache_root": "",
+        "polling": {"timeout": 30.0, "delay": 0.5},
+    },
+    "browser": {"name": "chrome", "headless": False},
+}
+
+# A former-release flat web.yml — the hard-cut input: every directive sits at the top level,
+# so every one of them but browser is named by the unknown-top-level-keys error.
+OLD_FLAT_DOCUMENT = {
+    "provider": "openai",
+    "model": "m",
+    "site": {"base_url": "https://example.com"},
+    "browser": {"name": "chromium"},
+    "polling_timeout": 30.0,
+    "polling_delay": 0.5,
+}
+
+# The payload the init cell's builder returns for the canonical answers with an empty site
+# answer — the surveyed minimum in the grouped layout; the omitted keys fill from the library.
+SURVEYED_MINIMUM = {
+    "strict": False,
+    "agent": {
+        "provider": "anthropic",
+        "generation_model": "claude-3-7",
+        "classification_model": "claude-3-7",
+        "interactive": False,
+    },
+    "browser": {"name": "firefox", "headless": True},
 }
 
 
@@ -161,7 +212,7 @@ class _RecordingPrettyPlay:
         Args:
             exc_type: The type of the exception leaving the block, if any.
             exc_value: The exception leaving the block, if any.
-            traceback: The traceback of the exception leaving the block, if any.
+            traceback: The traceback of the exception leaving the block.
         """
         self.exited = True
 
@@ -269,50 +320,15 @@ class TestWebPluginContract:
         assert plugin.meta.config_file == ".goga/tools/pybuggy/web.yml"
 
     def test_web_plugin_declares_the_web_options(self):
-        """Twenty three options: the 22 config directives bound to their config keys, plus the endpoint.
+        """The three CLI carriers keep their bindings — the mode flags store-true, the endpoint stores.
 
-        Every directive option carries its own ``web.yml`` key as the ``plugin_config_key`` — the
-        standard pluginator loading resolves the value; the endpoint option stays CLI-only.
+        No document value routes through an option any more: the grouped layout's groups have no
+        flat pluginator key, the configure-time group read is the single document loading path.
         """
         plugin = WebPlugin(context={})
 
         options = {option._name: option for option in plugin.plugin_options}
 
-        assert sorted(options) == [
-            "base_url",
-            "browser",
-            "browser_endpoint",
-            "cache_root",
-            "classification_model",
-            "classification_prompt",
-            "generation_approve",
-            "generation_attempts",
-            "generation_model",
-            "generation_prompt",
-            "healing_attempts",
-            "interactive",
-            "llm_request_attempts",
-            "model",
-            "polling_delay",
-            "polling_timeout",
-            "probe_timeout",
-            "provider",
-            "request_max_tokens",
-            "send_screenshots",
-            "send_structure",
-            "site",
-            "strict",
-        ]
-
-        directives = {
-            member.value: options[member.value]._plugin_config_key
-            for member in WebConfigKeys
-            if member is not WebConfigKeys.FILENAME
-        }
-
-        assert directives == {
-            member.value: member.value for member in WebConfigKeys if member is not WebConfigKeys.FILENAME
-        }
         assert options["strict"].command_line.opt == "--strict-mode"
         assert options["strict"].command_line.kwargs["action"] == "store_true"
         assert options["interactive"].command_line.opt == "--interactive"
@@ -320,7 +336,19 @@ class TestWebPluginContract:
         assert options["browser_endpoint"].command_line.opt == "--browser-endpoint"
         assert options["browser_endpoint"].command_line.kwargs["action"] == "store"
         assert options["browser_endpoint"]._nullable is True
-        assert options["browser_endpoint"]._plugin_config_key is None
+
+    def test_web_plugin_declares_the_three_cli_carriers_only(self):
+        """The declared options are exactly the three CLI carriers — none carries a config key.
+
+        ``plugin_config_key`` resolves flat top-level keys only, so no document group key declares
+        an option: every document value flows through the configure-time group read.
+        """
+        plugin = WebPlugin(context={})
+
+        options = {option._name: option for option in plugin.plugin_options}
+
+        assert set(options) == {"strict", "interactive", "browser_endpoint"}
+        assert all(option._plugin_config_key is None for option in options.values())
 
     def test_web_plugin_carries_the_web_fixture(self):
         """A function-scope ``web`` fixture method exists on the plugin."""
@@ -405,7 +433,7 @@ class TestWebPluginDefaultDiscovery:
 
         document = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         document.parent.mkdir(parents=True)
-        document.write_text("provider: openai\nloader:\n  packages:\n    - helpers\n")
+        document.write_text("agent:\n  provider: openai\nloader:\n  packages:\n    - helpers\n")
 
         context: dict[str, object] = {}
         WebPlugin(context=context)
@@ -475,62 +503,8 @@ class TestWebCachePath:
         assert web_cache_path(native, Path("/proj")) == "tests/.cache/test_mod/test_foo[имя-и-отчество]"
 
 
-class TestWebPluginOptions:
-    """The standard option loading of the config directives — the values resolve before configure."""
-
-    def test_directive_options_resolve_from_the_document(self, monkeypatch: pytest.MonkeyPatch):
-        """Every directive option routes its ``web.yml`` key through the standard chain, uncast."""
-        plugin = WebPlugin(context={})
-        monkeypatch.setattr(
-            plugin,
-            "plugin_config",
-            {
-                "provider": "anthropic",
-                "generation_model": "glm-5.3",
-                "polling_delay": 1.5,
-                "generation_attempts": 5,
-                "cache_root": "/tmp/webcache",
-                "browser": {"name": "firefox", "headless": False},
-            },
-            raising=False,
-        )
-        plugin.init_pytest_config(_FakePytestConfig())
-
-        assert plugin.provider == "anthropic"
-        assert plugin.generation_model == "glm-5.3"
-        assert plugin.polling_delay == 1.5
-        assert plugin.generation_attempts == 5
-        assert plugin.cache_root == "/tmp/webcache"
-        assert plugin.browser == {"name": "firefox", "headless": False}
-
-    def test_unset_directive_options_resolve_the_library_defaults(self, monkeypatch: pytest.MonkeyPatch):
-        """An absent directive falls back to the library default — the model is the single source.
-
-        The directives whose empty option fallback would diverge carry a ``default_from``
-        computed from ``PrettyConfig.model_fields``; the rest fall back to the empty value that
-        equals the library default.
-        """
-        plugin = WebPlugin(context={})
-        monkeypatch.setattr(
-            plugin, "plugin_config", {"provider": "openai", "browser": {"name": "chromium"}}, raising=False
-        )
-        plugin.init_pytest_config(_FakePytestConfig())
-
-        assert plugin.provider == "openai"
-        assert plugin.model == ""
-        assert plugin.polling_timeout is None
-        assert plugin.polling_delay == PrettyConfig.model_fields["polling_delay"].get_default()
-        assert plugin.generation_attempts == PrettyConfig.model_fields["generation_attempts"].get_default()
-        assert plugin.healing_attempts == PrettyConfig.model_fields["healing_attempts"].get_default()
-        assert plugin.llm_request_attempts == PrettyConfig.model_fields["llm_request_attempts"].get_default()
-        assert plugin.request_max_tokens == PrettyConfig.model_fields["request_max_tokens"].get_default()
-        assert plugin.generation_approve is True
-        assert plugin.send_screenshots is False
-        assert plugin.browser == {"name": "chromium"}
-
-
 class TestWebPluginConfigure:
-    """Configphase behavior: CLI authority, validation, and the env scrub."""
+    """Configphase behavior: the group read, the hard cut, CLI authority, and the env scrub."""
 
     def test_configure_validates_document_and_scrubs_env(self, monkeypatch: pytest.MonkeyPatch):
         """``configure`` validates the document into the activation and scrubs the env layer."""
@@ -546,54 +520,112 @@ class TestWebPluginConfigure:
         assert "PRETTYPLAY_BROWSER_SPEED" not in os.environ
         assert os.environ["PYBUGGY_UNRELATED"] == "keep"
 
-    def test_configure_renders_site_base_url_template_against_env(self, monkeypatch: pytest.MonkeyPatch):
-        """The site base_url template renders once against the environment — the api pattern."""
+    def test_configure_maps_the_nested_document_into_the_activation(self, monkeypatch: pytest.MonkeyPatch):
+        """Every nested group lands in its flat validation slot; the site value is the rendered one."""
+        monkeypatch.setenv("SITE_HOST", "example.test")
+
+        plugin = _configured_plugin(monkeypatch, document=NESTED_DOCUMENT)
+
+        activation = plugin.activation
+        assert activation.site.base_url == "https://example.test/app"  # rendered — never the raw template
+        assert activation.provider == "openai"
+        assert activation.base_url == "https://llm.example"  # agent.base_url — the flat LLM endpoint slot
+        assert activation.model == "m"
+        assert activation.generation_model == "g"
+        assert activation.classification_model == "c"
+        assert activation.generation_prompt == "gp"
+        assert activation.classification_prompt == "cp"
+        assert activation.interactive is False
+        assert activation.generation_attempts == 3
+        assert activation.healing_attempts == 2
+        assert activation.llm_request_attempts == 3
+        assert activation.request_max_tokens == 16384
+        assert activation.send_screenshots is False
+        assert activation.send_structure is True
+        assert activation.generation_approve is True
+        assert activation.probe_timeout == 0
+        assert activation.cache_root == ""
+        assert activation.polling_timeout == 30.0  # agent.polling.timeout — the flat polling pair
+        assert activation.polling_delay == 0.5  # agent.polling.delay
+        assert activation.strict is False
+        assert activation.browser.name == "chrome"
+        assert activation.browser.headless is False
+
+    def test_configure_fills_library_defaults_from_surveyed_minimum(self, monkeypatch: pytest.MonkeyPatch):
+        """The surveyed minimum validates into the library model; the omitted keys fill from defaults."""
+        plugin = _configured_plugin(monkeypatch, document=SURVEYED_MINIMUM)
+
+        assert isinstance(plugin.activation, PrettyConfig)
+        assert plugin.activation.provider == "anthropic"
+        assert plugin.activation.model == ""
+        assert plugin.activation.polling_timeout is None
+        assert plugin.activation.polling_delay == 0.5
+        assert plugin.activation.site.base_url == ""
+        assert plugin.activation.browser.name == "firefox"
+        assert plugin.activation.browser.headless is True
+        assert plugin.activation.strict is False
+
+    def test_configure_renders_the_top_level_base_url_template_against_env(self, monkeypatch: pytest.MonkeyPatch):
+        """The top-level base_url template renders once against the environment — the api pattern."""
         monkeypatch.setenv("STAGE", "staging")
 
         plugin = _configured_plugin(
-            monkeypatch,
-            document={**VALID_DOCUMENT, "site": {"base_url": "https://{{ STAGE }}.example.com"}},
+            monkeypatch, document={**VALID_DOCUMENT, "base_url": "https://{{ STAGE }}.example.com"}
         )
 
         assert plugin.activation is not None
         assert plugin.activation.site.base_url == "https://staging.example.com"
+        assert plugin.activation.base_url == ""  # the flat LLM endpoint is never touched by the routing
 
-    def test_configure_site_base_url_template_reads_typed_cli_options(self, monkeypatch: pytest.MonkeyPatch):
+    def test_configure_top_level_base_url_reads_typed_cli_options(self, monkeypatch: pytest.MonkeyPatch):
         """A typed CLI option joins the rendering context; untyped ones never leak in."""
         monkeypatch.delenv("STAGE", raising=False)
 
         plugin = _configured_plugin(
             monkeypatch,
-            document={**VALID_DOCUMENT, "site": {"base_url": "https://{{ env }}.example.com"}},
+            document={**VALID_DOCUMENT, "base_url": "https://{{ env }}.example.com"},
             config=_FakePytestConfig(invocation_args=("--env", "dev"), cli_options={"env": "dev"}),
         )
 
         assert plugin.activation is not None
         assert plugin.activation.site.base_url == "https://dev.example.com"
 
-    def test_configure_site_base_url_plain_url_renders_to_itself(self, monkeypatch: pytest.MonkeyPatch):
-        """A placeholder-free site base_url stays verbatim through the render."""
-        plugin = _configured_plugin(
-            monkeypatch, document={**VALID_DOCUMENT, "site": {"base_url": "https://example.com"}}
-        )
+    def test_configure_top_level_base_url_plain_url_renders_to_itself(self, monkeypatch: pytest.MonkeyPatch):
+        """A placeholder-free top-level base_url stays verbatim through the render."""
+        plugin = _configured_plugin(monkeypatch, document={**VALID_DOCUMENT, "base_url": "https://example.com"})
 
         assert plugin.activation is not None
         assert plugin.activation.site.base_url == "https://example.com"
 
-    def test_configure_site_base_url_unknown_variable_fails_configphase(self, monkeypatch: pytest.MonkeyPatch):
-        """An unknown template variable raises at configphase — StrictUndefined, never a silent cut."""
+    def test_configure_base_url_unknown_variable_fails_configphase(self, monkeypatch: pytest.MonkeyPatch):
+        """An unknown template variable raises at configphase — the raw render error, no wrapping."""
         from jinja2 import UndefinedError
 
         with pytest.raises(UndefinedError):
             _configured_plugin(
-                monkeypatch,
-                document={**VALID_DOCUMENT, "site": {"base_url": "https://{{ missing }}.example.com"}},
+                monkeypatch, document={**VALID_DOCUMENT, "base_url": "https://{{ missing }}.example.com"}
             )
 
-    def test_configure_site_malformed_shape_rides_into_validation(self, monkeypatch: pytest.MonkeyPatch):
-        """A scalar site section skips the render and fails the clean validation error, not an AttributeError."""
-        with pytest.raises(ValueError, match="invalid web config document"):
-            _configured_plugin(monkeypatch, document={**VALID_DOCUMENT, "site": "https://example.com"})
+    def test_configure_base_url_non_string_rides_into_validation(self, monkeypatch: pytest.MonkeyPatch):
+        """A non-string top-level base_url skips the render and fails the site slot error, not a TypeError."""
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            _configured_plugin(monkeypatch, document={**VALID_DOCUMENT, "base_url": [1, 2]})
+
+        detail = str(excinfo.value.__cause__)
+
+        assert "site.base_url" in detail
+        assert "base_url" in detail  # the site slot path carries the flat field name as its tail
+
+    def test_configure_empty_top_level_base_url_keeps_the_agent_endpoint(self, monkeypatch: pytest.MonkeyPatch):
+        """An explicit empty top-level base_url validates as unset — the agent endpoint stays the LLM one."""
+        plugin = _configured_plugin(
+            monkeypatch,
+            document={"base_url": "", "agent": {"provider": "openai", "base_url": "https://llm.example"}},
+        )
+
+        assert plugin.activation is not None
+        assert plugin.activation.site.base_url == ""
+        assert plugin.activation.base_url == "https://llm.example"
 
     def test_configure_installs_the_event_log_formatter_unconditionally(self, monkeypatch: pytest.MonkeyPatch):
         """``configure`` lands the console formatter on the ``prettyplay`` logger — not allure-gated.
@@ -619,10 +651,24 @@ class TestWebPluginConfigure:
         assert any(name == "markers" and "pybuggy_generation_prompt" in line for name, line in config.lines)
         assert plugin.activation is not None
 
+    def test_configure_registers_marker_and_installs_formatter(self, monkeypatch: pytest.MonkeyPatch):
+        """One configure run registers the marker and installs the formatter — the two standing side effects."""
+        monkeypatch.setattr(allure_hooks_module, "allure", None)
+        logger = logging.getLogger("prettyplay")
+        logger.handlers.clear()
+        logger.setLevel(logging.WARNING)
+        config = _FakePytestConfig()
+
+        _configured_plugin(monkeypatch, config=config)
+
+        assert any(name == "markers" and "pybuggy_generation_prompt" in line for name, line in config.lines)
+        assert logger.level == logging.INFO
+        assert [type(handler.formatter) for handler in logger.handlers] == [EventLogFormatter]
+
     def test_configure_registers_the_marker_before_the_document_gates(self, monkeypatch: pytest.MonkeyPatch):
         """The registration precedes the gates — the marker line is recorded even in a failing run."""
         plugin = WebPlugin(context={})
-        monkeypatch.setattr(plugin, "plugin_config", {"provider": "nope"}, raising=False)
+        monkeypatch.setattr(plugin, "plugin_config", {"agent": {"provider": "nope"}}, raising=False)
         config = _FakePytestConfig()
         plugin.init_pytest_config(config)
 
@@ -631,39 +677,42 @@ class TestWebPluginConfigure:
 
         assert any(name == "markers" for name, _ in config.lines)
 
+    def test_configure_reads_typed_cli_flags_raw(self, monkeypatch: pytest.MonkeyPatch):
+        """Typed ``--strict-mode`` and ``--interactive`` force the modes on over denied document values."""
+        document = {
+            "strict": False,
+            "agent": {"provider": "openai", "interactive": False},
+            "browser": {"name": "chromium"},
+        }
+
+        plugin = _configured_plugin(
+            monkeypatch, document=document, config=_FakePytestConfig(strict_mode=True, interactive=True)
+        )
+
+        assert plugin.strict is True
+        assert plugin.interactive is True
+
     def test_configure_applies_cli_authority(self, monkeypatch: pytest.MonkeyPatch):
         """A typed ``--strict-mode`` flag beats an explicit ``strict: false`` in the document."""
-        flagged = _configured_plugin(
-            monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium"}, "strict": False},
-            config=_FakePytestConfig(strict_mode=True),
-        )
-        unflagged = _configured_plugin(
-            monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium"}, "strict": False},
-        )
+        document = {"agent": {"provider": "openai"}, "browser": {"name": "chromium"}, "strict": False}
+        flagged = _configured_plugin(monkeypatch, document=document, config=_FakePytestConfig(strict_mode=True))
+        unflagged = _configured_plugin(monkeypatch, document=document)
 
         assert flagged.strict is True
         assert unflagged.strict is False
 
     def test_configure_applies_cli_authority_interactive_flag(self, monkeypatch: pytest.MonkeyPatch):
-        """A typed ``--interactive`` flag beats an explicit ``interactive: false`` in the document."""
-        flagged = _configured_plugin(
-            monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium"}, "interactive": False},
-            config=_FakePytestConfig(interactive=True),
-        )
-        unflagged = _configured_plugin(
-            monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium"}, "interactive": False},
-        )
+        """A typed ``--interactive`` flag beats an explicit ``agent.interactive: false`` in the document."""
+        document = {"agent": {"provider": "openai", "interactive": False}, "browser": {"name": "chromium"}}
+        flagged = _configured_plugin(monkeypatch, document=document, config=_FakePytestConfig(interactive=True))
+        unflagged = _configured_plugin(monkeypatch, document=document)
 
         assert flagged.interactive is True
         assert unflagged.interactive is False
 
     def test_configure_applies_cli_authority_browser_endpoint(self, monkeypatch: pytest.MonkeyPatch):
         """A typed ``--browser-endpoint`` beats the document's ``browser.endpoint``; untyped keeps it."""
-        document = {"provider": "openai", "browser": {"name": "chromium", "endpoint": "wss://doc.example"}}
+        document = {"agent": {"provider": "openai"}, "browser": {"name": "chromium", "endpoint": "wss://doc.example"}}
         flagged = _configured_plugin(
             monkeypatch, document=document, config=_FakePytestConfig(browser_endpoint="ws://flag.example")
         )
@@ -674,10 +723,24 @@ class TestWebPluginConfigure:
         assert unflagged.activation is not None
         assert unflagged.activation.browser.endpoint == "wss://doc.example"
 
+    def test_configure_injects_typed_endpoint_into_browser_copy(self, monkeypatch: pytest.MonkeyPatch):
+        """The typed endpoint lands on the activation's browser; the read document gains no key."""
+        document = {"agent": {"provider": "openai"}, "browser": {"name": "chromium"}}
+
+        plugin = _configured_plugin(
+            monkeypatch, document=document, config=_FakePytestConfig(browser_endpoint="ws://127.0.0.1:9222")
+        )
+
+        assert plugin.activation is not None
+        assert plugin.activation.browser.endpoint == "ws://127.0.0.1:9222"
+        assert "endpoint" not in document["browser"]
+
     def test_configure_browser_endpoint_creates_the_missing_browser_section(self, monkeypatch: pytest.MonkeyPatch):
         """A typed flag on a document without the browser section validates the created section."""
         plugin = _configured_plugin(
-            monkeypatch, document={"provider": "openai"}, config=_FakePytestConfig(browser_endpoint="ws://flag.example")
+            monkeypatch,
+            document={"agent": {"provider": "openai"}},
+            config=_FakePytestConfig(browser_endpoint="ws://flag.example"),
         )
 
         assert plugin.activation is not None
@@ -688,18 +751,21 @@ class TestWebPluginConfigure:
         """A ``browser:`` null document with a typed flag validates the created section."""
         plugin = _configured_plugin(
             monkeypatch,
-            document={"provider": "openai", "browser": None},
+            document={"agent": {"provider": "openai"}, "browser": None},
             config=_FakePytestConfig(browser_endpoint="ws://flag.example"),
         )
 
         assert plugin.activation is not None
         assert plugin.activation.browser.endpoint == "ws://flag.example"
 
-    def test_configure_typed_empty_endpoint_forces_local_launch(self, monkeypatch: pytest.MonkeyPatch):
+    def test_configure_empty_typed_endpoint_forces_local_launch(self, monkeypatch: pytest.MonkeyPatch):
         """A typed empty flag applies verbatim — it clears the document endpoint (the local launch)."""
         plugin = _configured_plugin(
             monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium", "endpoint": "wss://doc.example"}},
+            document={
+                "agent": {"provider": "openai"},
+                "browser": {"name": "chromium", "endpoint": "wss://doc.example"},
+            },
             config=_FakePytestConfig(browser_endpoint=""),
         )
 
@@ -710,7 +776,10 @@ class TestWebPluginConfigure:
         """A typed non-URL endpoint fails the same document gate at configphase."""
         plugin = WebPlugin(context={})
         monkeypatch.setattr(
-            plugin, "plugin_config", {"provider": "openai", "browser": {"name": "chromium"}}, raising=False
+            plugin,
+            "plugin_config",
+            {"agent": {"provider": "openai"}, "browser": {"name": "chromium"}},
+            raising=False,
         )
         plugin.init_pytest_config(_FakePytestConfig(browser_endpoint="not-an-endpoint"))
 
@@ -722,7 +791,10 @@ class TestWebPluginConfigure:
 
     def test_configure_does_not_mutate_the_read_document(self, monkeypatch: pytest.MonkeyPatch):
         """The endpoint injection works on a copy — the document the reader supplied stays intact."""
-        document = {"provider": "openai", "browser": {"name": "chromium", "endpoint": "wss://doc.example"}}
+        document = {
+            "agent": {"provider": "openai"},
+            "browser": {"name": "chromium", "endpoint": "wss://doc.example"},
+        }
         plugin = _configured_plugin(
             monkeypatch, document=document, config=_FakePytestConfig(browser_endpoint="ws://flag.example")
         )
@@ -736,7 +808,7 @@ class TestWebPluginConfigure:
         """The foreign ``pipelines`` section (the web autonomy axis) is dropped from the copy —
         the document with it still validates; the read document keeps it."""
         document = {
-            "provider": "openai",
+            "agent": {"provider": "openai"},
             "browser": {"name": "chromium"},
             "pipelines": {"web.automate": {"autonomous": True}},
         }
@@ -749,15 +821,14 @@ class TestWebPluginConfigure:
     def test_configure_resolves_modes_from_the_validated_document(self, monkeypatch: pytest.MonkeyPatch):
         """String-typed mode values resolve through the validated model — never the raw parse.
 
-        The options route the raw document values without casting; the resolved options must
-        mirror the validated activation instead, so a document the model reads as false never
-        flips a mode on (an accidentally interactive run could hang CI).
+        The document routes its values uncast; the resolved modes must mirror the validated
+        activation instead, so a document the model reads as false never flips a mode on (an
+        accidentally interactive run could hang CI).
         """
         document = {
-            "provider": "openai",
-            "browser": {"name": "chromium"},
             "strict": "false",
-            "interactive": "no",
+            "agent": {"provider": "openai", "interactive": "no"},
+            "browser": {"name": "chromium"},
         }
         unflagged = _configured_plugin(monkeypatch, document=document)
         flagged = _configured_plugin(
@@ -772,10 +843,133 @@ class TestWebPluginConfigure:
         assert flagged.strict is True
         assert flagged.interactive is True
 
+    def test_configure_fails_configphase_on_flat_layout_document(self, monkeypatch: pytest.MonkeyPatch):
+        """THE hard cut: a former flat document fails naming web.yml and every offending key.
+
+        No dual read, no rescue — the flat directives are top-level unknowns now, and the error
+        carries the migration guidance (the LLM directives under agent, the site address to the
+        top-level base_url).
+        """
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", OLD_FLAT_DOCUMENT, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match="unknown top-level keys") as excinfo:
+            plugin.configure()
+
+        message = str(excinfo.value)
+
+        for fragment in ("web.yml", "provider", "site", "model", "polling_timeout", "polling_delay"):
+            assert fragment in message
+        # The offending keys ride in document order — the declaration order of the flat file.
+        assert "unknown top-level keys — provider, model, site, polling_timeout, polling_delay;" in message
+        assert "the grouped web.yml layout carries strict, base_url, agent, browser" in message
+        assert "the former flat layout is gone" in message
+        assert plugin.activation is None
+
+    def test_configure_fails_configphase_on_unknown_top_level_key(self, monkeypatch: pytest.MonkeyPatch):
+        """A single foreign top-level key fails the hard cut naming it — never the nested groups."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", {**NESTED_DOCUMENT, "extra": 1}, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match="unknown top-level keys") as excinfo:
+            plugin.configure()
+
+        message = str(excinfo.value)
+
+        assert "web.yml" in message
+        assert "extra" in message
+        assert "provider" not in message  # the nested groups are never named by the top-level gate
+        assert plugin.activation is None
+
+    @pytest.mark.parametrize(
+        ("document", "named"),
+        [
+            ({2: "x", "provider": "openai"}, "2"),
+            ({True: "x", "provider": "openai"}, "True"),
+        ],
+        ids=["numeric-key", "bool-key"],
+    )
+    def test_configure_fails_configphase_on_scalar_top_level_key(
+        self, monkeypatch: pytest.MonkeyPatch, document, named
+    ):
+        """A scalar YAML key (a number, a YAML 1.1 bool) is named by the hard cut, not crashed on.
+
+        The YAML reader parses ``2:``/``on:`` to a non-string key; the hard-cut message coerces it
+        to text, so the run fails with the clean configphase error instead of a TypeError.
+        """
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", document, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match="unknown top-level keys") as excinfo:
+            plugin.configure()
+
+        message = str(excinfo.value)
+
+        assert named in message
+        assert "provider" in message
+        assert plugin.activation is None
+
+    def test_configure_fails_configphase_on_unknown_agent_key(self, monkeypatch: pytest.MonkeyPatch):
+        """A mistyped agent key rides dotted into the validation — the library forbid rule names its path."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", {"agent": {"provider": "openai", "foo": 1}}, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            plugin.configure()
+
+        assert "agent.foo" in str(excinfo.value.__cause__)
+        assert plugin.activation is None
+
+    def test_configure_fails_configphase_on_unknown_polling_key(self, monkeypatch: pytest.MonkeyPatch):
+        """A mistyped polling key rides as ``agent.polling.<key>`` — the forbid rule names its path."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(
+            plugin,
+            "plugin_config",
+            {"agent": {"provider": "openai", "polling": {"timeout": None, "foo": 1}}},
+            raising=False,
+        )
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            plugin.configure()
+
+        assert "agent.polling.foo" in str(excinfo.value.__cause__)
+        assert plugin.activation is None
+
+    def test_configure_fails_configphase_on_scalar_agent_section(self, monkeypatch: pytest.MonkeyPatch):
+        """A scalar agent section rides whole — the library shape rule rejects it naming ``agent``."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", {"agent": "openai"}, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            plugin.configure()
+
+        assert "agent" in str(excinfo.value.__cause__)
+        assert "extra_forbidden" in str(excinfo.value.__cause__)
+        assert plugin.activation is None
+
+    def test_configure_fails_configphase_on_scalar_polling_section(self, monkeypatch: pytest.MonkeyPatch):
+        """A scalar polling section rides whole — the shape rule names its dotted path."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", {"agent": {"provider": "openai", "polling": 5}}, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            plugin.configure()
+
+        assert "agent.polling" in str(excinfo.value.__cause__)
+        assert plugin.activation is None
+
     def test_configure_fails_configphase_on_invalid_document(self, monkeypatch: pytest.MonkeyPatch):
         """A structurally invalid document fails the run naming the document; the detail chained."""
         plugin = WebPlugin(context={})
-        monkeypatch.setattr(plugin, "plugin_config", {"provider": "nope"}, raising=False)
+        monkeypatch.setattr(plugin, "plugin_config", {"agent": {"provider": "nope"}}, raising=False)
         plugin.init_pytest_config(_FakePytestConfig())
 
         with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
@@ -795,28 +989,19 @@ class TestWebPluginConfigure:
         assert isinstance(excinfo.value.__cause__, YAMLError)
         assert plugin.activation is None
 
-    def test_configure_fills_library_defaults_from_surveyed_minimum(self, monkeypatch: pytest.MonkeyPatch):
-        """The surveyed minimum validates into the library model; the omitted keys fill from defaults."""
-        plugin = _configured_plugin(
-            monkeypatch,
-            document={
-                "provider": "anthropic",
-                "generation_model": "glm-5.3",
-                "classification_model": "glm-5.3",
-                "browser": {"name": "chrome", "headless": False},
-            },
-        )
+    def test_configure_fails_configphase_on_empty_document(self, monkeypatch: pytest.MonkeyPatch):
+        """An empty document fails naming the document and the surveyed minimum it must carry."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(plugin, "plugin_config", {}, raising=False)
+        plugin.init_pytest_config(_FakePytestConfig())
 
-        assert isinstance(plugin.activation, PrettyConfig)
-        assert plugin.activation.provider == "anthropic"
-        assert plugin.activation.generation_model == "glm-5.3"
-        assert plugin.activation.browser.name == "chrome"
-        assert plugin.activation.browser.headless is False
-        assert plugin.activation.browser.screen == ""
-        assert plugin.activation.strict is False
-        assert plugin.activation.polling_timeout is None
-        assert plugin.activation.generation_attempts == 3
-        assert plugin.activation.generation_approve is True
+        with pytest.raises(ValueError, match=r"web\.yml: the document is empty") as excinfo:
+            plugin.configure()
+
+        message = str(excinfo.value)
+
+        assert "the agent group with provider and the browser group with name" in message
+        assert plugin.activation is None
 
     def test_configure_fails_configphase_on_non_mapping_document(self, monkeypatch: pytest.MonkeyPatch):
         """A document parsing to a non-mapping root fails naming the document."""
@@ -829,36 +1014,41 @@ class TestWebPluginConfigure:
 
         assert plugin.activation is None
 
-    def test_configure_fails_configphase_on_empty_document(self, monkeypatch: pytest.MonkeyPatch):
-        """An empty document fails naming the document."""
-        plugin = WebPlugin(context={})
-        monkeypatch.setattr(plugin, "plugin_config", {}, raising=False)
-        plugin.init_pytest_config(_FakePytestConfig())
-
-        with pytest.raises(ValueError, match=r"web\.yml: the document is empty"):
-            plugin.configure()
-
-        assert plugin.activation is None
-
-    def test_configure_fails_configphase_on_unknown_key(self, monkeypatch: pytest.MonkeyPatch):
-        """A mistyped key is an extra input — a validation error, never a silent no-op."""
-        plugin = WebPlugin(context={})
-        monkeypatch.setattr(
-            plugin, "plugin_config", {"provider": "openai", "browesr": {"name": "chromium"}}, raising=False
+    def test_configure_agent_polling_partial_applies_half(self, monkeypatch: pytest.MonkeyPatch):
+        """A partial polling subgroup maps its present key only — the absent one keeps the library default."""
+        plugin = _configured_plugin(
+            monkeypatch,
+            document={"agent": {"provider": "openai", "polling": {"timeout": 30}}, "browser": {"name": "chromium"}},
         )
-        plugin.init_pytest_config(_FakePytestConfig())
 
-        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
-            plugin.configure()
+        assert plugin.activation is not None
+        assert plugin.activation.polling_timeout == 30
+        assert plugin.activation.polling_delay == 0.5
 
-        assert "browesr" in str(excinfo.value.__cause__)
-        assert plugin.activation is None
+    def test_configure_absent_agent_group_keeps_library_defaults(self, monkeypatch: pytest.MonkeyPatch):
+        """A browser-only document validates — the omitted agent scalars fill from the library defaults."""
+        plugin = _configured_plugin(monkeypatch, document={"browser": {"name": "chromium"}})
+
+        assert plugin.activation is not None
+        assert plugin.activation.provider == "openai"
+
+    def test_configure_null_agent_and_browser_groups_with_typed_endpoint(self, monkeypatch: pytest.MonkeyPatch):
+        """Null groups are absent ones — the typed endpoint still creates the browser group."""
+        plugin = _configured_plugin(
+            monkeypatch,
+            document={"agent": None, "browser": None},
+            config=_FakePytestConfig(browser_endpoint="ws://flag.example"),
+        )
+
+        assert plugin.activation is not None
+        assert plugin.activation.browser.endpoint == "ws://flag.example"
+        assert plugin.activation.provider == "openai"  # the agent null rides as absent — the default applies
 
     def test_configure_fails_configphase_on_off_matrix_browser_name(self, monkeypatch: pytest.MonkeyPatch):
         """The library semantic validators run at activation — an off-matrix name fails at configphase."""
         plugin = WebPlugin(context={})
         monkeypatch.setattr(
-            plugin, "plugin_config", {"provider": "openai", "browser": {"name": "safari"}}, raising=False
+            plugin, "plugin_config", {"agent": {"provider": "openai"}, "browser": {"name": "safari"}}, raising=False
         )
         plugin.init_pytest_config(_FakePytestConfig())
 
@@ -872,7 +1062,10 @@ class TestWebPluginConfigure:
         """prettyplay 0.0.4: an http/https endpoint addresses a CDP browser of the chromium family."""
         plugin = _configured_plugin(
             monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium", "endpoint": "https://cdp.example"}},
+            document={
+                "agent": {"provider": "openai"},
+                "browser": {"name": "chromium", "endpoint": "https://cdp.example"},
+            },
         )
 
         assert plugin.activation is not None
@@ -884,7 +1077,7 @@ class TestWebPluginConfigure:
         monkeypatch.setattr(
             plugin,
             "plugin_config",
-            {"provider": "openai", "browser": {"name": "chromium", "endpoint": "not-an-endpoint"}},
+            {"agent": {"provider": "openai"}, "browser": {"name": "chromium", "endpoint": "not-an-endpoint"}},
             raising=False,
         )
         plugin.init_pytest_config(_FakePytestConfig())
@@ -898,7 +1091,9 @@ class TestWebPluginConfigure:
     def test_configure_fails_configphase_on_out_of_range_speed(self, monkeypatch: pytest.MonkeyPatch):
         """An out-of-range speed fails the library pace validator at activation."""
         plugin = WebPlugin(context={})
-        monkeypatch.setattr(plugin, "plugin_config", {"provider": "openai", "browser": {"speed": 200}}, raising=False)
+        monkeypatch.setattr(
+            plugin, "plugin_config", {"agent": {"provider": "openai"}, "browser": {"speed": 200}}, raising=False
+        )
         plugin.init_pytest_config(_FakePytestConfig())
 
         with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
@@ -907,16 +1102,66 @@ class TestWebPluginConfigure:
         assert "0-100" in str(excinfo.value.__cause__)
         assert plugin.activation is None
 
+    def test_configure_fails_configphase_on_scalar_browser_section(self, monkeypatch: pytest.MonkeyPatch):
+        """A scalar browser section rides whole into the validation — the library rejects it."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(
+            plugin, "plugin_config", {"agent": {"provider": "openai"}, "browser": "chromium"}, raising=False
+        )
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match=r"web\.yml: invalid web config document") as excinfo:
+            plugin.configure()
+
+        assert "browser" in str(excinfo.value.__cause__)
+        assert plugin.activation is None
+
+    def test_configure_scalar_browser_with_typed_endpoint_creates_the_group(self, monkeypatch: pytest.MonkeyPatch):
+        """A typed endpoint over a scalar browser creates the group — the invalid scalar never rides.
+
+        The injection step copies the document browser only when it is a mapping; a scalar is
+        replaced by a fresh group, so the run proceeds on the library browser defaults.
+        """
+        plugin = _configured_plugin(
+            monkeypatch,
+            document={"agent": {"provider": "openai"}, "browser": "chromium"},
+            config=_FakePytestConfig(browser_endpoint="ws://127.0.0.1:9222"),
+        )
+
+        assert plugin.activation is not None
+        assert plugin.activation.browser.endpoint == "ws://127.0.0.1:9222"
+        assert plugin.activation.browser.name == "chromium"  # the library default — the scalar is replaced
+
+    def test_configure_walks_the_abstract_mapping_interface(self, monkeypatch: pytest.MonkeyPatch):
+        """The document gate and the nested walk branch on the abstract ``Mapping`` — a non-dict
+        mapping (a ``MappingProxyType``) passes where a ``dict``-narrowed gate would reject it;
+        a null group never reaches the payload, the library default applies."""
+        plugin = WebPlugin(context={})
+        monkeypatch.setattr(
+            plugin,
+            "plugin_config",
+            MappingProxyType({"agent": None, "browser": {"name": "firefox"}}),
+            raising=False,
+        )
+        plugin.init_pytest_config(_FakePytestConfig())
+        plugin.configure()
+
+        assert plugin.activation is not None
+        assert plugin.activation.browser.name == "firefox"
+        assert plugin.activation.provider == "openai"
+
 
 class TestWebPluginConfigureRealDocument:
     """Configphase against the real on-disk document — the pluginator read seam."""
 
     def test_configure_reads_the_real_document_from_the_standard_path(self, web_config):
-        """A valid document at the fixed path configures the plugin through the real reader."""
+        """A valid nested document at the fixed path configures the plugin through the real reader."""
         web_config(
-            "provider: anthropic\n"
-            "generation_model: g\n"
-            "classification_model: c\n"
+            "strict: false\n"
+            "agent:\n"
+            "  provider: anthropic\n"
+            "  generation_model: g\n"
+            "  classification_model: c\n"
             "browser:\n"
             "  name: firefox\n"
             "  headless: false\n"
@@ -933,7 +1178,7 @@ class TestWebPluginConfigureRealDocument:
 
     def test_configure_fails_on_an_unparsable_real_document(self, web_config):
         """A malformed document on disk fails configphase with the parse cause chained."""
-        web_config("provider: [unclosed\n")
+        web_config("agent: [unclosed\n")
 
         plugin = WebPlugin(context={})
         plugin.init_pytest_config(_FakePytestConfig())
@@ -958,6 +1203,31 @@ class TestWebPluginConfigureRealDocument:
         with pytest.raises(ValueError, match="the document is empty"):
             plugin.configure()
 
+        assert plugin.activation is None
+
+    def test_configure_fails_the_real_document_on_the_hard_cut(self, web_config):
+        """An old flat document on disk fails configphase naming the flat top-level keys."""
+        web_config(
+            "provider: openai\n"
+            "generation_model: g\n"
+            "classification_model: c\n"
+            "browser:\n"
+            "  name: firefox\n"
+            "polling_timeout: 30\n"
+        )
+
+        plugin = WebPlugin(context={})
+        plugin.init_pytest_config(_FakePytestConfig())
+
+        with pytest.raises(ValueError, match="unknown top-level keys") as excinfo:
+            plugin.configure()
+
+        message = str(excinfo.value)
+
+        assert "provider" in message
+        assert "generation_model" in message
+        assert "classification_model" in message
+        assert "polling_timeout" in message
         assert plugin.activation is None
 
 
@@ -1006,7 +1276,7 @@ class TestWebPluginWebFixture:
         monkeypatch.setattr(allure_hooks_module, "allure", None)
         plugin = _configured_plugin(
             monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium"}},
+            document={"agent": {"provider": "openai"}, "browser": {"name": "chromium"}},
             config=_FakePytestConfig(browser_endpoint="ws://flag.example"),
         )
         made = _wire_recording_prettyplay(monkeypatch)
@@ -1033,10 +1303,11 @@ class TestWebPluginWebFixture:
         assert made[0].exited
 
     def test_web_fixture_honors_cache_root_key(self, monkeypatch: pytest.MonkeyPatch):
-        """A non-empty ``cache_root`` in the document passes through without the item override."""
+        """A non-empty ``agent.cache_root`` in the document passes through without the item override."""
         monkeypatch.setattr(allure_hooks_module, "allure", None)
         plugin = _configured_plugin(
-            monkeypatch, document={"provider": "openai", "browser": {"name": "chromium"}, "cache_root": "/tmp/webcache"}
+            monkeypatch,
+            document={"agent": {"provider": "openai", "cache_root": "/tmp/webcache"}, "browser": {"name": "chromium"}},
         )
         made = _wire_recording_prettyplay(monkeypatch)
         request = _request_for("/proj/tests/test_a.py", "test_a", "test_a")
@@ -1050,13 +1321,16 @@ class TestWebPluginWebFixture:
         """A string-typed ``strict: "false"`` document builds a non-strict runtime config.
 
         The raw parse never reaches the prettyplay config — the modes flow through the validated
-        activation and the CLI flags only, so the descriptor's bare ``bool()`` cast cannot turn a
-        denied mode on.
+        activation and the CLI flags only, so no bare cast can turn a denied mode on.
         """
         monkeypatch.setattr(allure_hooks_module, "allure", None)
         plugin = _configured_plugin(
             monkeypatch,
-            document={"provider": "openai", "browser": {"name": "chromium"}, "strict": "false", "interactive": "no"},
+            document={
+                "strict": "false",
+                "agent": {"provider": "openai", "interactive": "no"},
+                "browser": {"name": "chromium"},
+            },
         )
         made = _wire_recording_prettyplay(monkeypatch)
         request = _request_for("/proj/tests/test_a.py", "test_a", "test_a")
@@ -1123,7 +1397,9 @@ class TestWebPluginWebFixture:
     def test_web_fixture_collects_prompt_extras_in_written_order(self, monkeypatch: pytest.MonkeyPatch):
         """The marker texts apply in written order (top decorator first), joined by one newline."""
         monkeypatch.setattr(allure_hooks_module, "allure", None)
-        plugin = _configured_plugin(monkeypatch, document={"provider": "openai", "browser": {"name": "chromium"}})
+        plugin = _configured_plugin(
+            monkeypatch, document={"agent": {"provider": "openai"}, "browser": {"name": "chromium"}}
+        )
         made = _wire_recording_prettyplay(monkeypatch)
         markers = [
             pytest.mark.pybuggy_generation_prompt(text="bottom text").mark,
@@ -1144,8 +1420,7 @@ class TestWebPluginWebFixture:
         plugin = _configured_plugin(
             monkeypatch,
             document={
-                "provider": "openai",
-                "generation_prompt": "global instructions",
+                "agent": {"provider": "openai", "generation_prompt": "global instructions"},
                 "browser": {"name": "chromium"},
             },
         )
@@ -1164,7 +1439,9 @@ class TestWebPluginWebFixture:
     def test_web_fixture_without_markers_builds_the_unchanged_config(self, monkeypatch: pytest.MonkeyPatch):
         """No markers — the runtime config is exactly the activation, no cross-test leakage."""
         monkeypatch.setattr(allure_hooks_module, "allure", None)
-        plugin = _configured_plugin(monkeypatch, document={"provider": "openai", "browser": {"name": "chromium"}})
+        plugin = _configured_plugin(
+            monkeypatch, document={"agent": {"provider": "openai"}, "browser": {"name": "chromium"}}
+        )
         made = _wire_recording_prettyplay(monkeypatch)
         request = _request_for("/proj/tests/test_a.py", "test_a", "test_a")
 
@@ -1177,7 +1454,9 @@ class TestWebPluginWebFixture:
     def test_web_fixture_ignores_a_marker_without_the_text_kwarg(self, monkeypatch: pytest.MonkeyPatch):
         """A hand-written marker without ``text`` contributes nothing — never a setup crash."""
         monkeypatch.setattr(allure_hooks_module, "allure", None)
-        plugin = _configured_plugin(monkeypatch, document={"provider": "openai", "browser": {"name": "chromium"}})
+        plugin = _configured_plugin(
+            monkeypatch, document={"agent": {"provider": "openai"}, "browser": {"name": "chromium"}}
+        )
         made = _wire_recording_prettyplay(monkeypatch)
         markers = [
             pytest.mark.pybuggy_generation_prompt.mark,
@@ -1206,11 +1485,11 @@ class TestWebPluginDiscovery:
         )
 
     def _write_web_document(self, tmp_path: Path) -> None:
-        """Write a web document carrying the provider, the browser, and a ``loader:`` section."""
+        """Write a web document carrying the agent group, the browser, and a ``loader:`` section."""
         document = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         document.parent.mkdir(parents=True)
         document.write_text(
-            "provider: openai\nbrowser:\n  name: chromium\nloader:\n  packages:\n    - presets\n",
+            "agent:\n  provider: openai\nbrowser:\n  name: chromium\nloader:\n  packages:\n    - presets\n",
             encoding="utf-8",
         )
 
@@ -1242,7 +1521,7 @@ class TestWebPluginDiscovery:
 
         document = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         document.parent.mkdir(parents=True)
-        document.write_text("provider: openai\nbrowser:\n  name: chromium\n", encoding="utf-8")
+        document.write_text("agent:\n  provider: openai\nbrowser:\n  name: chromium\n", encoding="utf-8")
         monkeypatch.syspath_prepend(tmp_path)
         monkeypatch.chdir(tmp_path)
 
@@ -1254,7 +1533,7 @@ class TestWebPluginDiscovery:
 
     def test_loader_only_document_still_fails_the_empty_gate(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         """A document carrying only the foreign sections fails the empty gate — it must still
-        carry at least the provider and the browser name."""
+        carry at least the agent group with provider and the browser group with name."""
         document = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         document.parent.mkdir(parents=True)
         document.write_text("loader:\n  modules:\n    - {name: presets, required: false}\n", encoding="utf-8")

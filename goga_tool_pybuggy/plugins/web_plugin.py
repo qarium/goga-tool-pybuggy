@@ -1,10 +1,11 @@
 """WebPlugin entity: the pluginator activation of the web test kind — the ``web`` fixture.
 
-Owns the fixed ``web.yml`` key set (``WebConfigKeys``): the file name plus the 22 config keys
-mirroring the ``PrettyConfig`` field names 1:1 — every config key binds the ``plugin_config_key``
-of its directive option (the standard pluginator loading resolves the values), and the set is
-consumed data-driven by the init survey, the commented-example documentation, and the
-installation gate.
+Owns the fixed key set of the grouped ``web.yml`` layout (``WebConfigKeys``): the file name, the
+top-level members — ``strict``, ``base_url``, and the two groups ``agent`` and ``browser`` — and
+the nested agent members (their scalar tails mirroring the flat ``PrettyConfig`` field names 1:1,
+plus the ``agent.polling`` subgroup). The set is consumed data-driven by the init survey, the
+commented-example documentation, and the installation gate; the configure-time group read walks it
+to map the nested document onto the flat validation payload.
 """
 
 import logging
@@ -12,6 +13,7 @@ import os
 import re
 import typing as t
 import warnings
+from collections.abc import Mapping
 from enum import Enum
 from pathlib import Path
 
@@ -33,42 +35,77 @@ from .render import passed_cli_options, render_base_url
 logger = logging.getLogger(__name__)
 
 
-class WebConfigKeys(str, Enum):
-    """Fixed value set of the web config keys — the canonical key set of ``web.yml``.
+class WebConfigKeys(Enum):
+    """Fixed value set of the grouped web config keys — the canonical key set of ``web.yml``.
 
-    Members map to the lowercase ``web.yml`` key strings; ``FILENAME`` names the document file;
-    the plugins-cell ``defaults.WEB_CONFIG_FILE`` constant (``.goga/tools/pybuggy/`` plus the
-    file name) binds the ``@define.plugin`` config and gates the installation; every config
-    member binds the ``plugin_config_key`` of its directive option of the plugin. Member order is
-    contract order (the documenter walks it). Fixed set: do not add, remove, or rename members or
-    change their values — the init survey, the example documentation, the validation alignment,
-    and the installation gate depend on the exact key set.
+    Members map to the ``web.yml`` key strings of the grouped layout: ``FILENAME`` names the
+    document file; the top-level members double as the configure-time top-level allowlist; the
+    agent members carry their full dotted paths — the scalar tails mirror the flat
+    ``PrettyConfig`` field names 1:1, and ``agent.polling`` names the subgroup with its
+    ``timeout``/``delay`` pair. The plugins-cell ``defaults.WEB_CONFIG_FILE`` constant
+    (``.goga/tools/pybuggy/`` plus the file name) binds the ``@define.plugin`` config and gates
+    the installation. Member order is contract order (the documenter walks it). Fixed set: do not
+    add, remove, or rename members or change their values — the init survey, the example
+    documentation, the validation alignment, and the installation gate depend on the exact key
+    set.
     """
 
     FILENAME = "web.yml"
-    PROVIDER = "provider"
-    BASE_URL = "base_url"
-    MODEL = "model"
-    GENERATION_MODEL = "generation_model"
-    CLASSIFICATION_MODEL = "classification_model"
-    GENERATION_PROMPT = "generation_prompt"
-    CLASSIFICATION_PROMPT = "classification_prompt"
     STRICT = "strict"
-    INTERACTIVE = "interactive"
-    POLLING_TIMEOUT = "polling_timeout"
-    POLLING_DELAY = "polling_delay"
-    GENERATION_ATTEMPTS = "generation_attempts"
-    HEALING_ATTEMPTS = "healing_attempts"
-    LLM_REQUEST_ATTEMPTS = "llm_request_attempts"
-    REQUEST_MAX_TOKENS = "request_max_tokens"
-    SEND_SCREENSHOTS = "send_screenshots"
-    SEND_STRUCTURE = "send_structure"
-    GENERATION_APPROVE = "generation_approve"
-    PROBE_TIMEOUT = "probe_timeout"
-    CACHE_ROOT = "cache_root"
-    SITE = "site"
+    BASE_URL = "base_url"
+    AGENT = "agent"
     BROWSER = "browser"
+    AGENT_PROVIDER = "agent.provider"
+    AGENT_BASE_URL = "agent.base_url"
+    AGENT_MODEL = "agent.model"
+    AGENT_GENERATION_MODEL = "agent.generation_model"
+    AGENT_CLASSIFICATION_MODEL = "agent.classification_model"
+    AGENT_GENERATION_PROMPT = "agent.generation_prompt"
+    AGENT_CLASSIFICATION_PROMPT = "agent.classification_prompt"
+    AGENT_INTERACTIVE = "agent.interactive"
+    AGENT_GENERATION_ATTEMPTS = "agent.generation_attempts"
+    AGENT_HEALING_ATTEMPTS = "agent.healing_attempts"
+    AGENT_LLM_REQUEST_ATTEMPTS = "agent.llm_request_attempts"
+    AGENT_REQUEST_MAX_TOKENS = "agent.request_max_tokens"
+    AGENT_SEND_SCREENSHOTS = "agent.send_screenshots"
+    AGENT_SEND_STRUCTURE = "agent.send_structure"
+    AGENT_GENERATION_APPROVE = "agent.generation_approve"
+    AGENT_PROBE_TIMEOUT = "agent.probe_timeout"
+    AGENT_CACHE_ROOT = "agent.cache_root"
+    AGENT_POLLING = "agent.polling"
+    AGENT_POLLING_TIMEOUT = "agent.polling.timeout"
+    AGENT_POLLING_DELAY = "agent.polling.delay"
 
+
+# The top-level allowlist of the grouped document — the hard cut judges every top-level key
+# against exactly this tuple; its order pins the layout listing of the migration error.
+_TOP_LEVEL_KEYS: t.Final[tuple[str, ...]] = (
+    WebConfigKeys.STRICT.value,
+    WebConfigKeys.BASE_URL.value,
+    WebConfigKeys.AGENT.value,
+    WebConfigKeys.BROWSER.value,
+)
+
+# The polling subgroup key inside the agent group.
+_POLLING_GROUP: t.Final[str] = WebConfigKeys.AGENT_POLLING.value.partition(".")[2]
+
+# The agent group's scalar tails that map 1:1 onto the flat validation fields — every other agent
+# key rides along under its dotted path (the forbid rule names it). The polling subgroup is a
+# group marker, not a scalar; its two members map onto the flat polling pair by their full paths.
+_AGENT_SCALAR_TAILS: t.Final[frozenset[str]] = frozenset(
+    member.value.partition(".")[2]
+    for member in WebConfigKeys
+    if member.value.startswith(f"{WebConfigKeys.AGENT.value}.")
+    and member is not WebConfigKeys.AGENT_POLLING
+    and "." not in member.value.partition(".")[2]
+)
+
+# The polling subgroup's flat pair — the subgroup's ``timeout``/``delay`` onto the flat
+# ``polling_timeout``/``polling_delay`` validation fields.
+_POLLING_FLAT_KEYS: t.Final[dict[str, str]] = {
+    WebConfigKeys.AGENT_POLLING_TIMEOUT.value.rpartition(".")[2]: "polling_timeout",
+    WebConfigKeys.AGENT_POLLING_DELAY.value.rpartition(".")[2]: "polling_delay",
+}
 
 # Prefix of the library's env layer — every matching variable is scrubbed at configphase.
 _PRETTYPLAY_ENV_PREFIX: t.Final[str] = "PRETTYPLAY_"
@@ -137,7 +174,7 @@ def web_cache_path(item: pytest.Item, root: Path) -> str:
     Args:
         item: The pytest item of the requesting test.
         root: The cache root the path is relative to — the rootdir or the explicit
-            ``cache_root`` directive of ``web.yml``; the test module's own directory
+            ``agent.cache_root`` key of ``web.yml``; the test module's own directory
             in the legacy fallback of a module outside the root.
 
     Returns:
@@ -167,26 +204,142 @@ def web_cache_path(item: pytest.Item, root: Path) -> str:
     return "/".join(segments)
 
 
+def _agent_group_payload(agent: Mapping) -> dict[str, t.Any]:
+    """Map the agent group onto its flat validation payload entries.
+
+    The scalar keys map by their tails (the flat ``PrettyConfig`` field names, riding uncast —
+    the library model stays the single caster); the polling subgroup maps its ``timeout``/
+    ``delay`` pair onto the flat polling fields; every other key rides along under its dotted
+    document path — the library forbid rule names it.
+
+    Args:
+        agent: The parsed ``agent`` group of the document.
+
+    Returns:
+        The payload entries of the group — flat field names and dotted ride-along paths.
+    """
+    payload: dict[str, t.Any] = {}
+
+    polling = agent.get(_POLLING_GROUP)
+
+    if isinstance(polling, Mapping):
+        for key, value in polling.items():
+            payload[_POLLING_FLAT_KEYS.get(key, f"{WebConfigKeys.AGENT_POLLING.value}.{key}")] = value
+    elif polling is not None:
+        payload[WebConfigKeys.AGENT_POLLING.value] = polling
+
+    for key, value in agent.items():
+        if key == _POLLING_GROUP:
+            continue
+
+        payload[key if key in _AGENT_SCALAR_TAILS else f"{WebConfigKeys.AGENT.value}.{key}"] = value
+
+    return payload
+
+
+def _site_payload(document: Mapping, config: t.Any) -> dict[str, t.Any] | None:
+    """Map the top-level ``base_url`` onto the site payload entry — the rendered template.
+
+    A string template renders once at configphase against the full environment plus the passed
+    CLI options (the api ``base_url`` pattern): a plain URL renders to itself, an unknown
+    variable raises, and the rendered value reaches the validation (the library http/https gate
+    judges the rendered URL). A non-string value skips the render and rides raw — the validation
+    rejects it with its clean error; an explicit empty string rides too — it validates as unset,
+    so the site stays addressless while the agent endpoint keeps the LLM one. An absent key maps
+    nothing.
+
+    Args:
+        document: The parsed grouped document.
+        config: The pytest config the passed CLI options are read from.
+
+    Returns:
+        The site payload entry — ``{"base_url": …}``; ``None`` when the document carries no
+        ``base_url`` key.
+    """
+    base = document.get(WebConfigKeys.BASE_URL.value)
+
+    if isinstance(base, str) and base:
+        context: dict[str, t.Any] = dict(os.environ)
+        context.update(passed_cli_options(config))
+        rendered = render_base_url(base, context)
+        logger.debug("rendered top-level base_url", extra={"base_url": rendered})
+
+        return {"base_url": rendered}
+
+    if WebConfigKeys.BASE_URL.value in document:
+        return {"base_url": base}
+
+    return None
+
+
+def _compose_payload(document: Mapping, endpoint_flag: str | None, config: t.Any) -> dict[str, t.Any]:
+    """Compose the flat validation payload from the grouped document — the group read.
+
+    Args:
+        document: The parsed grouped document (the foreign sections already dropped).
+        endpoint_flag: The typed ``--browser-endpoint`` value; ``None`` when the flag is not
+            typed — a typed value (the empty string included) lands on a copy of the browser
+            group, so the injected value passes the same gate and the read document stays
+            intact.
+        config: The pytest config the ``base_url`` rendering context is built from.
+
+    Returns:
+        The flat payload for ``PrettyConfig.model_validate`` — the mapped agent fields, the
+        browser group riding whole, the rendered site entry, the strict mode when the document
+        carries it, and the mistyped keys riding along under their dotted paths.
+    """
+    payload: dict[str, t.Any] = {}
+
+    agent = document.get(WebConfigKeys.AGENT.value)
+
+    if isinstance(agent, Mapping):
+        payload.update(_agent_group_payload(agent))
+    elif agent is not None:
+        payload[WebConfigKeys.AGENT.value] = agent
+
+    browser = document.get(WebConfigKeys.BROWSER.value)
+
+    if browser is not None:
+        payload[WebConfigKeys.BROWSER.value] = browser
+
+    if endpoint_flag is not None:
+        group = payload.get(WebConfigKeys.BROWSER.value)
+        browser_group = dict(group) if isinstance(group, Mapping) else {}
+        browser_group["endpoint"] = endpoint_flag
+        payload[WebConfigKeys.BROWSER.value] = browser_group
+
+    site = _site_payload(document, config)
+
+    if site is not None:
+        payload["site"] = site
+
+    # The strict mode rides only when the document carries it — an absent key must not map a
+    # null onto the payload; the library default fills an absent one.
+    if WebConfigKeys.STRICT.value in document:
+        payload[WebConfigKeys.STRICT.value] = document[WebConfigKeys.STRICT.value]
+
+    return payload
+
+
 @define.plugin("pybuggy-web", config=defaults.WEB_CONFIG_FILE)
 class WebPlugin:
     """Pluginator plugin exposing the ``web`` fixture of the web test kind.
 
-    Every ``web.yml`` directive loads through its own plugin option — the standard pluginator
-    chain (the document key, then the CLI layer of the three flags, then ``default_from``)
-    resolves each value. The directive options route their values without casting
-    (``strict=False``): the library ``PrettyConfig`` stays the single caster and validator — the
-    bare descriptor cast would flip a string-typed ``"false"`` boolean to true, coerce shapes the
-    model must reject, and miss the library defaults of the numeric directives. The directives
-    whose empty option fallback would diverge from the library default carry a ``default_from``
-    computed from the model — the model is the single default source.
+    The grouped document loads through a configure-time group read — no directive option routes a
+    document value any more (``plugin_config_key`` resolves flat top-level keys only, and the
+    grouped layout's values live in nested groups); exactly three CLI carriers remain declared as
+    options: the mode flags ``--strict-mode`` / ``--interactive`` and the typed
+    ``--browser-endpoint``.
 
-    ``configure()`` performs only what the standard loading cannot: the document gates (the parse
-    guard, the mapping and the empty rejection), the CLI authority of the mode flags (the chain
-    resolves the document before the CLI; a typed flag forces its mode on), the typed
-    ``--browser-endpoint`` injection into the browser group (a nested document path no flat
-    option key addresses), and the validation of the composed option values into the activation —
-    the single gate carrying the library validators, with the unknown document keys riding along
-    to its forbid rule; an invalid configuration fails the run at configphase, before any
+    ``configure()`` reads the parsed document and maps it onto the flat validation payload: the
+    agent scalars by their tails (the flat field names — the values ride uncast, the library
+    ``PrettyConfig`` stays the single caster and validator), the polling subgroup onto the flat
+    polling pair, the browser group riding whole; a key that maps nowhere rides along under its
+    dotted document path — the library forbid rule names it. The top-level walk is a hard cut: an
+    unknown top-level key (every directive of the former flat layout among them) fails the run at
+    configphase naming the offending keys and the migration guidance — no dual read, no rescue.
+    The composed payload validates into the library model — the single gate carrying the library
+    validators and defaults; an invalid configuration fails the run at configphase, before any
     collection or browser. The foreign ``pipelines`` section — the web autonomy axis, read by the
     tool's own resolver, never by the plugin — never rides along, and neither does the
     ``loader:`` section: the external fixture packages/modules a project wires in feed the shared
@@ -196,104 +349,29 @@ class WebPlugin:
 
     Attributes:
         plugin_config: Anchor declaration; ``BasePlugin`` supplies the parsed document dict.
-        provider: The LLM provider directive — ``{openai, anthropic}``; default ``openai``.
-        base_url: The custom LLM API endpoint directive; default ``""``.
-        model: The shared LLM model directive; default ``""``.
-        generation_model: The generation model override directive; default ``""``.
-        classification_model: The classification model override directive; default ``""``.
-        generation_prompt: The extra generation instructions directive; default ``""``.
-        classification_prompt: The extra classification instructions directive; default ``""``.
-        strict: The replay-only mode directive — zero LLM calls, a cache miss fails — plus the
+        strict: The replay-only mode — the validated ``strict`` of the document plus the
             ``--strict-mode`` flag authority.
-        interactive: The interactive step healing directive plus the ``--interactive`` flag
-            authority.
-        polling_timeout: The settle-window directive; nullable — ``None`` keeps polling off.
-        polling_delay: The settle-pause directive; default ``0.5``.
-        generation_attempts: The generation attempt budget directive; default ``3``.
-        healing_attempts: The healing attempt budget directive; default ``2``.
-        llm_request_attempts: The LLM request attempt budget directive; default ``3``.
-        request_max_tokens: The anthropic completion cap directive; default ``16384``.
-        send_screenshots: The screenshot attachment directive; default ``False``.
-        send_structure: The structural element registry attachment directive; default ``True``.
-        generation_approve: The compliance gate directive; default ``True``.
-        probe_timeout: The probe bound directive; default ``0``.
-        cache_root: The step-cache root directive; default ``""``.
-        site: The nested site group directive — the raw section mapping carrying the tested
-            site's ``base_url`` Jinja2 template; default ``{}`` (unset); rendered in
-            ``configure()`` — the api ``base_url`` pattern.
-        browser: The nested browser group directive — the raw section mapping; default ``{}``.
-        browser_endpoint: The typed ``--browser-endpoint`` CLI value — a remote Playwright endpoint
-            overriding the ``browser.endpoint`` directive at the configure-time injection;
-            ``None`` when the flag is not typed.
+        interactive: The interactive step healing mode — the validated ``agent.interactive``
+            of the document plus the ``--interactive`` flag authority.
+        browser_endpoint: The typed ``--browser-endpoint`` CLI value — a remote Playwright
+            endpoint overriding the ``browser.endpoint`` key of the document at the
+            configure-time injection; ``None`` when the flag is not typed.
         activation: The validated web config — the library ``PrettyConfig``; set by ``configure``,
             ``None`` before it.
     """
 
     plugin_config: dict
 
-    provider = define.option(
-        str, plugin_config_key=WebConfigKeys.PROVIDER, default_from="_default_provider", strict=False
-    )
-    base_url = define.option(str, plugin_config_key=WebConfigKeys.BASE_URL, strict=False)
-    model = define.option(str, plugin_config_key=WebConfigKeys.MODEL, strict=False)
-    generation_model = define.option(str, plugin_config_key=WebConfigKeys.GENERATION_MODEL, strict=False)
-    classification_model = define.option(str, plugin_config_key=WebConfigKeys.CLASSIFICATION_MODEL, strict=False)
-    generation_prompt = define.option(str, plugin_config_key=WebConfigKeys.GENERATION_PROMPT, strict=False)
-    classification_prompt = define.option(str, plugin_config_key=WebConfigKeys.CLASSIFICATION_PROMPT, strict=False)
     strict = define.option(
         bool,
-        plugin_config_key=WebConfigKeys.STRICT,
         command_line=CommandLine("--strict-mode", action="store_true", help="Strict mode for using cache only"),
         strict=False,
     )
     interactive = define.option(
         bool,
-        plugin_config_key=WebConfigKeys.INTERACTIVE,
         command_line=CommandLine("--interactive", action="store_true", help="Interactive step healing mode"),
         strict=False,
     )
-    polling_timeout = define.option(float, plugin_config_key=WebConfigKeys.POLLING_TIMEOUT, nullable=True, strict=False)
-    polling_delay = define.option(
-        float, plugin_config_key=WebConfigKeys.POLLING_DELAY, default_from="_default_polling_delay", strict=False
-    )
-    generation_attempts = define.option(
-        int,
-        plugin_config_key=WebConfigKeys.GENERATION_ATTEMPTS,
-        default_from="_default_generation_attempts",
-        strict=False,
-    )
-    healing_attempts = define.option(
-        int, plugin_config_key=WebConfigKeys.HEALING_ATTEMPTS, default_from="_default_healing_attempts", strict=False
-    )
-    llm_request_attempts = define.option(
-        int,
-        plugin_config_key=WebConfigKeys.LLM_REQUEST_ATTEMPTS,
-        default_from="_default_llm_request_attempts",
-        strict=False,
-    )
-    request_max_tokens = define.option(
-        int,
-        plugin_config_key=WebConfigKeys.REQUEST_MAX_TOKENS,
-        default_from="_default_request_max_tokens",
-        strict=False,
-    )
-    send_screenshots = define.option(bool, plugin_config_key=WebConfigKeys.SEND_SCREENSHOTS, strict=False)
-    send_structure = define.option(
-        bool,
-        plugin_config_key=WebConfigKeys.SEND_STRUCTURE,
-        default_from="_default_send_structure",
-        strict=False,
-    )
-    generation_approve = define.option(
-        bool,
-        plugin_config_key=WebConfigKeys.GENERATION_APPROVE,
-        default_from="_default_generation_approve",
-        strict=False,
-    )
-    probe_timeout = define.option(float, plugin_config_key=WebConfigKeys.PROBE_TIMEOUT, strict=False)
-    cache_root = define.option(str, plugin_config_key=WebConfigKeys.CACHE_ROOT, strict=False)
-    site = define.option(dict, plugin_config_key=WebConfigKeys.SITE, strict=False)
-    browser = define.option(dict, plugin_config_key=WebConfigKeys.BROWSER, strict=False)
     browser_endpoint = define.option(
         str,
         nullable=True,
@@ -301,17 +379,6 @@ class WebPlugin:
             "--browser-endpoint", action="store", help="Remote Playwright endpoint; overrides web.yml browser.endpoint"
         ),
     )
-
-    # Library defaults of the directives whose empty option fallback would diverge — computed from
-    # the model, the single default source; an unset directive resolves to the library default.
-    _default_provider: t.Final = PrettyConfig.model_fields[WebConfigKeys.PROVIDER].get_default()
-    _default_polling_delay: t.Final = PrettyConfig.model_fields[WebConfigKeys.POLLING_DELAY].get_default()
-    _default_generation_attempts: t.Final = PrettyConfig.model_fields[WebConfigKeys.GENERATION_ATTEMPTS].get_default()
-    _default_healing_attempts: t.Final = PrettyConfig.model_fields[WebConfigKeys.HEALING_ATTEMPTS].get_default()
-    _default_llm_request_attempts: t.Final = PrettyConfig.model_fields[WebConfigKeys.LLM_REQUEST_ATTEMPTS].get_default()
-    _default_request_max_tokens: t.Final = PrettyConfig.model_fields[WebConfigKeys.REQUEST_MAX_TOKENS].get_default()
-    _default_send_structure: t.Final = PrettyConfig.model_fields[WebConfigKeys.SEND_STRUCTURE].get_default()
-    _default_generation_approve: t.Final = PrettyConfig.model_fields[WebConfigKeys.GENERATION_APPROVE].get_default()
 
     def __init__(self, *, context: dict, loaders: list[BaseLoader] | None = None) -> None:
         """Initialize the plugin and synchronously register the configured fixture plugins.
@@ -341,30 +408,26 @@ class WebPlugin:
         )
 
     def configure(self) -> None:
-        """Assemble the activation from the resolved options and ready the runtime environment.
+        """Map the grouped document onto the flat validation payload and ready the environment.
 
         Pluginator lifecycle callback at pytest configphase, before any collection. The
         ``pybuggy_generation_prompt`` marker is registered first — applying the per-test
-        generation-instruction decorator in test modules stays warning-free. The directive
-        values are already loaded — the standard option chain resolved them; what remains here is
-        only what the standard loading cannot do. The document gates run next (the parse guard,
-        the non-mapping and the empty rejection), so the option reads below never meet a broken
-        reader. The typed ``--browser-endpoint`` is injected into a copy of the resolved browser
-        group before validation — the injected value passes the same gate, and the typed empty
-        string forces the local launch. The site ``base_url`` template renders once against the
-        full environment plus the passed CLI options (the api ``base_url`` pattern) — the
-        rendered URL is what the validation judges. The validation is the composed option values
-        plus the unknown document keys riding along — the library forbid rule names a mistyped
-        key — with a violation wrapped into the clean error naming ``web.yml`` (the pydantic
-        detail chained).
+        generation-instruction decorator in test modules stays warning-free. The document gates
+        run next (the parse guard, the non-mapping and the empty rejection), then the top-level
+        hard cut. The group read composes the flat validation payload (see ``_compose_payload``):
+        the agent scalars by their tails, the polling subgroup onto the flat polling pair, the
+        typed ``--browser-endpoint`` on a copy of the browser group, and the rendered top-level
+        ``base_url``. The validation of the composed payload wraps a violation into the clean
+        error naming ``web.yml`` (the pydantic detail chained).
 
-        The resolved strict and interactive options re-store from the validated activation plus
-        the typed flags — never from the raw parse the options route: a string-typed
-        ``"false"``/``"no"`` the model coerces to false must not surface as true.
+        The resolved strict and interactive modes re-store from the validated activation plus the
+        typed flags — never from the raw document: a string-typed ``"false"``/``"no"`` the model
+        coerces to false must not surface as true.
 
         Raises:
-            ValueError: The document is unparsable, non-mapping, empty, or invalid; the message
-                names the document location (the pydantic detail chained).
+            ValueError: The document is unparsable, non-mapping, empty, carries an unknown
+                top-level key, or is invalid; the message names the document location (the
+                pydantic detail chained).
         """
         self.pytest_config.addinivalue_line("markers", _GENERATION_PROMPT_MARKER_HELP)
 
@@ -377,7 +440,7 @@ class WebPlugin:
         except YAMLError as exc:
             raise ValueError(f"{defaults.WEB_CONFIG_FILE}: unparsable document: {exc}") from exc
 
-        if not isinstance(parsed, dict):
+        if not isinstance(parsed, Mapping):
             raise ValueError(f"{defaults.WEB_CONFIG_FILE}: the document must parse to a mapping")
 
         document = dict(parsed)
@@ -391,65 +454,29 @@ class WebPlugin:
         if not document:
             raise ValueError(
                 f"{defaults.WEB_CONFIG_FILE}: the document is empty — "
-                "it must carry at least the provider and the browser name"
+                "it must carry at least the agent group with provider and the browser group with name"
             )
 
-        # Unknown document keys ride into the validation — the library forbid rule names them.
-        directives = {member.value for member in WebConfigKeys if member is not WebConfigKeys.FILENAME}
-        unknown = {key: value for key, value in document.items() if key not in directives}
+        # The hard cut of the former flat layout: the top-level walk judges every key against the
+        # grouped allowlist — a former flat directive is an unknown top-level key now, and the
+        # error carries the migration guidance instead of any dual read. The keys are named in
+        # document order, coerced to text — a scalar YAML key (a bool, a number) joins the
+        # message instead of crashing the compose.
+        offending = [str(key) for key in document if key not in _TOP_LEVEL_KEYS]
 
-        # A null browser group means an empty one; a typed endpoint lands on a copy of the group —
-        # a nested document path no flat option key addresses, and the read document stays intact.
-        browser = {} if self.browser is None else self.browser
+        if offending:
+            raise ValueError(
+                f"{defaults.WEB_CONFIG_FILE}: unknown top-level keys — {', '.join(offending)}; "
+                f"the grouped web.yml layout carries {', '.join(_TOP_LEVEL_KEYS)}; "
+                "the former flat layout is gone: move the LLM directives under agent "
+                "and the site address to the top-level base_url"
+            )
 
-        if endpoint_flag is not None:
-            browser = dict(browser) if isinstance(browser, dict) else {}
-            browser["endpoint"] = endpoint_flag
-
-        # A null site group means an empty one — the tested-site address stays unset.
-        site = {} if self.site is None else self.site
-
-        # The site base_url is a Jinja2 template rendered once at configphase — the api base_url
-        # pattern: the full environment plus the CLI options the user actually typed; a plain
-        # URL renders to itself, an unknown variable raises, and the rendered value reaches the
-        # gate below (the library http/https validation judges the rendered URL). A malformed
-        # group shape (a scalar section, a non-string base_url) skips the render and rides into
-        # the validation, which rejects it with its clean error.
-        if isinstance(site, dict) and isinstance(site.get("base_url"), str) and site["base_url"]:
-            context: dict[str, t.Any] = dict(os.environ)
-            context.update(passed_cli_options(self.pytest_config))
-            site = dict(site)
-            site["base_url"] = render_base_url(site["base_url"], context)
-            logger.debug("rendered site base_url", extra={"base_url": site["base_url"]})
+        # The group read — the nested walk composing the flat validation payload.
+        payload = _compose_payload(document, endpoint_flag, self.pytest_config)
 
         try:
-            self.activation = PrettyConfig.model_validate(
-                {
-                    WebConfigKeys.PROVIDER: self.provider,
-                    WebConfigKeys.BASE_URL: self.base_url,
-                    WebConfigKeys.MODEL: self.model,
-                    WebConfigKeys.GENERATION_MODEL: self.generation_model,
-                    WebConfigKeys.CLASSIFICATION_MODEL: self.classification_model,
-                    WebConfigKeys.GENERATION_PROMPT: self.generation_prompt,
-                    WebConfigKeys.CLASSIFICATION_PROMPT: self.classification_prompt,
-                    WebConfigKeys.STRICT: self.strict,
-                    WebConfigKeys.INTERACTIVE: self.interactive,
-                    WebConfigKeys.POLLING_TIMEOUT: self.polling_timeout,
-                    WebConfigKeys.POLLING_DELAY: self.polling_delay,
-                    WebConfigKeys.GENERATION_ATTEMPTS: self.generation_attempts,
-                    WebConfigKeys.HEALING_ATTEMPTS: self.healing_attempts,
-                    WebConfigKeys.LLM_REQUEST_ATTEMPTS: self.llm_request_attempts,
-                    WebConfigKeys.REQUEST_MAX_TOKENS: self.request_max_tokens,
-                    WebConfigKeys.SEND_SCREENSHOTS: self.send_screenshots,
-                    WebConfigKeys.SEND_STRUCTURE: self.send_structure,
-                    WebConfigKeys.GENERATION_APPROVE: self.generation_approve,
-                    WebConfigKeys.PROBE_TIMEOUT: self.probe_timeout,
-                    WebConfigKeys.CACHE_ROOT: self.cache_root,
-                    WebConfigKeys.SITE: site,
-                    WebConfigKeys.BROWSER: browser,
-                }
-                | unknown
-            )
+            self.activation = PrettyConfig.model_validate(payload)
         except ValidationError as err:
             raise ValueError(f"{defaults.WEB_CONFIG_FILE}: invalid web config document") from err
 

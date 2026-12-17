@@ -37,7 +37,8 @@ The full flow: **collect → apply → accept → commit**, with the commit gate
 The stage is read-only over the tree — nothing is edited until the plan is approved.
 
 - **Intake** reads the request, creates the topic (`goga history ensure`), and fixes the run
-  environment: `site.base_url` and the LLM facts verbatim from `.goga/tools/pybuggy/web.yml`,
+  environment: the top-level `base_url` and the LLM facts verbatim from
+  `.goga/tools/pybuggy/web.yml`,
   the base_url render arguments (only for a Jinja2 template), the **browser endpoint** for
   the live check and the runs ("from the config" or an address you enter — the same browser as
   [`web.automate`](web-automate.md#page-exploration) uses), and the site's authorization

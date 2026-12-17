@@ -3,12 +3,34 @@
 The doubles mirror the engine's onboarding contexts without reaching into engine internals.
 """
 
+import logging
 from collections.abc import Callable
 
 import pytest
 
 # The sentinel marking an unscripted (or exhausted) scripted queue entry.
 _EMPTY = object()
+
+
+@pytest.fixture(autouse=True)
+def _restore_prettyplay_logger():
+    """Snapshot and restore the process-global ``prettyplay`` logger around every init-cell test.
+
+    The web-config round-trip test drives ``WebPlugin.configure``, which installs the event-log
+    formatter on that logger; without the restore the stdout handler and the INFO level leak
+    out of the init tests into every later test of the session.
+
+    Yields:
+        Nothing — the restore runs after the test.
+    """
+    logger = logging.getLogger("prettyplay")
+    handlers_before = logger.handlers[:]
+    level_before = logger.level
+
+    yield
+
+    logger.handlers[:] = handlers_before
+    logger.setLevel(level_before)
 
 
 class DeclarationRecorder:

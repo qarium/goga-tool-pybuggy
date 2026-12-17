@@ -60,8 +60,8 @@ No upstream artifact exists: this artifact is the head of the topic chain.
     - `goga-tool-pybuggy-web-cookbook` — what the `testcases` stage needs: Routines are built from
       §2/§3/§4, and §3 expectations will become `page.expect` suggestions.
 3. Collect ground truth from disk (without `goga schema`):
-    - `.goga/tools/pybuggy/web.yml` — the active `provider`, `generation_model`, `site.base_url`
-      (if set — the value/template verbatim), `browser.endpoint` (if set) — verbatim;
+    - `.goga/tools/pybuggy/web.yml` — the active `agent.provider`, `agent.generation_model`, the
+      top-level `base_url` (if set — the value/template verbatim), `browser.endpoint` (if set) — verbatim;
     - a scan of the target project's `.goga/usages/` — the registry for cross-checking §8;
     - a scan of `pages/**` — existing page objects (module/fixture/class) for cross-checking the §2
       bindings;
@@ -132,7 +132,7 @@ No upstream artifact exists: this artifact is the head of the topic chain.
 
 ### Phase 4. Consistency and Realness
 
-1. **Base URL**: §1/§4 carry the web.yml `site.base_url` **verbatim** (value or Jinja2 template; the
+1. **Base URL**: §1/§4 carry the web.yml top-level `base_url` **verbatim** (value or Jinja2 template; the
    only source is the config, the "from the user" variant is inadmissible) — a discrepancy, or a
    manual address instead of the config — **High**; the template is covered by render arguments:
    every template variable has an argument (env/CLI) in §1 — a variable without an argument **High**
@@ -145,7 +145,7 @@ No upstream artifact exists: this artifact is the head of the topic chain.
 3. **Page addressing**: internal pages — by paths relative to the Base URL (`/catalog`) or by full
    URLs of the same origin; addressing outside the Base URL model (a bare host without a scheme, a
    query-relative address of an internal page) — **High**.
-4. **Web runtime facts**: §1 and §4 repeat `provider`, `generation_model` from web.yml **verbatim**
+4. **Web runtime facts**: §1 and §4 repeat `agent.provider`, `agent.generation_model` from web.yml **verbatim**
    — a discrepancy **High**.
 5. **Browser endpoint**: "from the config" ↔ `browser.endpoint` is actually set in web.yml (a
    mismatch — **High**); an address from the user — a valid `ws(s)://` / `http(s)://` form (any

@@ -39,7 +39,7 @@ reference. The reference is based on the project's cooks file, not on guesswork.
     - Page objects: `BasePage(web, path)` — a subclass per page; the fixture `page_<name>` binds the path at
       construction and **returns the page instance** — the object the test receives as its parameter. The page object is
       **callable** (`__call__`): the activation call `page_<name>()` opens the page (one action step carrying the full
-      URL composed from `site.base_url`) and returns the instance; `with page_<name>() as page:` scopes the work on the
+      URL composed from the top-level `base_url`) and returns the instance; `with page_<name>() as page:` scopes the work on the
       opened page. The `page.step/expect/group` surface is proxied (the same sentences and keyword-only parameters as
       the runtime's); generate the skeleton with `goga tool pybuggy page generate <path> <name>`; `pages/` fixtures are
       picked up automatically.
@@ -63,8 +63,8 @@ reference. The reference is based on the project's cooks file, not on guesswork.
     - Page-object methods may take arguments: an argument enters the method's sentences as a step input (`vars=`)
       in either form — the dynamic one keeps one shared cache entry for every value, the static one gives each
       value its own entry; capture markers inside a method read and save the vars of the calling test.
-    - Page addressing: for pages of the site under test, use a path relative to `site.base_url` in the step sentence (
-      the runtime composes site navigation from the directive; switching environments means switching `site.base_url`
+    - Page addressing: for pages of the site under test, use a path relative to the top-level `base_url` in the step sentence (
+      the runtime composes site navigation from the key; switching environments means switching the top-level `base_url`
       plus one run without `--strict-mode`); for external pages (a foreign origin), use the full URL in the step.
     - One step = one action.
     - The step cache is committed to the repository; the cache location is resolved automatically by call site: an

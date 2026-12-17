@@ -216,7 +216,7 @@ Step sentence rules (from `pybuggy-web`):
   visible name/text — locators, selectors, and testids are forbidden in sentences;
 - express navigation to a page of the site under test as a sentence with a path ("Open the
   `/login` page"); it materializes as activation of the page fixture `page_<name>()` — the
-  runtime composes the URL from `site.base_url`; use a full URL in a sentence only for external
+  runtime composes the URL from the top-level `base_url`; use a full URL in a sentence only for external
   pages and query addresses;
 - a goal sentence carrying a ``Use `page-<name>` … — method `<method>` `` reference materializes
   as a `page_<name>.<method>(...)` call — the argument values from `Data:`, by keyword — **on the
@@ -238,7 +238,7 @@ Step sentence rules (from `pybuggy-web`):
       affected steps regenerate forward — fix a failed step next to the earliest affected one;
 - the address of a page under test is a path relative to base_url (`/catalog`, as in §2 of the
   requirements); a full URL is for external pages (foreign origin) and addresses outside the site
-  only; switching environments means changing `site.base_url` in web.yml (+ one run without
+  only; switching environments means changing the top-level `base_url` in web.yml (+ one run without
   `--strict-mode`); step sentences do not change;
 - write expectations as separate sentences ("The page displays the text …",
   "The URL became `/orders`") — at the top level as `page.expect`, inside a group as

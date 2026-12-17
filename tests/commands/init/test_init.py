@@ -776,8 +776,9 @@ class TestRunBootstrap:
         tools.mkdir(parents=True)
         web_config = tools / "web.yml"
         web_config.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\n"
-            "browser:\n  name: chromium\n  headless: true\nstrict: false\ninteractive: false\n",
+            "strict: false\nagent:\n  provider: openai\n  generation_model: g\n"
+            "  classification_model: c\n  interactive: false\nbrowser:\n"
+            "  name: chromium\n  headless: true\n",
             encoding="utf-8",
         )
 
@@ -824,8 +825,9 @@ class TestRunBootstrap:
         )
         web_config = tools / "web.yml"
         web_config.write_text(
-            "provider: openai\ngeneration_model: g\nclassification_model: c\n"
-            "browser:\n  name: firefox\n  headless: true\nstrict: false\ninteractive: false\n",
+            "strict: false\nagent:\n  provider: openai\n  generation_model: g\n"
+            "  classification_model: c\n  interactive: false\nbrowser:\n"
+            "  name: firefox\n  headless: true\n",
             encoding="utf-8",
         )
 

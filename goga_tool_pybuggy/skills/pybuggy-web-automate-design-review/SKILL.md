@@ -93,7 +93,7 @@ consistency). Merge them with the Phase 3 checks.
       URLs with the "external" label);
     - a path that does not cross-check against the §2 pages, or a foreign origin without the
       label — **High**;
-    - an environment change is prescribed as a change of `site.base_url` (+ one non-strict
+    - an environment change is prescribed as a change of the top-level `base_url` (+ one non-strict
       run), not of step sentences — anything else is **High**.
 8. **Secrets:** the design prescribes no secrets in sentences/prompts; login is described
    behaviorally ("Perform login as the test user `<role>`") — prescribing a secret is
@@ -109,7 +109,7 @@ consistency). Merge them with the Phase 3 checks.
     - inline steps are not generated for such a sentence (the sentences live in the method;
       the cache is shared across the method);
     - a navigation sentence with a path is materialized by activating `page_<name>()`
-      (the URL comes from `site.base_url` at runtime);
+      (the URL comes from the top-level `base_url` at runtime);
     - the method call lands **inside the activation block** the navigation step opened
       (`with page_<name>() as page:`) — the fixture parameter is the page object and the
       activation call is what navigates; a method call prescribed as opening the page or placed

@@ -27,6 +27,20 @@ pipelines:
     autonomous: true
 """
 
+# The grouped web.yml layout of the web kind — the surveyed minimum the storage's web fixtures
+# ride on (the autonomy axis is foreign to the plugin and reads the ``pipelines`` section only).
+_WEB_YML_TREE = """\
+strict: false
+agent:
+  provider: openai
+  generation_model: g
+  classification_model: c
+  interactive: false
+browser:
+  name: chromium
+  headless: true
+"""
+
 # Deleted storage seam, spelled piecewise so grepping the literal name stays clean.
 _DELETED_SEAM = "CONFIG" + "_PATH"
 
@@ -231,7 +245,7 @@ class TestResolveAutonomyBehavior:
 
     def test_resolve_autonomy_enabled_through_web_yml(self, tool_config) -> None:
         """An enabling entry in the kind's own file (``web.yml``) resolves to True."""
-        tool_config("provider: openai\npipelines:\n  web.automate:\n    autonomous: true\n", "web.yml")
+        tool_config(_WEB_YML_TREE + "pipelines:\n  web.automate:\n    autonomous: true\n", "web.yml")
 
         assert resolve_autonomy("web.automate", "web.yml") is True
 

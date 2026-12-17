@@ -23,7 +23,7 @@ The artifacts become the addressing for Routine navigation steps (the activation
 ## Core Principle
 
 - A page object is the only way to navigate to pages of the site under test.
-- The base URL lives in the `site.base_url` directive (web.yml); each page adds its own path.
+- The base URL lives in the top-level `base_url` key (web.yml); each page adds its own path.
 - Derive the path only from the final URLs of the [EXPLORE_REPORT] dossier.
 - The page name is the user's decision (the fixture and the class form a contract that Routines and cells reference).
 - External pages (a different origin) and addresses with query parameters never become page objects — their navigation
@@ -35,7 +35,7 @@ The artifacts become the addressing for Routine navigation steps (the activation
 
 ### Step 1. Load context
 
-1. [INTAKE_REPORT] — `site.base_url` from web.yml (verbatim, a Jinja2 template).
+1. [INTAKE_REPORT] — the top-level `base_url` from web.yml (verbatim, a Jinja2 template).
 2. [EXPLORE_REPORT] — PAGE-<N> dossiers: final URLs after redirects.
 3. [ELABORATION_REPORT] — the confirmed set of pages (Page Purposes).
 
@@ -44,7 +44,7 @@ The artifacts become the addressing for Routine navigation steps (the activation
 For each confirmed PAGE-<N>, from its final URL:
 
 1. **Origin check**: compare the origin of the final URL (scheme+host+port) with the origin of the site
-   base URL. For a `site.base_url` template without placeholders, compare directly; with placeholders,
+   base URL. For a top-level `base_url` template without placeholders, compare directly; with placeholders,
    compare against the base of the environment the exploration ran in (the origin of the dossier's final
    URLs) and record the correspondence. A different origin means an **external page**: the page object
    does not apply, navigation is literal (the full URL goes into the step proposal).
@@ -90,7 +90,7 @@ From the target project root (the directory containing `.goga/`):
 
 STOP if:
 
-- `site.base_url` is not set or is empty — return to intake (the directive is mandatory there);
+- the top-level `base_url` is not set or is empty — return to intake (the key is mandatory there);
 - the CLI `goga tool pybuggy page generate` is unavailable or fails with a validation error;
 - the user does not approve the names after edit iterations.
 
@@ -105,7 +105,7 @@ Fill in every section. Empty sections are forbidden.
 
 ## Site Base URL
 
-[site.base_url from web.yml, verbatim (the template); the origin of the explored environment: <scheme://host[:port]>]
+[the top-level base_url from web.yml, verbatim (the template); the origin of the explored environment: <scheme://host[:port]>]
 
 ## Page Objects
 

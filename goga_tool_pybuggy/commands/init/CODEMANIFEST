@@ -64,8 +64,8 @@ Annotations: |
   the kind, the base image, and the built-image name; every kind-dependent survey happens at the
   amendment moment, where the tool reads the kind from the answer view and branches: the api branch
   surveys the api options, the specs (first and additional), and the api autonomy confirms; the web branch
-  surveys the web minimum (LLM provider, generation/classification model, browser, headless) and the web
-  autonomy confirm. Both
+  surveys the web minimum (LLM provider, the LLM API endpoint, generation/classification model,
+  browser, headless) and the web autonomy confirm. Both
   tool config files — api.yml and web.yml — are buffered through the session contribution and written
   by the engine. The bootstrap closes kind-dependently on the written files — the kind signals: the
   api root's usage copy and the api usage registration apply only when api.yml was written; the web
@@ -176,9 +176,11 @@ Annotations: |
     overwritten. An inactive kind is DEBUG-logged and ships nothing.
     3. Document the absent plugin members of .goga/tools/pybuggy/api.yml as commented example records via
        `document_config_examples` — idempotent; a no-op when the session wrote no tool config.
-    3b. When the web config was written (the kind signal — the file the session wrote), document its
-        absent keys via `document_web_config_examples` — idempotent; a no-op when the session wrote
-        no web config.
+    3b. When the web config was written (the kind signal — the file the session wrote), document
+        its absent keys via `document_web_config_examples` — commented example records for every
+        absent key in the nested layout (agent records at the group's indentation, the
+        agent.polling block inside agent, browser records as today, no site block) — idempotent;
+        a no-op when the session wrote no web config.
     4. Deliver the `conventions` slot: when .goga/usages/conventions.md does not exist, call `write_test_convention`;
        when it exists, log INFO and leave the file untouched.
     5. Enforce build.review.skip: true via `ensure_review_skip` — idempotent; runs on every pass, including when the
@@ -210,8 +212,10 @@ Annotations: |
       sandbox subtree — is copied, and a kind's usages never ship without its written config; the
       tool config carries the commented examples of its absent optional members (when the session
       wrote it); the `conventions` slot is occupied when it was absent; the root conftest exists.
-    - When the web kind was chosen — the web config carries the commented examples of its absent
-      keys, the pybuggy-web usage file is copied, its usage key and annotation line are registered,
+    - When the web kind was chosen — the web config carries the commented example records of every
+      absent key in the nested layout (agent records at the group's indentation, the agent.polling
+      block inside agent, browser records as today, no site block), the pybuggy-web usage file is
+      copied, its usage key and annotation line are registered,
       and the Dockerfile carries the playwright install section as its own trailing root section in place of
       the install block's closing USER goga. The api steps no-op naturally when
       api.yml is absent (web-only) and the web steps no-op when web.yml is absent (api-only) — no
@@ -473,23 +477,32 @@ Annotations: |
     Algorithm:
     1. Ask provider as a choice of openai|anthropic (default openai) — the prompt states the
        purpose: the provider's models write and classify the browser-test steps.
-    2. Ask generation_model as a required input (re-asked when empty) — the prompt states the
+    2. Ask agent_base_url as a required input (re-asked when empty) — the prompt states the
+       purpose: this endpoint serves the provider's models; the answer writes the
+       agent.base_url key of web.yml (a plain address, not a Jinja2 template).
+    3. Ask generation_model as a required input (re-asked when empty) — the prompt states the
        purpose: this model writes the browser-step code.
-    3. Ask classification_model as a required input (re-asked when empty) — the prompt states
+    4. Ask classification_model as a required input (re-asked when empty) — the prompt states
        the purpose: this model classifies captured steps.
-    4. Ask site_base_url as an optional free-text Jinja2 template (empty default, the empty
-       answer meaning unset) — the tested site's base URL the page objects of the web kind
-       resolve against; the plugin renders the template once at run start (the api base_url
-       pattern).
-    5. Ask browser_name as a choice of the five runtime-accepted names — chromium|firefox|webkit|
+    5. Ask site_base_url as an optional free-text Jinja2 template (empty default, the empty
+       answer meaning unset) — the tested site's base URL (a Jinja2 template; the answer
+       writes the top-level base_url key of web.yml, rendered once at configphase by the
+       plugin).
+    6. Ask browser_name as a choice of the five runtime-accepted names — chromium|firefox|webkit|
        chrome|msedge (default chromium); an out-of-matrix name is rejected at the prompt, never
        written to web.yml.
-    6. Ask headless as a confirm (default yes).
+    7. Ask headless as a confirm (default yes).
 
     Requirements:
-    - The minimum only — the remaining `WebConfigKeys` arrive as commented examples in web.yml.
+    - The minimum only — the remaining `WebConfigKeys` arrive as commented examples in web.yml;
+      the nested keys the user skips are never surveyed — they land as commented example records
+      inside the agent group (the agent.polling block included).
+    - The contribution is the surveyed minimum in the nested layout — strict false (an active
+      default, not surveyed), base_url (top level, when answered non-empty), agent {provider,
+      base_url, generation_model, classification_model, interactive false (an active default,
+      not surveyed)}, browser {name, headless}.
     - The answers shape feeds `build_web_config_data`; an empty site_base_url answer feeds it as
-      the empty string (the payload builder then writes no site group).
+      the empty string (the payload builder then writes no top-level base_url).
     - The browser choice mirrors the runtime's accepted browser matrix exactly — the single
       constant a browser-name change ever touches.
 
@@ -539,41 +552,50 @@ Annotations: |
     Use `parse_specs`. Use `PluginConfigKeys` for the scalar key set. Use `configuration` for schema compatibility.
     Use `autonomy` for the axis shape. Use `conventions` for type hints and testing.
 
-"build_web_config_data(web_answers: dict[str, object], autonomous: bool | None = None) -> data:dict[str, object]":
+"build_web_config_data(answers: dict[str, object], autonomous: bool | None = None) -> data: dict[str, object]":
   location: session.py
   annotations: |
-    Pure mapping of the surveyed web answers into the web config file payload.
+    Build the nested web config payload from the survey answers — the surveyed minimum in the
+    grouped layout.
 
-    `web_answers`: the `survey_web_config` answers.
+    `answers`: the survey answer dict (see `goga-onboarding-questions`).
     `autonomous`: the web autonomy answer of the `survey_autonomy` web axis; absent, None, or
-      false writes no pipelines entry.
-    `data`: the serializable payload of .goga/tools/pybuggy/web.yml.
+    false writes no pipelines entry.
+    `data`: the serializable payload of .goga/tools/pybuggy/web.yml — the engine serializes
+    and writes the file.
 
     Algorithm:
-    1. Map the surveyed minimum into active keys: provider, generation_model, classification_model,
-       browser.name, browser.headless.
-    2. Read site_base_url; a non-empty stripped answer adds the site group — site.base_url with
-       the answered template — before the browser group; an empty or absent answer writes no site
-       group (the bootstrap's commented example record documents it instead).
-    3. Add the active defaults: strict false, interactive false.
-    4. Read `autonomous`; a true answer appends the pipelines entry of the web.automate axis with
-       autonomous true — last key of the payload; an absent, None, or false answer adds no entry.
-    5. Return the payload.
+    1. Start from strict false (an active written default — never surveyed).
+    2. When the site_base_url answer is a non-empty string, emit the top-level base_url with
+       it (the tested site's address — a Jinja2 template the plugin renders once at
+       configphase).
+    3. Emit the agent group with the four surveyed members — provider, base_url (the LLM API
+       endpoint), generation_model, classification_model, in the `WebConfigKeys` declaration
+       order — plus interactive false (the active written default).
+    4. Emit the browser group with name and headless (the surveyed browser name and the
+       headless default).
+    5. Read `autonomous`; a true answer appends the pipelines entry of the web.automate axis
+       with autonomous true — last key of the payload; an absent, None, or false answer adds
+       no entry.
+    6. Return the payload in the fixed key order: strict, base_url, agent, browser,
+       pipelines.
 
     Requirements:
-    - The payload satisfies the web config schema — every config key is a `WebConfigKeys` member;
-      the document carries the surveyed minimum plus the strict/interactive defaults, and — when
-      enabled — the foreign pipelines section the plugin drops and the autonomy resolver reads.
-    - The pipelines entry matches the pipelines contract (see `autonomy`); the section is absent
-      when the axis is not enabled — existing projects stay untouched until the user opts in.
-    - The payload is plain serializable data — the engine writes the YAML.
+    - The top-level base_url appears only when answered non-empty; the key order is fixed (strict,
+      base_url, agent, browser, pipelines last).
+    - The agent group is always present with its four surveyed members plus the interactive
+      false default; the browser group with name and headless.
+    - The payload matches the canonical layout reference of the task (the top-level base_url,
+      no site group).
 
     Constraints:
-    - Do not prompt or touch the filesystem — pure.
-    - Do not emit commented records — `document_web_config_examples` adds them in the bootstrap.
+    - Do not emit commented example records — the documenter owns them.
+    - Do not cast any answer — the values pass to the document verbatim.
 
-    Use `WebConfigKeys` from Imports for the key set. Use `autonomy` for the axis shape.
-    Use `conventions` for type hints and testing.
+    Use `conventions` for the code style.
+    Use `click` for the survey prompt types.
+    Use `prettyplay` for the document model the payload feeds after validation.
+    Use `goga-onboarding-generator` for the buffered tool config serialization the payload feeds.
 
 "build_config_amendments(answers: dict[str, object]) -> amendments:dict[str, object]":
   location: session.py
@@ -695,52 +717,43 @@ Annotations: |
     Use `PluginConfigKeys` for the member walk. Use `ruamel-yaml` for the round-trip edit. Use `conventions` for
     testing.
 
-"document_web_config_examples(config_path: Path) -> documented:list[str]":
+"document_web_config_examples(document: CommentedMap) -> document: CommentedMap":
   location: bootstrap.py
   annotations: |
-    Round-trip edit of .goga/tools/pybuggy/web.yml documenting the absent web keys as commented
-    default records — every key the engine's plain serialization does not carry lands with its
-    library default value, so an uncommented record line is a valid active key applying exactly
-    that default.
+    Document every absent web config key as a commented example record — in the nested
+    layout. A pure round-trip edit: the caller loads the document and writes it back.
 
-    `config_path`: path to the web config file.
-    `documented`: the record texts added; empty when nothing was added.
+    `document`: the round-tripped web config document (see `ruamel-yaml`).
+    `document`: the same document with the commented example records added.
 
     Algorithm:
-    1. No-op (return an empty list) when the file is absent or holds no mapping.
-    2. Walk the `WebConfigKeys` members in declaration order; a member absent as an active key whose
-       record marker is not already in the file text accumulates its default record — every scalar
-       as the one-line ``key: default`` record, the site and browser groups as their full nested
-       blocks.
-    3. Pin the accumulated records, in walk order, before the next active key via the
-       before-comment — the browser section is the terminal anchor (site precedes browser in the
-       walk order, so its block pins before the always-active browser group).
-    4. Document the absent nested keys of the browser group the same way: their default records pin
-       above the group's last active nested key, at the group's emitted indentation (the
-       probe-measured comment token column), so an uncommented nested line lands inside the
-       browser mapping.
-    5. Write the document back only when at least one record was added.
+    1. Probe the agent group's emitted indentation column (the _document_browser_defaults
+       technique — measure the column of an existing agent record).
+    2. Walk the agent scalar keys in the `WebConfigKeys` declaration order; for every key
+       absent from the active agent group, add a commented example record at the probed group
+       indentation, carrying the default re-mapped from the flat library model (`prettyplay`
+       PrettyConfig.model_fields).
+    3. Append the agent.polling block last inside the agent group as a commented record pair
+       (timeout, delay — the defaults re-mapped from the flat polling_timeout and
+       polling_delay) when the subgroup is absent.
+    4. Walk the browser section as today — commented records inside the existing browser
+       group; no site block.
+    5. Keep every active entry, user comment, and key order untouched (the round-trip
+       contract).
 
     Requirements:
-    - Idempotent by marker detection: a repeat run over its own output adds nothing.
-    - Active keys and their values are never modified — only comments are added.
-    - The surveyed keys (provider, the models, browser.name, browser.headless) and the
-      strict/interactive defaults stay active and are never documented.
-    - Every record value equals the library default of its key — computed from the library
-      PrettyConfig model (see `prettyplay`), never hand-mirrored; a library default change
-      re-renders the records.
-    - An uncommented record is a valid active key applying exactly that default — the scalar texts
-      are type-faithful (booleans, numbers, null, empty strings as '' quotes) and the nested
-      site and browser records sit at the group's own indentation.
+    - Idempotent — a repeated run adds nothing (marker detection on the commented record
+      text).
+    - Never touches active entries; preserves comments and key order.
 
     Constraints:
-    - Do not create the file when absent — only document an existing web config.
-    - Do not touch keys or comments beyond the added records.
-    - Do not document the nested keys of a flow-style, empty, or absent browser group.
+    - Do not cast values — the record texts carry the flat model's defaults verbatim.
+    - Do not create absent sections beyond the group markers the survey wrote.
 
-    Use `WebConfigKeys` from Imports for the member walk and `prettyplay` for the default source —
-    the library PrettyConfig model. Use `ruamel-yaml` for the round-trip edit. Use `conventions`
-    for testing.
+    Use `ruamel-yaml` for the round-trip edits.
+    Use `prettyplay` for the flat defaults the records re-map.
+    Use `goga-scaffold` for the file the documenter writes into.
+    Use `conventions` for the code style.
 
 "ensure_review_skip(config_path: Path) -> changed:bool":
   location: bootstrap.py
