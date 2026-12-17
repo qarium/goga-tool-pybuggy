@@ -4,8 +4,8 @@ Exposes the classes ``AllureStepHooks``, ``EventLogFormatter`` and ``BasePage`` 
 ``build_pretty_config`` and ``install_event_log_formatter``. The per-test generation-prompt
 declaration surface is the ``generation_prompt`` decorator — the routine a web test applies to
 append extra generation instructions to its own runtime prompt. The page-object base is the
-``BasePage`` class — the tested-site page binding the web runtime and a path (the ``site.base_url``
-directive of ``web.yml`` is the base URL source). The document model is the library
+``BasePage`` class — the tested-site page binding the web runtime and a path (the top-level
+``base_url`` key of ``web.yml`` is the base URL source). The document model is the library
 ``PrettyConfig`` — imported from prettyplay, not re-exported; the ``WebPlugin``, the web config
 key set, and the document validation live in the plugins cell (`goga_tool_pybuggy.plugins`) and
 join pytest only through its presence-gated installation — this cell consumes the already

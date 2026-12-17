@@ -1260,28 +1260,28 @@ is small by design.
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the `BasePage` wordings of the web cell
+- [x] **STEP 0 (DECLARATION)** — declare this task: the `BasePage` wordings of the web cell
       (`pages.py` + `tests/web/test_pages.py`).
-- [ ] **Contract tests** (written FIRST, expected to fail): re-base
+- [x] **Contract tests** (written FIRST, expected to fail): re-base
       `test_unset_base_url_fails_loudly_naming_the_directive` —
       `BasePage(FakeWeb(), "")` with an empty `site_base_url`; asserts `"base_url" in
       str(excinfo.value)`, `"web.yml" in str(excinfo.value)`, and
       `"site.base_url" not in str(excinfo.value)`.
-- [ ] **Code**: swap the four wordings verbatim — the module docstring ("(the top-level
+- [x] **Code**: swap the four wordings verbatim — the module docstring ("(the top-level
       ``base_url`` key of ``web.yml``)"), the class docstring Args ("the site base URL source")
       and Raises ("the top-level ``base_url`` key of ``web.yml`` is missing or empty"), the
       `url` docstring (the base notation and the trailing-slash sentence), and the raised
       message "the site base URL is unset — set the top-level base_url key of web.yml to build
       page URLs".
-- [ ] **Interface verification**: the facade still exports `BasePage` —
+- [x] **Interface verification**: the facade still exports `BasePage` —
       `.venv/bin/python -c "from goga_tool_pybuggy.web import BasePage"`.
-- [ ] **Logic tests**: the full `tests/web/test_pages.py` suite — the URL join, the trailing
+- [x] **Logic tests**: the full `tests/web/test_pages.py` suite — the URL join, the trailing
       slash, the subclass pattern, the activation call — all carried and green; the reworded
       message test above is the only assertion change.
-- [ ] **Debugging**: `.venv/bin/pytest tests/web/ -x -q` — fix until green.
-- [ ] **Contract re-verification**: the same `PrettyplayError` at the same points (first use —
+- [x] **Debugging**: `.venv/bin/pytest tests/web/ -x -q` — fix until green.
+- [x] **Contract re-verification**: the same `PrettyplayError` at the same points (first use —
       `url` or the activation call, never construction); the docstrings follow M5.
-- [ ] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/web/pages.py tests/web/test_pages.py`
+- [x] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/web/pages.py tests/web/test_pages.py`
       then `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green.
 
 ### Task 6: Integration tests — the nested document drives a real run; the hard cut observed from outside (integration tests)
