@@ -1103,25 +1103,25 @@ participation tests keep passing.
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the session builders of the init cell
+- [x] **STEP 0 (DECLARATION)** — declare this task: the session builders of the init cell
       (`session.py` + `tests/commands/init/test_session.py`).
-- [ ] **Contract tests** (written FIRST, expected to fail): re-base the payload tests of
+- [x] **Contract tests** (written FIRST, expected to fail): re-base the payload tests of
       `TestBuildWebConfigData` to the nested shape (below) and add the builder-signature pin —
       `(answers: dict[str, object], autonomous: bool | None = None) -> dict[str, object]` (the
       existing signature-row test covers it — verify, don't weaken).
-- [ ] **Code — `build_web_config_data`**: implement the six-step algorithm verbatim (Context →
+- [x] **Code — `build_web_config_data`**: implement the six-step algorithm verbatim (Context →
       Contract Surface); the payload keys read from the `WebConfigKeys` dotted values
       (data-driven); the fixed insertion order `strict`, `base_url`, `agent`, `browser`,
       `pipelines`; the `agent` group always present with the three surveyed members plus
       `interactive: false`; no `site` group; no commented records; no casting.
-- [ ] **Code — `survey_web_config`**: realign the `site_base_url` prompt wording to the
+- [x] **Code — `survey_web_config`**: realign the `site_base_url` prompt wording to the
       CODEMANIFEST annotation (the tested site's base URL — a Jinja2 template; the answer
       writes the top-level `base_url` key of web.yml, rendered once at configphase by the
       plugin); keep the six prompts' shapes, the required re-ask loops, the browser matrix, the
       `click.Abort` propagation, the logging-free TTY practice.
-- [ ] **Interface verification**: `.venv/bin/pytest tests/commands/init/test_session.py -k
+- [x] **Interface verification**: `.venv/bin/pytest tests/commands/init/test_session.py -k
       "signature or exports" -q` — all pass.
-- [ ] **Logic tests** — re-base and add (the design's scenarios, verbatim):
+- [x] **Logic tests** — re-base and add (the design's scenarios, verbatim):
       - `test_build_web_config_data_payload_shape` — for the canonical answers
         (`provider: anthropic`, the two models, `site_base_url: "https://{{ HOST }}"`,
         `browser_name: firefox`, `headless: True`) and `autonomous=False`:
@@ -1153,12 +1153,12 @@ participation tests keep passing.
         behavior; the `site_base_url` prompt now names the top-level `base_url` destination
         (assert the new wording where the old test pinned the prompt text); the answers dict
         shape is unchanged.
-- [ ] **Debugging**: `.venv/bin/pytest tests/commands/init/test_session.py -x -q` — fix the
+- [x] **Debugging**: `.venv/bin/pytest tests/commands/init/test_session.py -x -q` — fix the
       implementation until all session tests pass.
-- [ ] **Contract re-verification**: the facade still exports `build_web_config_data` and
+- [x] **Contract re-verification**: the facade still exports `build_web_config_data` and
       `survey_web_config`; the payload matches the canonical layout reference (the top-level
       `base_url`, no `site` group); the builder casts nothing.
-- [ ] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/commands/init/session.py
+- [x] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/commands/init/session.py
       tests/commands/init/test_session.py` then `.venv/bin/ruff check goga_tool_pybuggy/ tests/`
       — green.
 
