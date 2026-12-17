@@ -216,7 +216,7 @@ class TestInstallLogic:
         sandbox_document.write_text(
             "instance:\n  image: my-service:latest\n  port: 8080\n  env: {}\n", encoding="utf-8"
         )
-        web_document.write_text("provider: openai\n", encoding="utf-8")
+        web_document.write_text("agent:\n  provider: openai\n", encoding="utf-8")
         monkeypatch.chdir(tmp_path)
 
         sentinel = ModuleLoader("some.fixtures", required=False)
@@ -255,7 +255,7 @@ class TestInstallLogic:
         write_document(tmp_path)
         write_api_document(tmp_path)
         web_document = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
-        web_document.write_text("provider: openai\n", encoding="utf-8")
+        web_document.write_text("agent:\n  provider: openai\n", encoding="utf-8")
         monkeypatch.chdir(tmp_path)
 
         captured: dict[str, object] = {}
@@ -282,7 +282,7 @@ class TestInstallLogic:
         web_document.parent.mkdir(parents=True)
 
         # Case A: the web document present — the web plugin joins, the other gates stay shut.
-        web_document.write_text("provider: openai\n", encoding="utf-8")
+        web_document.write_text("agent:\n  provider: openai\n", encoding="utf-8")
         monkeypatch.chdir(tmp_path)
 
         with (
@@ -316,7 +316,7 @@ class TestInstallLogic:
         semantics are validated by the web plugin itself at configphase, never here."""
         document = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
         document.parent.mkdir(parents=True)
-        document.write_text("provider: nope\n", encoding="utf-8")
+        document.write_text("agent:\n  provider: nope\n", encoding="utf-8")
         monkeypatch.chdir(tmp_path)
 
         namespace = types.ModuleType("ctx")

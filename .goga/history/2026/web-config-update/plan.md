@@ -925,25 +925,25 @@ library-shaped validated model with the site slot filled from the rendered top-l
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: the plugins cell (`web_plugin.py` +
+- [x] **STEP 0 (DECLARATION)** — declare this task: the plugins cell (`web_plugin.py` +
       `tests/plugins/test_web_plugin_keys.py` + `tests/plugins/test_web_plugin.py`).
-- [ ] **Contract tests** (written FIRST, expected to fail): create the re-based
+- [x] **Contract tests** (written FIRST, expected to fail): create the re-based
       `tests/plugins/test_web_plugin_keys.py` with the three key-set scenarios below, and the
       option-surface scenario in `tests/plugins/test_web_plugin.py`
       (`test_web_plugin_declares_the_three_cli_carriers_only`) — plus re-base
       `test_web_plugin_declares_the_web_options` to the three-carrier inventory.
-- [ ] **Code — `WebConfigKeys`**: replace the enum with the plain `enum.Enum`, 25 members in the
+- [x] **Code — `WebConfigKeys`**: replace the enum with the plain `enum.Enum`, 25 members in the
       pinned declaration order (values = full dotted key paths; `SITE` gone; `AGENT`,
       `AGENT_POLLING` markers in; `BASE_URL` re-purposed); realign the docstring to the
       contract annotation (the grouped layout, the dual role: allowlist + walk order, the
       absent top-level `base_url` staying undocumented, the browser nested keys deliberately
       absent).
-- [ ] **Code — option surface**: delete the twenty config-key directives (and their
+- [x] **Code — option surface**: delete the twenty config-key directives (and their
       `_default_*` class constants — the library defaults now flow through `model_validate`
       alone); keep exactly three `define.option` directives, none with `plugin_config_key`:
       strict (`--strict-mode`, store-true), interactive (`--interactive`, store-true),
       browser_endpoint (`--browser-endpoint`, store, nullable).
-- [ ] **Code — `configure()` rewrite**, steps in the pinned order (evaluate interactively after
+- [x] **Code — `configure()` rewrite**, steps in the pinned order (evaluate interactively after
       each step per M24, then the focused pytest selection):
       1. the marker registration (before every gate);
       2. the raw typed-flag read;
@@ -966,12 +966,12 @@ library-shaped validated model with the site slot filled from the rendered top-l
       11. the strict/interactive re-store from the validated activation plus the typed flags;
       12. the env scrub (one INFO log naming the variables);
       13. `install_event_log_formatter()`.
-- [ ] **Code** — realign the module and class docstrings; delete the dead flat residues (no
+- [x] **Code** — realign the module and class docstrings; delete the dead flat residues (no
       debug residue per M25).
-- [ ] **Interface verification**: run the contract tests —
+- [x] **Interface verification**: run the contract tests —
       `.venv/bin/pytest tests/plugins/test_web_plugin_keys.py tests/plugins/test_web_plugin.py -k
       "keys or declares" -q` — all pass.
-- [ ] **Logic tests** — re-base the carried suite and add the design's scenarios. The shared
+- [x] **Logic tests** — re-base the carried suite and add the design's scenarios. The shared
       constants go in `tests/plugins/test_web_plugin.py`: `NESTED_DOCUMENT`, `OLD_FLAT_DOCUMENT`,
       `SURVEYED_MINIMUM` (the design's General Setup); `VALID_DOCUMENT` re-based to the nested
       layout. Carry and re-base: `test_configure_drops_the_pipelines_section_before_validation`,
@@ -1064,13 +1064,13 @@ library-shaped validated model with the site slot filled from the rendered top-l
       - `test_configure_empty_typed_endpoint_forces_local_launch` — the document with
         `browser: {name: chromium, endpoint: "ws://old"}` and the typed `--browser-endpoint=""`;
         `activation.browser.endpoint == ""`.
-- [ ] **Debugging**: `.venv/bin/pytest tests/plugins/ -x -q` — fix the implementation until all
+- [x] **Debugging**: `.venv/bin/pytest tests/plugins/ -x -q` — fix the implementation until all
       plugins-cell tests pass (do NOT fix test code to make a contract violation pass).
-- [ ] **Contract re-verification**: the facade still exports `WebConfigKeys` and `WebPlugin`;
+- [x] **Contract re-verification**: the facade still exports `WebConfigKeys` and `WebPlugin`;
       the option surface is exactly the three carriers; the 13-step order holds (marker before
       gates, gates before reads, injection before validation, render before the site-slot
       mapping, validation before the re-store); the reader's document is never mutated.
-- [ ] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/plugins/web_plugin.py
+- [x] **Lint**: `.venv/bin/ruff format goga_tool_pybuggy/plugins/web_plugin.py
       tests/plugins/test_web_plugin.py tests/plugins/test_web_plugin_keys.py` then
       `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green (M16).
 

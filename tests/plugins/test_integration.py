@@ -93,21 +93,33 @@ from goga_tool_pybuggy import plugins
 plugins.install()
 """
 
-# The surveyed-minimum web document a kind=web session writes.
+# The surveyed-minimum web document a kind=web session writes — the grouped layout.
 _WEB_CONFIG_SOURCE = """\
-provider: openai
-generation_model: g
-classification_model: c
+strict: false
+agent:
+  provider: openai
+  generation_model: g
+  classification_model: c
+  interactive: false
 browser:
   name: chromium
   headless: true
-strict: false
-interactive: false
 """
 
-# The surveyed minimum plus a document-level generation prompt — the per-test extras of the
-# stacked decorators must append after the document text.
-_WEB_PROMPT_CONFIG_SOURCE = _WEB_CONFIG_SOURCE + "generation_prompt: global instructions\n"
+# The surveyed minimum plus a document-level generation prompt under the agent group — the
+# per-test extras of the stacked decorators must append after the document text.
+_WEB_PROMPT_CONFIG_SOURCE = """\
+strict: false
+agent:
+  provider: openai
+  generation_model: g
+  classification_model: c
+  interactive: false
+  generation_prompt: global instructions
+browser:
+  name: chromium
+  headless: true
+"""
 
 # Consumer test of the web kind: the web fixture resolves, both CLI options registered,
 # and no api surface exists (the api plugin gated off registers nothing).

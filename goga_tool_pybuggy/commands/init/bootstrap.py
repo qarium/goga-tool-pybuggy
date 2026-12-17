@@ -167,15 +167,6 @@ _BROWSER_BLOCK = "\n".join(
     ]
 )
 
-# The commented site record of a fully absent site group — the group with every nested key at its
-# library default (the empty base URL — unset).
-_SITE_BLOCK = "\n".join(
-    [
-        f"{WebConfigKeys.SITE.value}:",
-        *(f"  {key}: {_scalar_text(value)}" for key, value in _WEB_DEFAULTS[WebConfigKeys.SITE.value].items()),
-    ]
-)
-
 
 def write_test_convention(path: Path) -> None:
     """Occupy the consumer's ``conventions`` slot with the packaged pybuggy test convention.
@@ -232,9 +223,6 @@ def _web_example_record(member: WebConfigKeys) -> str:
     """
     if member is WebConfigKeys.BROWSER:
         return _BROWSER_BLOCK
-
-    if member is WebConfigKeys.SITE:
-        return _SITE_BLOCK
 
     return f"{member.value}: {_scalar_text(_WEB_DEFAULTS[member.value])}"
 

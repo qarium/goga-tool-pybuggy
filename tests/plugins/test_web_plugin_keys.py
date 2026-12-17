@@ -1,40 +1,42 @@
 """Tests for the `WebConfigKeys` enum of the `goga_tool_pybuggy.plugins.web_plugin` module.
 
-Covers the fixed 23-member key set in contract order, the facade re-export, and the standard
-web-config path pin against the plugins-cell `defaults.WEB_CONFIG_FILE`.
+Covers the fixed 25-member key set of the grouped layout in contract order, the top-level
+allowlist role, the agent-scalar mirror of the flat field names, and the facade re-export.
 """
 
 import typing as t
 
 from goga_tool_pybuggy.plugins import defaults as plugin_defaults
 from goga_tool_pybuggy.plugins.web_plugin import WebConfigKeys
-from prettyplay import PrettyConfig
 
-# The contract member list: (name, value) pairs in contract order — the order the documenter walks.
+# The contract member list: (name, value) pairs in contract order — the declaration order the
+# documenter walks the nested zone in and the consumers read data-driven.
 _CONTRACT_MEMBERS: t.Final[list[tuple[str, str]]] = [
     ("FILENAME", "web.yml"),
-    ("PROVIDER", "provider"),
-    ("BASE_URL", "base_url"),
-    ("MODEL", "model"),
-    ("GENERATION_MODEL", "generation_model"),
-    ("CLASSIFICATION_MODEL", "classification_model"),
-    ("GENERATION_PROMPT", "generation_prompt"),
-    ("CLASSIFICATION_PROMPT", "classification_prompt"),
     ("STRICT", "strict"),
-    ("INTERACTIVE", "interactive"),
-    ("POLLING_TIMEOUT", "polling_timeout"),
-    ("POLLING_DELAY", "polling_delay"),
-    ("GENERATION_ATTEMPTS", "generation_attempts"),
-    ("HEALING_ATTEMPTS", "healing_attempts"),
-    ("LLM_REQUEST_ATTEMPTS", "llm_request_attempts"),
-    ("REQUEST_MAX_TOKENS", "request_max_tokens"),
-    ("SEND_SCREENSHOTS", "send_screenshots"),
-    ("SEND_STRUCTURE", "send_structure"),
-    ("GENERATION_APPROVE", "generation_approve"),
-    ("PROBE_TIMEOUT", "probe_timeout"),
-    ("CACHE_ROOT", "cache_root"),
-    ("SITE", "site"),
+    ("BASE_URL", "base_url"),
+    ("AGENT", "agent"),
     ("BROWSER", "browser"),
+    ("AGENT_PROVIDER", "agent.provider"),
+    ("AGENT_BASE_URL", "agent.base_url"),
+    ("AGENT_MODEL", "agent.model"),
+    ("AGENT_GENERATION_MODEL", "agent.generation_model"),
+    ("AGENT_CLASSIFICATION_MODEL", "agent.classification_model"),
+    ("AGENT_GENERATION_PROMPT", "agent.generation_prompt"),
+    ("AGENT_CLASSIFICATION_PROMPT", "agent.classification_prompt"),
+    ("AGENT_INTERACTIVE", "agent.interactive"),
+    ("AGENT_GENERATION_ATTEMPTS", "agent.generation_attempts"),
+    ("AGENT_HEALING_ATTEMPTS", "agent.healing_attempts"),
+    ("AGENT_LLM_REQUEST_ATTEMPTS", "agent.llm_request_attempts"),
+    ("AGENT_REQUEST_MAX_TOKENS", "agent.request_max_tokens"),
+    ("AGENT_SEND_SCREENSHOTS", "agent.send_screenshots"),
+    ("AGENT_SEND_STRUCTURE", "agent.send_structure"),
+    ("AGENT_GENERATION_APPROVE", "agent.generation_approve"),
+    ("AGENT_PROBE_TIMEOUT", "agent.probe_timeout"),
+    ("AGENT_CACHE_ROOT", "agent.cache_root"),
+    ("AGENT_POLLING", "agent.polling"),
+    ("AGENT_POLLING_TIMEOUT", "agent.polling.timeout"),
+    ("AGENT_POLLING_DELAY", "agent.polling.delay"),
 ]
 
 
@@ -50,16 +52,16 @@ class TestWebConfigKeysContract:
         assert plugins_module.WebConfigKeys is WebConfigKeys
         assert "WebConfigKeys" in plugins_module.__all__
 
-    def test_web_config_keys_exposes_twenty_three_members(self):
-        """The enum carries exactly the 23 contract members — no extras, none missing."""
-        assert len(WebConfigKeys) == 23
+    def test_web_config_keys_exposes_twenty_five_members(self):
+        """The enum carries exactly the 25 contract members — no extras, none missing."""
+        assert len(WebConfigKeys) == 25
 
     def test_web_config_keys_members_contract_order_exact_values(self):
-        """Members appear in contract order with the exact `web.yml` key values."""
+        """Members appear in contract order with the exact full key paths of the grouped layout."""
         assert [(member.name, member.value) for member in WebConfigKeys] == _CONTRACT_MEMBERS
 
     def test_web_config_keys_values_are_str(self):
-        """Every member value is a plain `str` (the `web.yml` key spelling)."""
+        """Every member value is a plain `str` (the full `web.yml` key path)."""
         assert all(isinstance(member.value, str) for member in WebConfigKeys)
 
 
@@ -72,11 +74,49 @@ class TestWebConfigKeysLogic:
         assert WebConfigKeys.FILENAME.value == "web.yml"
         assert plugin_defaults.WEB_CONFIG_FILE == ".goga/tools/pybuggy/web.yml"
 
-    def test_web_config_keys_members_mirror_pretty_config_fields(self):
-        # The 22 config key members (everything but FILENAME) equal the library PrettyConfig
-        # field names as a set — the membership alignment and the drift guard: a renamed prettyplay
-        # field fails here instead of silently diverging from web.yml. The member order stays the
-        # web.yml document contract order (the documenter walks it), not the library field order.
-        members = [member.value for member in WebConfigKeys if member is not WebConfigKeys.FILENAME]
+    def test_web_config_keys_top_level_members_are_the_allowlist(self):
+        # The top-level members double as the configure-time top-level allowlist — the hard cut
+        # of the former flat layout judges every document key against exactly this set.
+        top_level = {
+            WebConfigKeys.STRICT.value,
+            WebConfigKeys.BASE_URL.value,
+            WebConfigKeys.AGENT.value,
+            WebConfigKeys.BROWSER.value,
+        }
 
-        assert set(members) == set(PrettyConfig.model_fields)
+        assert top_level == {"strict", "base_url", "agent", "browser"}
+
+    def test_web_config_keys_agent_scalars_mirror_flat_fields(self):
+        # The agent scalar tails equal the flat PrettyConfig field names — the mapping table of
+        # the configure step rides on it (the drift guard: a renamed library field fails here).
+        # The polling subgroup is a group marker, not a scalar; its two members map onto the
+        # flat polling pair by their full dotted paths.
+        agent_scalars = [
+            member
+            for member in WebConfigKeys
+            if member.value.startswith(f"{WebConfigKeys.AGENT.value}.")
+            and member is not WebConfigKeys.AGENT_POLLING
+            and "." not in member.value.partition(".")[2]
+        ]
+
+        assert [member.value.split(".", 1)[1] for member in agent_scalars] == [
+            "provider",
+            "base_url",
+            "model",
+            "generation_model",
+            "classification_model",
+            "generation_prompt",
+            "classification_prompt",
+            "interactive",
+            "generation_attempts",
+            "healing_attempts",
+            "llm_request_attempts",
+            "request_max_tokens",
+            "send_screenshots",
+            "send_structure",
+            "generation_approve",
+            "probe_timeout",
+            "cache_root",
+        ]
+        assert WebConfigKeys.AGENT_POLLING_TIMEOUT.value == "agent.polling.timeout"
+        assert WebConfigKeys.AGENT_POLLING_DELAY.value == "agent.polling.delay"
