@@ -1404,25 +1404,25 @@ the implementation files (never in the contract).
 
 **CRITICAL: `CODEMANIFEST` files — read-only contract definitions. Do NOT modify them. If implementation does not match the contract, fix the implementation — never fix the contract.**
 
-- [ ] **STEP 0 (DECLARATION)** — declare this task: verification and audit only.
-- [ ] Acceptance run 1: `.venv/bin/pytest tests/ -x -q` — the full suite green inside the
+- [x] **STEP 0 (DECLARATION)** — declare this task: verification and audit only.
+- [x] Acceptance run 1: `.venv/bin/pytest tests/ -x -q` — the full suite green inside the
       repository virtualenv.
-- [ ] Acceptance run 2: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — clean; every file
+- [x] Acceptance run 2: `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — clean; every file
       touched by Tasks 2–8 is format-clean under `ruff format --check`.
-- [ ] Acceptance run 3: `goga lint` — 27 cells, 0 errors (the contract untouched).
-- [ ] Facade checks: `python -c "from goga_tool_pybuggy.plugins import WebConfigKeys,
+- [x] Acceptance run 3: `goga lint` — 27 cells, 0 errors (the contract untouched).
+- [x] Facade checks: `python -c "from goga_tool_pybuggy.plugins import WebConfigKeys,
       WebPlugin, install"`; `python -c "from goga_tool_pybuggy.commands.init import
       run_bootstrap, build_web_config_data, document_web_config_examples, survey_web_config"`;
       `python -c "from goga_tool_pybuggy.web import BasePage"`.
-- [ ] Untouched imports still importable (the api, registration, discovery, sandbox-session
+- [x] Untouched imports still importable (the api, registration, discovery, sandbox-session
       practices carry over verbatim):
       `python -c "import goga_tool_pybuggy.api, goga_tool_pybuggy.plugins.loaders,
       goga_tool_pybuggy.sandbox"`.
-- [ ] Residue audit (the old layout is gone from the shipped surface):
+- [x] Residue audit (the old layout is gone from the shipped surface):
       `grep -rn "site\.base_url\|_SITE_BLOCK\|plugin_config_key=WebConfigKeys"
       goga_tool_pybuggy/` returns no live hit (mapping-table notes excluded);
       `grep -rn "SITE" goga_tool_pybuggy/plugins/web_plugin.py` shows no `WebConfigKeys.SITE`.
-- [ ] Usages lockstep audit — verify each realigned file's claims against the implementation:
+- [x] Usages lockstep audit — verify each realigned file's claims against the implementation:
       `plugins/.usages/enable.md` (the grouped key set, the configure-time group read, the
       three CLI carriers, the hard-cut failure semantics);
       `commands/init/.usages/config-build.md` (the `agent.*` destinations, the top-level
@@ -1434,9 +1434,9 @@ the implementation files (never in the contract).
       `BasePage` error wording, the decorator appending to `web.yml:agent.generation_prompt`);
       `assets/conventions.md` (the activation-call rule naming `base_url` (`web.yml`, top
       level)).
-- [ ] Any finding → the minimal implementation fix → re-run the acceptance runs (M17: no commit
-      until green).
-- [ ] **Lint**: final `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green.
+- [x] Any finding → the minimal implementation fix → re-run the acceptance runs (M17: no commit
+      until green). (No finding surfaced — the audit passed clean; nothing to fix.)
+- [x] **Lint**: final `.venv/bin/ruff check goga_tool_pybuggy/ tests/` — green.
 
 ---
 
@@ -1464,39 +1464,39 @@ All commands run in the repository virtualenv (Task 1; M22). Python 3.10+ requir
 
 ## Completion Criteria
 
-- [ ] Every contract entity is implemented in the correct `location` (`WebConfigKeys`,
+- [x] Every contract entity is implemented in the correct `location` (`WebConfigKeys`,
       `WebPlugin` in `plugins/web_plugin.py`; `survey_web_config`, `build_web_config_data` in
       `commands/init/session.py`; `document_web_config_examples` in `commands/init/bootstrap.py`;
       `run_bootstrap` step 3b in `commands/init/init.py`; `BasePage` wordings in `web/pages.py`).
-- [ ] Every contract entity is accessible from its facade (`WebConfigKeys`, `WebPlugin` from
+- [x] Every contract entity is accessible from its facade (`WebConfigKeys`, `WebPlugin` from
       `goga_tool_pybuggy.plugins`; the init routines from `goga_tool_pybuggy.commands.init`;
       `BasePage` from `goga_tool_pybuggy.web`).
-- [ ] Properties and methods match the declared API (the three CLI carriers only, no
+- [x] Properties and methods match the declared API (the three CLI carriers only, no
       `plugin_config_key`; the pure documenter signature `(document: CommentedMap) ->
       CommentedMap`).
-- [ ] Descriptions are reflected in behavior (the 13-step compose order, the hard cut, the
+- [x] Descriptions are reflected in behavior (the 13-step compose order, the hard cut, the
       riding rules, the null-group semantics, the render routing, the payload key order, the
       documenter records, the `BasePage` wording).
-- [ ] Contract dependencies are met (prettyplay untouched; `render.py`, `pretty.py`,
+- [x] Contract dependencies are met (prettyplay untouched; `render.py`, `pretty.py`,
       `install()` carried; no new dependency).
-- [ ] Re-exports are accessible from the facade (no `__all__` change; all prior members
+- [x] Re-exports are accessible from the facade (no `__all__` change; all prior members
       importable).
-- [ ] Every coding task followed the TDD workflow (contract tests → code → verification →
+- [x] Every coding task followed the TDD workflow (contract tests → code → verification →
       logic tests → debugging → re-verification → lint).
-- [ ] Contract tests and logic tests cover facade, API, and behavior within each coding task;
+- [x] Contract tests and logic tests cover facade, API, and behavior within each coding task;
       the 30 design scenarios all exist and pass.
-- [ ] Integration tests exist for the cross-cell scenarios (the payload→mapping round trip,
+- [x] Integration tests exist for the cross-cell scenarios (the payload→mapping round trip,
       the real pluginator run, the subprocess hard cut, the storage fixture).
-- [ ] No package boundary was expanded (no new cell, no new type, no new routine).
-- [ ] `CODEMANIFEST` files were not modified (contract is read-only; `goga lint` still clean).
-- [ ] The Mandatory Convention Rules held: the venv workflow (M1, M22–M23), the interactive
+- [x] No package boundary was expanded (no new cell, no new type, no new routine).
+- [x] `CODEMANIFEST` files were not modified (contract is read-only; `goga lint` still clean).
+- [x] The Mandatory Convention Rules held: the venv workflow (M1, M22–M23), the interactive
       evaluation trail (M24), no debug residue (M25), lint green at every stage boundary and
       before every local commit (M16–M17), docstrings and logging per M3/M5, tests per M8–M14.
-- [ ] All validation commands pass.
-- [ ] Every Usages entry is mentioned in at least one task (Phase 2 calibration: `conventions`,
+- [x] All validation commands pass.
+- [x] Every Usages entry is mentioned in at least one task (Phase 2 calibration: `conventions`,
       `pluginator`, `jinja2`, `prettyplay`, `allure-pytest`, `click`, `ruamel-yaml`,
       `goga-scaffold`, `goga-onboarding`, `goga-onboarding-hooks`, `goga-onboarding-questions`,
       `goga-onboarding-generator`, `api_usage`, `registration`, `discovery`,
       `sandbox-session`, `pybuggy-web`, `configuration`, `autonomy`).
-- [ ] The docs pages and the packaged skills show only the grouped layout (Tasks 7–8 verified
+- [x] The docs pages and the packaged skills show only the grouped layout (Tasks 7–8 verified
       by the residue greps).
