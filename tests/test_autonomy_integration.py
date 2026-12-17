@@ -36,6 +36,7 @@ _SPECS = [_ANSWERS["first_spec"]]
 # Minimal surveyed web answers of the web branch.
 _WEB_ANSWERS = {
     "provider": "openai",
+    "agent_base_url": "https://llm.example",
     "generation_model": "glm-5.3",
     "classification_model": "glm-5.3",
     "browser_name": "chromium",

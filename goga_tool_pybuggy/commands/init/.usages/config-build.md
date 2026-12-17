@@ -47,6 +47,9 @@ The web branch (kind `web` or `both`), asked by pybuggy at the amendment moment:
 - `provider` — the LLM provider: a choice of `openai` or `anthropic` (default `openai`), written to
   `agent.provider`. The prompt states the purpose: the provider's models write and classify the browser-test
   steps.
+- `agent_base_url` — the LLM API endpoint: **required**; re-asked when empty; a plain address (not a Jinja2
+  template) written to `agent.base_url` of web.yml. The prompt states the job: this endpoint serves the
+  provider's models.
 - `generation_model` — **required**; re-asked when empty; written to `agent.generation_model`. The prompt states
   the job: this model writes the browser-step code.
 - `classification_model` — **required**; re-asked when empty; written to `agent.classification_model`. The prompt
@@ -101,7 +104,8 @@ contribution, and the engine commits it. Both tool config files are written by t
   `api.patch`) — the section is absent when every confirm was declined;
 - the web tool config file `.goga/tools/pybuggy/web.yml` (kind web or both) — the surveyed minimum in the nested
   layout, in the fixed key order — `strict`, the top-level `base_url` (when answered non-empty), `agent`
-  (`provider`, `generation_model`, `classification_model`, `interactive`), `browser` (`name`, `headless`),
+  (`provider`, `base_url`, `generation_model`, `classification_model`, `interactive`),
+  `browser` (`name`, `headless`),
   `pipelines` last. `strict` and `interactive` are active written defaults (`false`), not surveyed answers; per an
   accepted web confirm the `pipelines` entry rides last
   (`web.automate` with `autonomous: true`; absent when the confirm was declined; the web plugin drops the foreign

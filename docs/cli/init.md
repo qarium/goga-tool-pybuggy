@@ -227,6 +227,10 @@ as well — the web minimum, then the web autonomy confirm:
 - `provider` — the LLM provider: a choice of `openai` | `anthropic`, default `openai`.
   The prompt states the purpose: the provider's models write and classify the
   browser-test steps.
+- `agent_base_url` — the LLM API endpoint: **required** (empty input is re-asked); the
+  address that serves the provider's models — a proxy or a self-hosted gateway, a plain
+  address (not a Jinja2 template). The answer writes the `agent.base_url` key of `web.yml`
+  ([web configuration](../web/configuration.md#keys)).
 - `generation_model` — **required** (empty input is re-asked); the model that writes
   the browser-step code.
 - `classification_model` — **required** (empty input is re-asked); the model that

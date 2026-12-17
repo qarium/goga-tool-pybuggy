@@ -46,7 +46,9 @@ amendment hook right after the engine survey:
   autonomy last (a confirm-gated repeated group is beyond the declarative records, and the autonomy questions must
   not interleave the spec fields);
 - the **web branch** (kind `web` or `both`) — the web minimum: the LLM provider (`openai`/`anthropic`, default
-  `openai`; the prompt states that the provider's models write and classify the browser-test steps), the
+  `openai`; the prompt states that the provider's models write and classify the browser-test steps), the LLM API
+  base URL (required; the prompt states that this endpoint serves the provider's models; the answer writes
+  `agent.base_url` of web.yml), the
   generation and classification models (required; each prompt states which job the model does), the tested-site
   base URL (optional, a Jinja2 template; the answer writes the top-level `base_url` of web.yml — an empty answer
   leaves the key absent and undocumented), the browser name (a choice of

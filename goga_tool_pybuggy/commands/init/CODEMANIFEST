@@ -477,18 +477,21 @@ Annotations: |
     Algorithm:
     1. Ask provider as a choice of openai|anthropic (default openai) — the prompt states the
        purpose: the provider's models write and classify the browser-test steps.
-    2. Ask generation_model as a required input (re-asked when empty) — the prompt states the
+    2. Ask agent_base_url as a required input (re-asked when empty) — the prompt states the
+       purpose: this endpoint serves the provider's models; the answer writes the
+       agent.base_url key of web.yml (a plain address, not a Jinja2 template).
+    3. Ask generation_model as a required input (re-asked when empty) — the prompt states the
        purpose: this model writes the browser-step code.
-    3. Ask classification_model as a required input (re-asked when empty) — the prompt states
+    4. Ask classification_model as a required input (re-asked when empty) — the prompt states
        the purpose: this model classifies captured steps.
-    4. Ask site_base_url as an optional free-text Jinja2 template (empty default, the empty
+    5. Ask site_base_url as an optional free-text Jinja2 template (empty default, the empty
        answer meaning unset) — the tested site's base URL (a Jinja2 template; the answer
        writes the top-level base_url key of web.yml, rendered once at configphase by the
        plugin).
-    5. Ask browser_name as a choice of the five runtime-accepted names — chromium|firefox|webkit|
+    6. Ask browser_name as a choice of the five runtime-accepted names — chromium|firefox|webkit|
        chrome|msedge (default chromium); an out-of-matrix name is rejected at the prompt, never
        written to web.yml.
-    6. Ask headless as a confirm (default yes).
+    7. Ask headless as a confirm (default yes).
 
     Requirements:
     - The minimum only — the remaining `WebConfigKeys` arrive as commented examples in web.yml;
@@ -496,8 +499,8 @@ Annotations: |
       inside the agent group (the agent.polling block included).
     - The contribution is the surveyed minimum in the nested layout — strict false (an active
       default, not surveyed), base_url (top level, when answered non-empty), agent {provider,
-      generation_model, classification_model, interactive false (an active default, not
-      surveyed)}, browser {name, headless}.
+      base_url, generation_model, classification_model, interactive false (an active default,
+      not surveyed)}, browser {name, headless}.
     - The answers shape feeds `build_web_config_data`; an empty site_base_url answer feeds it as
       the empty string (the payload builder then writes no top-level base_url).
     - The browser choice mirrors the runtime's accepted browser matrix exactly — the single
@@ -566,8 +569,9 @@ Annotations: |
     2. When the site_base_url answer is a non-empty string, emit the top-level base_url with
        it (the tested site's address — a Jinja2 template the plugin renders once at
        configphase).
-    3. Emit the agent group with the three surveyed members — provider, generation_model,
-       classification_model — plus interactive false (the active written default).
+    3. Emit the agent group with the four surveyed members — provider, base_url (the LLM API
+       endpoint), generation_model, classification_model, in the `WebConfigKeys` declaration
+       order — plus interactive false (the active written default).
     4. Emit the browser group with name and headless (the surveyed browser name and the
        headless default).
     5. Read `autonomous`; a true answer appends the pipelines entry of the web.automate axis
@@ -577,9 +581,9 @@ Annotations: |
        pipelines.
 
     Requirements:
-    - base_url appears only when answered non-empty; the key order is fixed (strict,
+    - The top-level base_url appears only when answered non-empty; the key order is fixed (strict,
       base_url, agent, browser, pipelines last).
-    - The agent group is always present with its three surveyed members plus the interactive
+    - The agent group is always present with its four surveyed members plus the interactive
       false default; the browser group with name and headless.
     - The payload matches the canonical layout reference of the task (the top-level base_url,
       no site group).

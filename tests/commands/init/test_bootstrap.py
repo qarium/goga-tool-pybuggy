@@ -92,11 +92,13 @@ _PACKAGED_USAGES = {
 _SANDBOX_STEMS = ("sandbox-session", "sandbox-file", "data-operations", "migration-set")
 
 # The surveyed nested minimum as the onboarding engine serializes it — the surveyed members
-# active, every other nested key absent (the web documenter's input shape).
+# active (the LLM endpoint included), every other nested key absent (the web documenter's input
+# shape).
 _SURVEYED_MINIMUM_SOURCE = (
     "strict: false\n"
     "agent:\n"
     "  provider: openai\n"
+    "  base_url: https://llm.example\n"
     "  generation_model: g\n"
     "  classification_model: c\n"
     "  interactive: false\n"
@@ -107,7 +109,6 @@ _SURVEYED_MINIMUM_SOURCE = (
 
 # The pinned record texts of the surveyed minimum's absent agent scalars — the walk order.
 _ABSENT_AGENT_RECORDS = (
-    "base_url: ''",
     "model: ''",
     "generation_prompt: ''",
     "classification_prompt: ''",
@@ -671,7 +672,7 @@ class TestDocumentWebConfigExamples:
         assert document_web_config_examples(document) is document
 
         text = _round_trip_dump(_round_trip_yaml(), document)
-        assert "  # base_url: ''" in text
+        assert "  # base_url" not in text  # the surveyed LLM endpoint is active, never documented
 
         for record in _ABSENT_AGENT_RECORDS:
             assert text.count(f"# {record}") == 1, record
@@ -683,8 +684,15 @@ class TestDocumentWebConfigExamples:
 
         data = yaml.safe_load(text)
         assert list(data) == ["strict", "agent", "browser"]
-        assert list(data["agent"]) == ["provider", "generation_model", "classification_model", "interactive"]
+        assert list(data["agent"]) == [
+            "provider",
+            "base_url",
+            "generation_model",
+            "classification_model",
+            "interactive",
+        ]
         assert data["agent"]["provider"] == "openai"
+        assert data["agent"]["base_url"] == "https://llm.example"
         assert data["browser"] == {"name": "chromium", "headless": True}
 
     def test_document_web_config_examples_is_idempotent(self, tmp_path, monkeypatch):
@@ -730,6 +738,7 @@ class TestDocumentWebConfigExamples:
         data = yaml.safe_load(text)
         assert list(data["agent"]) == [
             "provider",
+            "base_url",
             "generation_model",
             "classification_model",
             "interactive",
@@ -760,6 +769,7 @@ class TestDocumentWebConfigExamples:
         assert plugin.activation.polling_delay == 0.5
         # the surveyed values survive the uncommenting — records never overwrite active keys
         assert plugin.activation.provider == "openai"
+        assert plugin.activation.base_url == "https://llm.example"
         assert plugin.activation.browser.screen == ""
         assert plugin.activation.browser.speed == 100
         assert plugin.activation.browser.timeout == 30
@@ -782,7 +792,7 @@ class TestDocumentWebConfigExamples:
         text = _round_trip_dump(_round_trip_yaml(), document)
 
         assert re.search(r"^# base_url", text, re.MULTILINE) is None
-        assert "  # base_url: ''" in text  # the agent record is present as usual
+        assert "  base_url: https://llm.example" in text  # the surveyed agent endpoint stays active
 
     def test_document_web_config_examples_keeps_the_active_top_level_base_url(self, tmp_path, monkeypatch):
         """A surveyed source with a site answer documents the records, the active top-level
@@ -796,7 +806,7 @@ class TestDocumentWebConfigExamples:
         first = _round_trip_dump(_round_trip_yaml(), document)
 
         assert "base_url: https://{{ HOST }}/app" in first  # the template survives verbatim
-        assert "  # base_url: ''" in first  # the agent record still lands inside the group
+        assert "  base_url: https://llm.example" in first  # the surveyed agent endpoint stays active
         assert re.search(r"^# base_url", first, re.MULTILINE) is None  # the active key gains no record
 
         monkeypatch.chdir(tmp_path)
@@ -810,13 +820,47 @@ class TestDocumentWebConfigExamples:
         assert run_bootstrap(template_mode=False) == 0
         assert web_config.read_text(encoding="utf-8") == first  # the caller writes the documented dump
 
+    def test_document_web_config_examples_documents_an_unsurveyed_agent_base_url(self, tmp_path, monkeypatch):
+        """A ``web.yml`` written before the LLM endpoint was surveyed (no ``agent.base_url``) gains the
+        commented ``base_url`` record in the walk order — between provider and the models; driven
+        through the caller's write-back, the path every pre-endpoint-survey project takes."""
+        unsurveyed_endpoint = _SURVEYED_MINIMUM_SOURCE.replace("  base_url: https://llm.example\n", "")
+        document = _round_trip_yaml().load(unsurveyed_endpoint)
+        document_web_config_examples(document)
+        first = _round_trip_dump(_round_trip_yaml(), document)
+
+        assert "  # base_url: ''" in first  # the absent endpoint is documented as usual
+        assert "  # model: ''" in first
+        # the records land in the walk order — above the next active key, the generation model
+        assert (
+            first.index("  provider: openai")
+            < first.index("  # base_url: ''")
+            < first.index("  # model: ''")
+            < first.index("  generation_model: g")
+        )
+
+        data = yaml.safe_load(first)
+        assert "base_url" not in data["agent"]  # a record never activates a key
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(importlib.metadata, "version", lambda _name: "2.0.3")
+        _seed_bootstrap_target(tmp_path)
+
+        web_config = tmp_path / ".goga" / "tools" / "pybuggy" / "web.yml"
+        web_config.parent.mkdir(parents=True, exist_ok=True)
+        web_config.write_text(unsurveyed_endpoint, encoding="utf-8")
+
+        assert run_bootstrap(template_mode=False) == 0
+        assert web_config.read_text(encoding="utf-8") == first  # the caller writes the documented dump
+
     def test_document_web_config_examples_pins_records_in_walk_order(self):
         """Records land in walk order — the tail records and the polling block above the last active key."""
         document = _round_trip_yaml().load(_SURVEYED_MINIMUM_SOURCE)
         document_web_config_examples(document)
         text = _round_trip_dump(_round_trip_yaml(), document)
 
-        assert text.index("  # base_url: ''") < text.index("  generation_model:")
+        # the surveyed endpoint stays second in the group; the records flush above the next active key
+        assert text.index("  base_url: https://llm.example") < text.index("  # model: ''")
         assert text.index("  # model: ''") < text.index("  generation_model:")
         assert text.index("  # generation_prompt: ''") < text.index("  interactive:")
         assert text.index("  # generation_attempts: 3") < text.index("  interactive:")

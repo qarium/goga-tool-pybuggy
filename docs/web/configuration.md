@@ -77,7 +77,7 @@ The `agent` section (the LLM step generation):
 | Key | Type | Default | Meaning |
 |-----|------|---------|---------|
 | `agent.provider` | `openai` \| `anthropic` | `openai` | the LLM provider of the one-time step generation |
-| `agent.base_url` | `str` | `""` | the optional LLM API proxy endpoint; empty uses the provider default |
+| `agent.base_url` | `str` | `""` | the LLM API endpoint the provider's models are served through — a proxy or a self-hosted gateway; `pybuggy init` asks it as a required input (an empty value names the provider's public endpoint) |
 | `agent.model` | `str` | `""` | the shared model override; empty means no override |
 | `agent.generation_model` | `str` | `""` | the model for step-code generation |
 | `agent.classification_model` | `str` | `""` | the model for step classification |
@@ -197,18 +197,19 @@ required in or above the run directory.
 
 ## The surveyed minimum
 
-`goga tool pybuggy init` (test kind `web` or `both`) asks six questions — `provider`,
-`generation_model` (required), `classification_model` (required), the tested-site
-`base_url` (optional, a Jinja2 template; empty writes no top-level `base_url`),
-`browser.name` (default `chromium`), `browser.headless` (default yes) — and writes the
-answered values in the grouped layout with the fixed key order (`strict`, `base_url`,
-`agent`, `browser`, `pipelines` last):
+`goga tool pybuggy init` (test kind `web` or `both`) asks seven questions — `provider`,
+`agent.base_url` (required), `generation_model` (required), `classification_model`
+(required), the tested-site `base_url` (optional, a Jinja2 template; empty writes no
+top-level `base_url`), `browser.name` (default `chromium`), `browser.headless` (default
+yes) — and writes the answered values in the grouped layout with the fixed key order
+(`strict`, `base_url`, `agent`, `browser`, `pipelines` last):
 
 ```yaml
 strict: false
 base_url: https://{{ STAGE }}.example.com
 agent:
   provider: openai
+  base_url: https://llm.example
   generation_model: glm-5.3
   classification_model: glm-5.3
   interactive: false

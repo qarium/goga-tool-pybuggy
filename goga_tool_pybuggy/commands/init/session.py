@@ -234,15 +234,17 @@ def survey_web_config() -> dict[str, object]:
     The minimum only — the remaining ``WebConfigKeys`` arrive as commented examples in the
     written ``web.yml`` (the bootstrap's example documentation). The LLM prompts state their
     purpose — browser steps are written and classified by the provider's models — so a web-only
-    user can answer them; the models stay required. The browser name is a choice of the
-    runtime-accepted ``_BROWSER_NAMES``, so an invalid name never reaches ``web.yml``.
+    user can answer them; the LLM endpoint and the models stay required. The browser name is a
+    choice of the runtime-accepted ``_BROWSER_NAMES``, so an invalid name never reaches
+    ``web.yml``.
 
     Returns:
-        The six surveyed keys — ``provider``, ``generation_model``, ``classification_model``,
-        ``site_base_url``, ``browser_name``, and ``headless`` — the exact shape
-        :func:`build_web_config_data` maps. The site base URL is optional: the answer writes
-        the top-level ``base_url`` key of ``web.yml`` (rendered once at configphase by the
-        plugin); an empty entry leaves the tested-site address unset.
+        The seven surveyed keys — ``provider``, ``agent_base_url``, ``generation_model``,
+        ``classification_model``, ``site_base_url``, ``browser_name``, and ``headless`` — the
+        exact shape :func:`build_web_config_data` maps. The LLM endpoint answer writes
+        ``agent.base_url`` of ``web.yml``; the site base URL is optional: the answer writes the
+        top-level ``base_url`` key (rendered once at configphase by the plugin), an empty entry
+        leaves the tested-site address unset.
 
     Raises:
         click.Abort: Forwarded unchanged from a cancelled prompt; the mediator drops the
@@ -254,6 +256,7 @@ def survey_web_config() -> dict[str, object]:
             type=click.Choice(["openai", "anthropic"]),
             default="openai",
         ),
+        "agent_base_url": _required("LLM API base URL (the endpoint serving the provider's models, required)"),
         "generation_model": _required("Generation model (the LLM writing the browser-step code, required)"),
         "classification_model": _required("Classification model (the LLM classifying captured steps, required)"),
         "site_base_url": click.prompt(
@@ -324,9 +327,10 @@ def build_web_config_data(
     the payload is the surveyed minimum in the grouped layout, in the fixed key order
     ``strict``, ``base_url``, ``agent``, ``browser``, ``pipelines`` last: the active ``strict``
     default, the top-level ``base_url`` when a non-empty site answer was given, the ``agent``
-    group with the three surveyed members plus the active ``interactive`` default, and the
-    ``browser`` group with name and headless. The answer values pass verbatim — no casting, no
-    commented records (the documenter owns them).
+    group with the four surveyed members — provider, base_url, generation_model,
+    classification_model — plus the active ``interactive`` default, and the ``browser`` group
+    with name and headless. The answer values pass verbatim — no casting, no commented records
+    (the documenter owns them).
 
     Args:
         answers: The ``survey_web_config`` answers.
@@ -345,6 +349,7 @@ def build_web_config_data(
 
     payload[WebConfigKeys.AGENT.value] = {
         WebConfigKeys.AGENT_PROVIDER.value.partition(".")[2]: answers["provider"],
+        WebConfigKeys.AGENT_BASE_URL.value.partition(".")[2]: answers["agent_base_url"],
         WebConfigKeys.AGENT_GENERATION_MODEL.value.partition(".")[2]: answers["generation_model"],
         WebConfigKeys.AGENT_CLASSIFICATION_MODEL.value.partition(".")[2]: answers["classification_model"],
         WebConfigKeys.AGENT_INTERACTIVE.value.partition(".")[2]: False,

@@ -57,9 +57,11 @@ _API_ANSWERS = {
     "assert_delay": "",
 }
 
-# The survey_web_config output — the six-key web minimum the payload builder maps.
+# The survey_web_config output — the seven-key web minimum the payload builder maps; the
+# optional site base URL unanswered (the empty answer the payload builder drops).
 _WEB_ANSWERS = {
     "provider": "openai",
+    "agent_base_url": "https://llm.example",
     "generation_model": "g",
     "classification_model": "c",
     "site_base_url": "",
@@ -71,6 +73,7 @@ _WEB_ANSWERS = {
 # top-level base_url, the anthropic minimum of the layout reference.
 _NESTED_ANSWERS = {
     "provider": "anthropic",
+    "agent_base_url": "https://llm.example",
     "generation_model": "claude-3-7",
     "classification_model": "claude-3-7",
     "site_base_url": "https://{{ HOST }}",
@@ -78,7 +81,11 @@ _NESTED_ANSWERS = {
     "headless": True,
 }
 
-# The site-ask prompt text of survey_web_config — the optional fourth question, naming the
+# The LLM-endpoint ask prompt text of survey_web_config — the required second question, naming
+# the agent.base_url destination of the grouped web.yml layout.
+_AGENT_URL_PROMPT = "LLM API base URL (the endpoint serving the provider's models, required)"
+
+# The site-ask prompt text of survey_web_config — the optional fifth question, naming the
 # top-level base_url destination of the grouped web.yml layout.
 _SITE_PROMPT = (
     "Tested-site base URL (a Jinja2 template; the answer writes the top-level base_url key "
@@ -477,14 +484,16 @@ class TestSurveyAutonomy:
 
 
 class TestSurveyWebConfig:
-    """The web minimum survey — the five asks of the web amendment branch."""
+    """The web minimum survey — the six asks of the web amendment branch."""
 
     def test_survey_web_config_asks_minimum_in_order(self, monkeypatch):
-        """The provider, the two required models, the site base URL, the browser name, then headless."""
+        """The provider, the LLM endpoint, the two required models, the site base URL, the browser
+        name, then headless."""
         scripted = _ScriptedClick(
             confirms=[True],
             prompts=[
                 ("LLM provider (writes and classifies the browser-test steps)", "openai"),
+                (_AGENT_URL_PROMPT, "https://llm.example"),
                 ("Generation model (the LLM writing the browser-step code, required)", "g"),
                 ("Classification model (the LLM classifying captured steps, required)", "c"),
                 (_SITE_PROMPT, "https://{{ STAGE }}.example.com"),
@@ -496,6 +505,7 @@ class TestSurveyWebConfig:
         assert survey_web_config() == dict(_WEB_ANSWERS) | {"site_base_url": "https://{{ STAGE }}.example.com"}
         assert [text for text, _default in scripted.prompt_calls] == [
             "LLM provider (writes and classifies the browser-test steps)",
+            _AGENT_URL_PROMPT,
             "Generation model (the LLM writing the browser-step code, required)",
             "Classification model (the LLM classifying captured steps, required)",
             _SITE_PROMPT,
@@ -503,12 +513,15 @@ class TestSurveyWebConfig:
         ]
         assert scripted.confirm_calls == [("Run the browser headless?", True)]
 
-    def test_survey_web_config_reasks_empty_models(self, monkeypatch):
-        """Empty model entries re-ask with the (required) prompt suffix; the site ask accepts empty."""
+    def test_survey_web_config_reasks_empty_required_asks(self, monkeypatch):
+        """Empty entries of the three required asks re-ask with the (required) prompt suffix; the site ask
+        accepts empty."""
         scripted = _ScriptedClick(
             confirms=[False],
             prompts=[
                 ("LLM provider (writes and classifies the browser-test steps)", "anthropic"),
+                (_AGENT_URL_PROMPT, ""),
+                (f"{_AGENT_URL_PROMPT} (required)", "https://llm.example"),
                 ("Generation model (the LLM writing the browser-step code, required)", ""),
                 ("Generation model (the LLM writing the browser-step code, required) (required)", "g"),
                 ("Classification model (the LLM classifying captured steps, required)", ""),
@@ -521,6 +534,7 @@ class TestSurveyWebConfig:
 
         assert survey_web_config() == {
             "provider": "anthropic",
+            "agent_base_url": "https://llm.example",
             "generation_model": "g",
             "classification_model": "c",
             "site_base_url": "",
@@ -528,10 +542,28 @@ class TestSurveyWebConfig:
             "headless": False,
         }
 
+    def test_survey_web_config_strips_the_llm_endpoint_answer(self, monkeypatch):
+        """The LLM endpoint answer is stripped — surrounding whitespace never reaches agent.base_url."""
+        scripted = _ScriptedClick(
+            confirms=[True],
+            prompts=[
+                ("LLM provider (writes and classifies the browser-test steps)", "openai"),
+                (_AGENT_URL_PROMPT, "  https://llm.example/v1  "),
+                ("Generation model (the LLM writing the browser-step code, required)", "g"),
+                ("Classification model (the LLM classifying captured steps, required)", "c"),
+                (_SITE_PROMPT, ""),
+                ("Browser name", "chromium"),
+            ],
+        )
+        _patch_scripted_click(monkeypatch, scripted)
+
+        assert survey_web_config()["agent_base_url"] == "https://llm.example/v1"
+
     def test_survey_web_config_browser_name_is_a_choice_of_the_runtime_matrix(self, monkeypatch):
         """The browser ask offers exactly the five runtime-accepted names, defaulting to chromium."""
         seen: list[tuple[str, object, object]] = []
         required_answers = {
+            _AGENT_URL_PROMPT: "https://llm.example",
             "Generation model (the LLM writing the browser-step code, required)": "g",
             "Classification model (the LLM classifying captured steps, required)": "c",
         }
@@ -539,7 +571,7 @@ class TestSurveyWebConfig:
         def _prompt(text: str, default: object = None, **kwargs: object) -> object:
             seen.append((text, default, kwargs.get("type")))
             # The required asks carry an empty default — answer them, never loop; the optional
-            # asks (the site base URL) keep their own default.
+            # asks (the two base URLs) keep their own default.
             return required_answers.get(text, default)
 
         monkeypatch.setattr(session_module.click, "prompt", _prompt)
@@ -547,7 +579,8 @@ class TestSurveyWebConfig:
 
         assert survey_web_config()["browser_name"] == "chromium"
 
-        text, default, choice = seen[4]
+        # The provider choice, the LLM endpoint, the two models, the site base URL — then the browser.
+        text, default, choice = seen[5]
         assert (text, default) == ("Browser name", "chromium")
         assert isinstance(choice, click.Choice)
         assert list(choice.choices) == ["chromium", "firefox", "webkit", "chrome", "msedge"]
@@ -563,8 +596,17 @@ class TestBuildWebConfigData:
         assert list(payload) == ["strict", "base_url", "agent", "browser"]
         assert payload["strict"] is False
         assert payload["base_url"] == "https://{{ HOST }}"
+        # the LLM endpoint lands between provider and generation_model — the WebConfigKeys order
+        assert list(payload["agent"]) == [
+            "provider",
+            "base_url",
+            "generation_model",
+            "classification_model",
+            "interactive",
+        ]
         assert payload["agent"] == {
             "provider": "anthropic",
+            "base_url": "https://llm.example",
             "generation_model": "claude-3-7",
             "classification_model": "claude-3-7",
             "interactive": False,
@@ -580,6 +622,13 @@ class TestBuildWebConfigData:
 
         assert "base_url" not in payload
         assert list(payload) == ["strict", "agent", "browser"]
+
+    def test_build_web_config_data_llm_endpoint_rides_the_agent_group_only(self):
+        """The LLM endpoint answer writes agent.base_url and never leaks to the top level."""
+        payload = build_web_config_data(dict(_WEB_ANSWERS), None)
+
+        assert payload["agent"]["base_url"] == "https://llm.example"
+        assert "base_url" not in payload  # the top-level key is the tested site's alone
 
     def test_build_web_config_data_non_empty_site_answer_writes_the_top_level_base_url(self):
         """A non-empty site answer writes the top-level base_url — no site group ever."""
@@ -623,6 +672,7 @@ class TestBuildWebConfigData:
 
         assert plugin.activation is not None
         assert plugin.activation.provider == "anthropic"
+        assert plugin.activation.base_url == "https://llm.example"  # agent.base_url — the LLM endpoint slot
         assert plugin.activation.generation_model == "claude-3-7"
         assert plugin.activation.site.base_url == "https://example.test"
         assert plugin.activation.browser.name == "firefox"
