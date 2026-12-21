@@ -100,12 +100,27 @@ requirements:
 
 1. Topic pages — as paths relative to base_url (as in §2).
 2. External pages — as full URLs of a foreign origin with the "external" mark.
+3. A parameterized page (§2 carries a route with `:name` tokens and/or query keys) — activated
+   with one flat mapping (`with page_<name>(params={":shard": 0, "search": "ноутбук"}) as page:`),
+   its keys and values matching the Routine's `Data: params`; the runtime percent-encodes the
+   query values.
+4. A page reached by an interaction (§2 "Reached by: interaction" — fill + Enter, click a card) —
+   no activation in the test; its checks follow the interaction through the page fixture; an
+   address expectation after the interaction — the observed address compared with
+   `url_for(params={...})` of the test's own `params`.
 
 Findings:
 
 - a bare host without a scheme;
 - a path not from §2;
-- a foreign domain without the mark.
+- a foreign domain without the mark;
+- a full URL of the tested site in a test sentence — **High** (fix — the activation with the
+  `Data:` `params` mapping; after an interaction — `url_for(params={...})` of the test's `params`);
+- a keyword-parameter activation in a test (`page_<name>(id=…)`, `page_<name>(query=…)`) — **High**
+  (fix — the `params={...}` mapping of the Routine's `Data: params`);
+- the activation's `params` mapping not matching the Routine's `Data: params` — a key or a value
+  differs (undeclared / renamed / a different value);
+- a reached-by-interaction page activated in the test — **High**.
 
 ### Step 6. Step cache
 
@@ -167,8 +182,9 @@ decorator / order)]
 
 ## Page addressing compliance
 
-[Table: Test | Sentence with an address | Status (ok — a path from §2 / an external full URL /
-a path not from §2 / a foreign origin without the mark)]
+[Table: Test | Sentence with an address | Status (ok — a path from §2 / a parameterized activation
+`params={...}` matching `Data: params` / an external full URL / a path not from §2 / a foreign
+origin without the mark / a full URL of the tested site / a keyword-parameter activation)]
 
 ## Step cache
 

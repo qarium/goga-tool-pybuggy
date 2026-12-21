@@ -132,7 +132,19 @@ For each routine — every step sentence, top-level and nested in a group (and t
 3. **Page addressing**: the topic's pages — by paths relative to the §1 Base URL (matching the
    §2 pages); an external page — the full URL of a foreign origin marked "external". Addressing
    outside the Base URL model (a bare host without a scheme, a path not from §2, a foreign domain
-   without the mark) — **High**.
+   without the mark) — **High**. A parameterized page (§2 carries a route with `:name` tokens
+   and/or query keys) is addressed by its §2 route ("Open the `/catalog/:id/detail` page"), its
+   `params:` mapping declared in `Data:` (`params: {":shard": 0, "search": "ноутбук"}`) — every
+   token key (`:name`) and every query key of the page present by that exact key, flowing into
+   the activation call as `params={...}`; a missing key
+   or an extra `:`-key — **High**; a concrete instance path written where §2 carries a route —
+   **Medium** (fix — the route + the `Data:` `params` mapping); a `{name}` brace placeholder in a
+   sentence — **High** (fix — the `:name` form of the §2 route); a query address of the tested
+   site written as a full URL in a sentence — **High** (fix — the §2 route + the `Data:` `params`
+   mapping); a navigation sentence for a page reached by an interaction (§2 "Reached by:
+   interaction" — fill + Enter, click a card) — **High**
+   (fix — drop the navigation sentence; the checks follow the interaction through the page fixture
+   without activation).
 4. **Expectations are separate verification sentences** (a future `page.expect` at the top level,
    `g.expect` inside a group) and concrete:
    verbatim text in quotes / an address (a path relative to the Base URL or a full URL) / an

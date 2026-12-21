@@ -49,11 +49,13 @@ You show each routine to the user and wait for approval; apply edits when needed
    precondition/entry pages first, then target pages); `location: test_<name>.py`.
 6. **Annotation** — strict structure (goga-cell / cookbook):
     - Purpose (what the routine checks and why — a behavioral statement of the requirement) →
-    - `Precondition:` (one bullet per signature fixture: `` `page_<name>` `` — page fixture with module and path;
-        + preconditions) →
+    - `Precondition:` (one bullet per signature fixture: `` `page_<name>` `` — page fixture with module and path
+        (a parameterized page — its §2 route with its `:name` tokens and query keys:
+        `/catalog/:shard/search.aspx` — `:shard`, `search`); + preconditions) →
     - `Data:` (variable captures; values the test sets itself — fills in/selects/produces through preparation —
       are declared here even with a single variant and flow from `Data:` into steps and checks and into
-      the arguments of a page-object method the Routine calls; parameterization
+      the arguments of a page-object method the Routine calls; a parameterized page — one `params:`
+      mapping (`params: {":shard": 0, "search": "ноутбук"}`); parameterization
       variants; omit if empty) →
     - `Prompt:` (per-test extra generation instructions — page quirks from §2 that hinder generation: cookie
       banner, native `<select>`, date format; page oddities only, no element addressing — locators/selectors/
@@ -80,6 +82,18 @@ You show each routine to the user and wait for approval; apply edits when needed
       even those known from exploration);
     - the address of a page under test is a path relative to base_url (`/catalog`, from §2); use a full URL only
       for an external page (foreign origin);
+    - a navigation step for a parameterized page (§2 carries a route with `:name` tokens and/or query keys)
+      names the page by its §2 route ("Open the `/catalog/:id/detail` page"); the Routine declares ONE
+      `params:` mapping in `Data:` — `params: {":shard": 0, "search": "ноутбук"}` — every `:name` token of
+      the route and every query key of the page present by that exact key; the mapping flows into the
+      activation call by keyword (`params=`) — the tested site's own query address never appears in a sentence;
+    - a page reached by an interaction (§2 "Reached by: interaction" — fill + Enter, click a card) gets no
+      navigation sentence and no activation: its checks are expect sentences after the interaction, run through
+      the page fixture without activation (the page is already open; activating would navigate away from the
+      state the scenario reached);
+    - an address expectation after an interaction (arriving by click / fill + Enter) compares the observed
+      address with `url_for(params={...})` of the Routine's own `params` (the runtime percent-encodes the
+      query values), never as a full URL of the tested site;
     - secrets are forbidden (login — "Log in as test user `<role>`", values come from env/usage file);
     - every check is a separate expect sentence — at the top level or as a nested item of its group;
         - exception — transient toasts/banners that disappear on their own after N seconds (timing from the §2

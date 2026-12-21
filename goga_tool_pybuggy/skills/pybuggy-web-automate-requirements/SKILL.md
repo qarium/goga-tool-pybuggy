@@ -121,11 +121,17 @@ An empty section = an incomplete sub-skill = STOP of the pipeline.
     - pages stage: `goga tool pybuggy page generate <path> <name>` — fixture `page_<name>`, class `<Name>Page`, module
       `pages/**`
     - an existing module is not overwritten
+    - a page with a route parameter binds the route as `:name` tokens — `goga tool pybuggy page generate
+      "/catalog/:id/detail" product` — never an observed instance; record its parameters and how the
+      page is reached (direct open / interaction)
     - the site root is a page object too: `goga tool pybuggy page generate / <name>` (the name is mandatory —
       there is no last segment to derive it from) binds the root path `/`, and its activation opens the base URL
       verbatim — never a full URL typed into a step sentence
-    - external pages (a different origin) and query-string addresses — literal navigation: the full URL
-      in the step proposal
+    - a query address of the tested site is a page object too — the query is declared neither on the page object
+      nor in the command (`goga tool pybuggy page generate "/catalog/:shard/search.aspx" search`): its query
+      parameters are given per call in `params` (`page_<name>(params={":shard": 0, "search": "ноутбук"})` —
+      the input keys recorded in §2, noise keys stripped), never a full URL in a step sentence
+    - external pages (a different origin) — literal navigation only: the full URL in the step proposal
 - store the final artifact at the path printed by `goga history path -f requirements.md` (the history directory of the
   current topic)
 - ask the user open questions with answer options

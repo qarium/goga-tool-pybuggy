@@ -40,7 +40,18 @@ reference. The reference is based on the project's cooks file, not on guesswork.
       construction and **returns the page instance** — the object the test receives as its parameter. The page object is
       **callable** (`__call__`): the activation call `page_<name>()` opens the page (one action step carrying the full
       URL composed from the top-level `base_url`) and returns the instance; `with page_<name>() as page:` scopes the work on the
-      opened page. The `page.step/expect/group` surface is proxied (the same sentences and keyword-only parameters as
+      opened page. A path may carry `:name` route tokens (`page_product` binds `/catalog/:id/detail`,
+      `page_search` — `/catalog/:shard/search.aspx`) — the page is templated, and the activation takes one flat
+      `params=` mapping, the mirror of the api kind (`endpoint(params={":id": "42", "q": "x"})` ↔
+      `with page_<name>(params={":shard": 0, "search": "ноутбук"}) as page:`): the `:`-keys fill the path tokens,
+      the rest form the query string, percent-encoded by the runtime. `url_for(params={...})` renders the canonical
+      percent-encoded address (UTF-8, spaces → `+`, `&`/`=`/`#` escaped); `url` raises before the first activation
+      of a templated page.
+      Either way the activation step is generated in the dynamic form
+      (`Open {% dynamic vars.url %}`) — one cache entry for any values; a page reached by an interaction
+      (§2 "Reached by: interaction" — fill + Enter, click a card) is used without activation — the page is
+      already open.
+      The `page.step/expect/group` surface is proxied (the same sentences and keyword-only parameters as
       the runtime's); generate the skeleton with `goga tool pybuggy page generate <path> <name>` — the site root too:
       `page generate / <name>` binds `/` and its activation opens the base URL verbatim; `pages/` fixtures are
       picked up automatically.

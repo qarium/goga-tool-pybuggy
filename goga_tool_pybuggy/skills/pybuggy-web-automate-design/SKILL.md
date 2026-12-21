@@ -90,7 +90,21 @@ Establish the following before invoking the goga skill and hold it for the entir
     - a navigation sentence with a path ("Open the page `/login`") materializes
       by **activating the page fixture** `page_<name>()` — the call opens the page in one step,
       and the URL is composed by the runtime from the top-level `base_url`;
-    - an inline step with a full URL — external pages (foreign origin) and query addresses only.
+    - a templated page (path tokens and/or query keys — `:name` tokens in the path) materializes
+      as `with page_<name>(params={<Data: params>}) as page:` — one flat `params` mapping from the
+      Routine's `Data:` (`params={":shard": 0, "search": "ноутбук"}` — `:`-keys fill the path tokens,
+      the rest form the query string, percent-encoded by the runtime); its activation step is
+      generated in the dynamic form
+      (`Open {% dynamic vars.url %}`) — one cache entry for any values — the site's own query
+      address never appears in a sentence;
+    - a page reached by an interaction (§2 "Reached by: interaction" — fill + Enter, click a card)
+      is used **without activation** — `page_<name>.expect(...)` / methods after the interaction
+      step (the page is already open; activating would navigate away from the state the scenario
+      reached);
+    - an address expectation after an interaction compares the observed address with
+      `url_for(params={...})` of the test's own `params` (the query values percent-encoded by the
+      runtime), never a full URL of the tested site;
+    - an inline step with a full URL — external pages (foreign origin) only.
 - **Step generation and cache:**
     - the **first** run of a test generates the Playwright code of each sentence via the LLM
       (provider/model from `.goga/tools/pybuggy/web.yml`);
@@ -131,6 +145,11 @@ Arguments: `$ARGUMENTS`
    deliverable is `test_*.py` using page-object fixtures (`page_<name>`; external/literal pages
    open by full-URL step sentences through the page fixture's surface) with step sentences (one action per step,
    site pages addressed as paths relative to the base URL with external pages by full URLs,
+   a templated page (path tokens and/or query keys) activated with the `params` mapping from
+   the Routine's `Data:` (`with page_<name>(params={<Data: params>}) as page:`, its activation
+   step in the dynamic form — one cache entry for any values), a page reached by an interaction
+   used without activation, an address expectation after an interaction compared against
+   `url_for(params={...})` of the test's own `params` (never a full URL of the tested site),
    expectations as separate expect-steps; group items — the steps of one work context with
    nested items — materialize as `with page.group(...) as g:` blocks with `g.step`/`g.expect`
    inside); goal sentences carrying a
@@ -145,6 +164,11 @@ Arguments: `$ARGUMENTS`
     - describes web test generation: page fixtures `page_<name>`, step sentences, group items as
       `with page.group(…) as g:` blocks with `g.step`/`g.expect` inside,
       directories `tests/web/<cell>/`;
+    - prescribes a templated page's activation as `with page_<name>(params={<Data: params>}) as page:`
+      with the mapping declared in the Routine's `Data:` (path tokens and query keys alike, the
+      activation step in the dynamic form — one cache entry for any values), a page reached by an
+      interaction without activation, and an address expectation after an interaction compared
+      against `url_for(params={...})` of the test's own `params` (never a full URL of the tested site);
     - keeps the sentence markers verbatim — `{{ … }}` / `{{ vars.… }}` interpolations,
       `{% var %}` captures, `{% dynamic %}` references — python values only through
       `vars={...}`;

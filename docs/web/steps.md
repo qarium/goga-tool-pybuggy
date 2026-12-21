@@ -142,6 +142,13 @@ Two sentences share one value (`name` — a plain value passed twice) and one ta
   input, `video_title` for a capture — so one name may serve as both in one sentence, each read
   through its own key. The cache address, the log line and the Allure step title keep the tag
   verbatim.
+- The parameterized page activation is a dynamic step —
+  `page_search(params={":shard": 0, "search": "ноутбук"})`, the page of the
+  `/catalog/:shard/search.aspx` templated path, opens through `Open {% dynamic vars.url %}`: the
+  address `url_for(params=...)` renders as the `url` input, so the page's `__call__` keeps one
+  cache entry for any parameter values, path and/or query parameters alike, given as one `params`
+  mapping. A page reached by an interaction (a card click) is not activated — the page is
+  already open (see [Tested-site pages](index.md#tested-site-pages-basepage)).
 - Hygiene: the runtime writes a resolved value into no request and no log record. The exception
   is the error of a failed comparison — its text may quote the value, and the requests and logs
   that follow the failure read that text.

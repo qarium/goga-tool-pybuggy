@@ -8,10 +8,18 @@ from goga_tool_pybuggy.web.pages import BasePage as LocatedBasePage
 from goga_tool_pybuggy.web.pages import _page_scope
 from prettyplay.failures import PrettyplayError
 
+#: The page with one route parameter and a query — the running example of the parameter model.
+_SEARCH = "/catalog/:shard/search.aspx"
+
 
 def _method_scope(page_class: type[BasePage], method: str) -> str:
     """The expected scope of a step called from a page method — the base scope plus the method."""
     return f"{_page_scope(page_class)}/{method}"
+
+
+def _dynamic_step(url: str, scope: str) -> tuple:
+    """The expected recorded call of a parameterized activation — the dynamic sentence, the address in ``vars``."""
+    return ("Open {% dynamic vars.url %}", None, None, {"url": url}, scope)
 
 
 class _FakeGroup:
@@ -55,7 +63,8 @@ class TestBasePageContract:
         assert "BasePage" in web_module.__all__
 
     def test_constructor_signature_matches_contract(self):
-        """`web` and `path` are positional; the path is required — no class fallback."""
+        """`web` and `path` are positional-or-keyword; the path is required — no class
+        fallback, no query argument: the query rides the ``params`` of the call."""
         parameters = list(inspect.signature(BasePage.__init__).parameters.values())[1:]
 
         assert [parameter.name for parameter in parameters] == ["web", "path"]
@@ -64,11 +73,20 @@ class TestBasePageContract:
         assert parameters[1].default is inspect.Parameter.empty
 
     def test_surface_matches_contract(self):
-        """`url` is a property; the step proxies, the call and the context manager are callable."""
+        """`url` is a property; `url_for`, the step proxies, the call and the context manager are callable."""
         assert isinstance(BasePage.url, property)
 
-        for name in ("step", "expect", "group", "__call__", "__enter__", "__exit__"):
+        for name in ("url_for", "step", "expect", "group", "__call__", "__enter__", "__exit__"):
             assert callable(getattr(BasePage, name)), name
+
+    def test_params_is_the_one_parameter_of_url_for_and_call(self):
+        """The api kind's parameter model: one flat ``params`` mapping, positional-or-keyword, ``None`` by default."""
+        for method in (BasePage.url_for, BasePage.__call__):
+            parameters = list(inspect.signature(method).parameters.values())[1:]
+
+            assert [parameter.name for parameter in parameters] == ["params"]
+            assert parameters[0].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+            assert parameters[0].default is None
 
     def test_goto_is_absent_from_the_public_surface(self):
         """The named navigation method is gone — the activation call owns the navigation."""
@@ -116,6 +134,13 @@ class TestBasePageUrl:
         """``/`` carries no non-empty segment — the same verbatim-base address as ``""``."""
         assert BasePage(FakeWeb("https://cabinet.example.com/app/"), path).url == "https://cabinet.example.com/app/"
 
+    def test_url_of_a_static_page_is_its_path_address_and_no_query(self):
+        """A static page declares no query — the query of an activation lives in the address that
+        call renders (``url_for``), never in ``url``."""
+        page = BasePage(FakeWeb("https://shop.example.com"), "/catalog")
+
+        assert page.url == "https://shop.example.com/catalog"
+
     def test_unset_base_url_fails_loudly_naming_the_directive(self):
         """A missing top-level `base_url` is the loud actionable failure naming web.yml."""
         with pytest.raises(PrettyplayError) as excinfo:
@@ -146,6 +171,313 @@ class TestBasePageSubclassing:
         page = BasePage(web, "/login")
 
         assert page.web is web
+
+
+class TestBasePagePathTemplate:
+    """Logic tests: the path template — ``:name`` route parameters validated at construction."""
+
+    @pytest.mark.parametrize(
+        ("path", "tokens"),
+        [
+            (_SEARCH, {"shard"}),
+            ("/users/:user_id/orders/:order_id", {"user_id", "order_id"}),
+            ("/:id", {"id"}),
+            ("/:id.json", {"id"}),
+            ("/file-:id", {"id"}),
+        ],
+    )
+    def test_a_path_of_tokens_constructs_with_its_token_names(self, path, tokens):
+        """A colon, then a Python identifier, ending at its token boundary — a valid template,
+        kept verbatim as the path; the names without the colon are the page's parameters."""
+        page = BasePage(FakeWeb("https://example.com"), path)
+
+        assert page.path == path
+        assert page._tokens == frozenset(tokens)
+
+    @pytest.mark.parametrize("path", ["/login", "/catalog/order-id", "/cabinet.v2", "", "/"])
+    def test_a_path_without_a_token_is_static(self, path):
+        """No colon opening an identifier — no parameters; dashes and dots of a literal never form one."""
+        assert BasePage(FakeWeb("https://example.com"), path)._tokens == frozenset()
+
+    @pytest.mark.parametrize("path", ["/catalog/{id}", "/catalog/{{id}}", "/catalog/{", "/catalog/}", "/catalog/a}b"])
+    def test_any_brace_fails_at_construction_hinting_the_token_form(self, path):
+        """A brace of any shape is no page placeholder — it is the prettyplay marker's territory;
+        the failure names the ``:name`` form to write instead."""
+        with pytest.raises(PrettyplayError) as excinfo:
+            BasePage(FakeWeb("https://example.com"), path)
+
+        assert "invalid page path" in str(excinfo.value)
+        assert path in str(excinfo.value)
+        assert "':name'" in str(excinfo.value)
+        assert "/catalog/:id/detail" in str(excinfo.value)
+
+    @pytest.mark.parametrize("path", ["/:9a", "/x/:", "/a:b", "/:order-id", "/:", ":a:b", "/:a-b", "/:id:"])
+    def test_a_colon_that_opens_no_token_fails_at_construction(self, path):
+        """A digit-led name, a lone colon, a colon glued to a preceding word char, a name running
+        into ``-`` + word char — no route parameter starts there, and the path is no template."""
+        with pytest.raises(PrettyplayError) as excinfo:
+            BasePage(FakeWeb("https://example.com"), path)
+
+        assert "invalid page path" in str(excinfo.value)
+        assert "':name'" in str(excinfo.value)
+        assert path in str(excinfo.value)
+
+
+class TestBasePageUrlFor:
+    """Logic tests: ``url_for`` — the tokens substituted, the query encoded, the checks before any rendering."""
+
+    @pytest.mark.parametrize(
+        ("base", "path", "expected"),
+        [
+            ("https://example.com", "/catalog/:id/detail", "https://example.com/catalog/42/detail"),
+            ("https://example.com/", "/catalog/:id/detail", "https://example.com/catalog/42/detail"),
+            (
+                "https://staging.example.com/app",
+                "catalog/:id/detail",
+                "https://staging.example.com/app/catalog/42/detail",
+            ),
+            (
+                "https://staging.example.com/app/",
+                "catalog/:id/detail",
+                "https://staging.example.com/app/catalog/42/detail",
+            ),
+        ],
+    )
+    def test_url_for_joins_base_and_rendered_path(self, base, path, expected):
+        """The tokens take the path parameter values; the join normalizes slashes exactly as ``url``."""
+        assert BasePage(FakeWeb(base), path).url_for(params={":id": "42"}) == expected
+
+    def test_url_for_renders_every_token_by_its_own_name(self):
+        page = BasePage(FakeWeb("https://example.com"), "/users/:user_id/orders/:order_id")
+
+        assert page.url_for(params={":user_id": "u1", ":order_id": 7}) == "https://example.com/users/u1/orders/7"
+
+    def test_the_params_mapping_may_be_passed_positionally(self):
+        """One parameter — positional or keyword, the api kind's ``endpoint(params={…})`` form."""
+        page = BasePage(FakeWeb("https://example.com"), "/catalog/:id")
+
+        assert page.url_for({":id": "42"}) == page.url_for(params={":id": "42"})
+        assert page.url_for({":id": "42"}) == "https://example.com/catalog/42"
+
+    def test_url_for_of_a_static_page_without_params_is_its_url(self):
+        """No tokens, no query keys — the rendering is the page's own ``url``; ``None`` and an
+        empty mapping are the same no parameters."""
+        page = BasePage(FakeWeb("https://example.com/"), "/login")
+
+        assert page.url_for() == page.url_for(None) == page.url_for({}) == page.url
+        assert page.url == "https://example.com/login"
+
+    def test_a_static_page_takes_query_params(self):
+        """No tokens — the ``:``-free keys are the query string, appended in the mapping's order."""
+        page = BasePage(FakeWeb("https://example.com"), "/catalog")
+
+        assert page.url_for(params={"sort": "popular"}) == "https://example.com/catalog?sort=popular"
+
+    def test_query_params_follow_the_verbatim_base_at_the_root(self):
+        """The root keeps the declared base verbatim — the query is appended to that very address."""
+        page = BasePage(FakeWeb("https://example.com/"), "")
+
+        assert page.url_for(params={"preview": "1"}) == "https://example.com/?preview=1"
+
+    def test_query_values_are_percent_encoded_into_the_address(self):
+        """A path value is inserted verbatim; a query value rides ``urlencode`` — UTF-8 percent-encoding."""
+        page = BasePage(FakeWeb("https://shop.example.com"), _SEARCH)
+
+        assert page.url_for(params={":shard": 0, "search": "ноутбук"}) == (
+            "https://shop.example.com/catalog/0/search.aspx?search=%D0%BD%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA"
+        )
+
+    @pytest.mark.parametrize(
+        ("value", "encoded"),
+        [("a b", "a+b"), ("a&b", "a%26b"), ("a=b", "a%3Db"), ("a#b", "a%23b"), ("a+b", "a%2Bb")],
+    )
+    def test_query_values_are_escaped_the_quote_plus_way(self, value, encoded):
+        """A space is ``+``; ``&``, ``=``, ``#`` and ``+`` never pass raw — they would cut the query string."""
+        page = BasePage(FakeWeb("https://shop.example.com"), "/catalog")
+
+        assert page.url_for(params={"q": value}) == f"https://shop.example.com/catalog?q={encoded}"
+
+    def test_query_keys_keep_the_mapping_order(self):
+        """The mapping's order is the address order — no sorting, no reordering."""
+        page = BasePage(FakeWeb("https://shop.example.com"), "/catalog")
+
+        assert page.url_for(params={"sort": "popular", "search": "lamp"}) == (
+            "https://shop.example.com/catalog?sort=popular&search=lamp"
+        )
+        assert page.url_for(params={"search": "lamp", "sort": "popular"}) == (
+            "https://shop.example.com/catalog?search=lamp&sort=popular"
+        )
+
+    def test_a_path_parameter_and_a_query_key_share_one_value(self):
+        """``:id`` and ``id`` are two keys of one mapping — both render from the same value."""
+        page = BasePage(FakeWeb("https://example.com"), "/users/:id")
+
+        assert page.url_for(params={":id": 7, "user": 7}) == "https://example.com/users/7?user=7"
+
+    def test_the_path_value_stays_verbatim_while_the_query_value_is_encoded(self):
+        """One value, two insertions: the path takes it as is, the query escapes it."""
+        page = BasePage(FakeWeb("https://shop.example.com"), "/catalog/:q/all")
+
+        assert page.url_for(params={":q": "a b", "q": "a b"}) == "https://shop.example.com/catalog/a b/all?q=a+b"
+
+    def test_an_empty_query_value_still_renders_its_key(self):
+        """An empty value is ``key=`` — the key never drops out of the address."""
+        page = BasePage(FakeWeb("https://shop.example.com"), "/catalog")
+
+        assert page.url_for(params={"q": ""}) == "https://shop.example.com/catalog?q="
+
+    def test_values_of_any_type_render_through_str(self):
+        page = BasePage(FakeWeb("https://example.com"), "/users/:id")
+
+        assert page.url_for(params={":id": 42, "page": 2}) == "https://example.com/users/42?page=2"
+
+    def test_a_missing_token_fails_naming_it(self):
+        """``url_for`` of a page with tokens without a path parameter is the missing-token failure:
+        every token needs a value — the failure names it and the call to write."""
+        page = BasePage(FakeWeb("https://shop.example.com"), _SEARCH)
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={"search": "x"})
+
+        assert "':shard'" in str(excinfo.value)
+        assert "token without a value" in str(excinfo.value)
+        assert "page(params={':shard': …})" in str(excinfo.value)
+
+    def test_only_the_tokens_left_without_a_value_are_named(self):
+        page = BasePage(FakeWeb("https://example.com"), "/users/:user_id/orders/:order_id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={":user_id": "u1"})
+
+        assert "':order_id'" in str(excinfo.value)
+        assert "':user_id'" not in str(excinfo.value)
+
+    def test_an_unknown_path_parameter_fails_naming_the_key(self):
+        """A ``:``-key naming no token is a typo waiting to happen — it fails, never silently drops."""
+        page = BasePage(FakeWeb("https://shop.example.com"), _SEARCH)
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={":shard": 0, ":other": 1})
+
+        assert "':other'" in str(excinfo.value)
+        assert "names no token" in str(excinfo.value)
+
+    def test_an_unknown_path_parameter_on_a_static_page_fails_naming_the_key(self):
+        """A static page has no tokens — any ``:``-key names none of them."""
+        page = BasePage(FakeWeb("https://example.com"), "/catalog")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={":id": 1})
+
+        assert "':id'" in str(excinfo.value)
+        assert "names no token" in str(excinfo.value)
+
+    def test_a_lone_colon_key_names_no_token(self):
+        page = BasePage(FakeWeb("https://example.com"), "/catalog/:id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={":id": 1, ":": "x"})
+
+        assert "':'" in str(excinfo.value)
+        assert "names no token" in str(excinfo.value)
+
+    def test_a_missing_token_is_named_before_an_unknown_one(self):
+        """Missing first, then unknown — the order of the two checks never flips."""
+        page = BasePage(FakeWeb("https://example.com"), "/users/:user_id/orders/:order_id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={":other": 1})
+
+        assert "token without a value" in str(excinfo.value)
+        assert "':order_id'" in str(excinfo.value)
+
+    @pytest.mark.parametrize("params", ["not-a-mapping", "", [("k", "v")], ["k"], 42])
+    def test_a_non_mapping_params_fails(self, params):
+        """A string, a list of pairs, a number — anything but a mapping is no parameter set;
+        only ``None`` means none."""
+        page = BasePage(FakeWeb("https://example.com"), "/catalog/:id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params=params)
+
+        assert "invalid page params" in str(excinfo.value)
+        assert "mapping" in str(excinfo.value)
+
+    @pytest.mark.parametrize("key", [1, b"id", None, (":id",)])
+    def test_a_non_string_key_fails(self, key):
+        """A key is a string by construction — ``:<token>`` or a query name; anything else is no key."""
+        page = BasePage(FakeWeb("https://example.com"), "/catalog/:id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={key: "42", "q": "x"})
+
+        assert "invalid page params" in str(excinfo.value)
+        assert "every key is a string" in str(excinfo.value)
+
+    def test_url_for_without_a_base_url_fails_naming_the_directive(self):
+        """The same base failure as ``url`` — rendering the template does not bypass the base check."""
+        page = BasePage(FakeWeb(), "/catalog/:id/detail")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page.url_for(params={":id": "42"})
+
+        assert "base_url" in str(excinfo.value)
+        assert "web.yml" in str(excinfo.value)
+
+
+class TestBasePageTemplatedUrl:
+    """Logic tests: ``url`` of a page with tokens — the address of the last activation."""
+
+    def test_url_of_an_unactivated_page_with_tokens_fails_directing_to_activate(self):
+        """A template is no address: the failure names the way out — activate with parameters, every token named."""
+        page = BasePage(FakeWeb("https://example.com"), "/users/:user_id/orders/:order_id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            _ = page.url
+
+        assert "template" in str(excinfo.value)
+        assert "activate with parameters" in str(excinfo.value)
+        assert "page(params={':order_id': …, ':user_id': …})" in str(excinfo.value)
+
+    def test_url_for_does_not_activate_the_page(self):
+        """Rendering an address is not opening the page — ``url`` stays unavailable."""
+        page = BasePage(FakeWeb("https://example.com"), "/catalog/:id/detail")
+
+        page.url_for(params={":id": "a"})
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            _ = page.url
+
+        assert "activate with parameters" in str(excinfo.value)
+
+    def test_url_after_an_activation_is_the_opened_address(self):
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog/:id/detail")
+
+        page(params={":id": "a"})
+
+        assert page.url == "https://example.com/catalog/a/detail"
+
+    def test_activation_never_rewrites_the_path(self):
+        """The path stays the template: a second activation with another value still renders."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog/:id/detail")
+
+        page(params={":id": "a"})
+        page(params={":id": "b"})
+
+        assert page.path == "/catalog/:id/detail"
+        assert page.url == "https://example.com/catalog/b/detail"
+
+    def test_url_of_a_static_page_stays_its_path_address_after_a_query_activation(self):
+        """A static page has one address — the query of an activation lives in the address that
+        call rendered, never in ``url``."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog")
+
+        page(params={"sort": "popular"})
+
+        assert page.url == "https://example.com/catalog"
 
 
 class TestBasePageCall:
@@ -185,6 +517,170 @@ class TestBasePageCall:
         page()
 
         assert len(web.steps) == 2
+
+
+class TestBasePageParameterizedCall:
+    """Logic tests: the activation with parameters — the flat ``params`` mapping, one shared sentence."""
+
+    def test_the_activation_renders_the_address_into_the_dynamic_sentence(self):
+        """The sentence carries the dynamic reference and the address rides ``vars`` — the
+        generated code reads ``DYNAMICS["url"]``; the query is percent-encoded."""
+        web = FakeWeb("https://shop.example.com")
+        page = BasePage(web, _SEARCH)
+
+        assert page(params={":shard": 0, "search": "a b"}) is page
+        assert web.steps == [
+            _dynamic_step(
+                "https://shop.example.com/catalog/0/search.aspx?search=a+b", _method_scope(BasePage, "__call__")
+            )
+        ]
+
+    def test_the_params_mapping_may_be_passed_positionally(self):
+        """One parameter — positional or keyword, the api kind's ``endpoint(params={…})`` form."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog/:id")
+
+        page({":id": "42"})
+
+        assert web.steps == [_dynamic_step("https://example.com/catalog/42", _method_scope(BasePage, "__call__"))]
+
+    def test_two_activations_with_different_values_are_one_sentence_and_one_scope(self):
+        """One cache address for any value: the sentence carries the dynamic reference and the
+        address rides ``vars`` — the generated code reads ``DYNAMICS["url"]``; ``url`` after is
+        the opened address, the encoded query included."""
+        web = FakeWeb("https://shop.example.com")
+        page = BasePage(web, _SEARCH)
+
+        first = page(params={":shard": 0, "search": "a b"})
+        second = page(params={":shard": 1, "search": "c&d"})
+
+        assert first is second is page
+        scope = _method_scope(BasePage, "__call__")
+        assert web.steps == [
+            _dynamic_step("https://shop.example.com/catalog/0/search.aspx?search=a+b", scope),
+            _dynamic_step("https://shop.example.com/catalog/1/search.aspx?search=c%26d", scope),
+        ]
+        # the cache address — the sentence under its scope — is one for both values
+        assert {(text, called_scope) for text, _, _, _, called_scope in web.steps} == {
+            ("Open {% dynamic vars.url %}", scope)
+        }
+        assert page.url == "https://shop.example.com/catalog/1/search.aspx?search=c%26d"
+
+    def test_a_subclass_activates_with_its_own_call_scope(self):
+        """The scope follows the concrete page class — exactly as for the plain activation."""
+
+        class ProductPage(BasePage):
+            pass
+
+        web = FakeWeb("https://example.com")
+        ProductPage(web, "/catalog/:id/detail")(params={":id": "42"})
+
+        assert web.steps == [
+            _dynamic_step("https://example.com/catalog/42/detail", _method_scope(ProductPage, "__call__"))
+        ]
+
+    def test_a_static_page_activates_with_query_params_the_same_way(self):
+        """No tokens — the ``:``-free keys still shape the address, so the sentence is the dynamic form."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog")
+
+        page(params={"sort": "popular"})
+
+        assert web.steps == [
+            _dynamic_step("https://example.com/catalog?sort=popular", _method_scope(BasePage, "__call__"))
+        ]
+        assert page.url == "https://example.com/catalog"
+
+    def test_an_empty_mapping_is_the_parameterized_form_with_no_parameters(self):
+        """Only ``None`` is the plain form — a mapping is the parameterized form by its kind, not
+        by its size: the dispatch never inspects the values, so a wrong type still fails."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/login")
+
+        page(params={})
+
+        assert web.steps == [_dynamic_step("https://example.com/login", _method_scope(BasePage, "__call__"))]
+
+    def test_a_static_page_activated_with_a_path_parameter_fails_before_any_step(self):
+        """A ``:``-key naming no token is the unknown-parameter failure — nothing reaches the cache."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/login")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page(params={":id": 1})
+
+        assert "':id'" in str(excinfo.value)
+        assert web.steps == []
+
+    def test_a_page_with_tokens_activated_without_params_fails_before_any_step(self):
+        """No parameters — the template is still no address; the failure directs to activate, the token named."""
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog/:id/detail")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page()
+
+        assert "activate with parameters" in str(excinfo.value)
+        assert "':id'" in str(excinfo.value)
+        assert web.steps == []
+
+    def test_an_activation_missing_a_token_value_fails_naming_it_before_any_step(self):
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/users/:user_id/orders/:order_id")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page(params={":user_id": "u1"})
+
+        assert "':order_id'" in str(excinfo.value)
+        assert web.steps == []
+
+    def test_an_activation_with_an_unknown_path_parameter_fails_before_any_step(self):
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, _SEARCH)
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            page(params={":shard": 0, ":other": 1})
+
+        assert "':other'" in str(excinfo.value)
+        assert web.steps == []
+
+    @pytest.mark.parametrize("params", ["not-a-mapping", [("id", "42")]])
+    def test_a_non_mapping_params_fails_before_any_step(self, params):
+        """A string, a list of pairs — anything but a mapping is no parameter set, and no step runs."""
+        web = FakeWeb("https://example.com")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            BasePage(web, "/catalog/:id")(params=params)
+
+        assert "mapping" in str(excinfo.value)
+        assert web.steps == []
+
+    def test_a_non_string_key_fails_before_any_step(self):
+        web = FakeWeb("https://example.com")
+
+        with pytest.raises(PrettyplayError) as excinfo:
+            BasePage(web, "/catalog/:id")(params={42: "x"})
+
+        assert "every key is a string" in str(excinfo.value)
+        assert web.steps == []
+
+    def test_an_activation_without_a_base_url_fails_before_any_step(self):
+        web = FakeWeb()
+
+        with pytest.raises(PrettyplayError):
+            BasePage(web, "/catalog/:id/detail")(params={":id": "42"})
+
+        assert web.steps == []
+
+    def test_with_block_binds_the_page_activated_with_params(self):
+        web = FakeWeb("https://example.com")
+        page = BasePage(web, "/catalog/:id/detail")
+
+        with page(params={":id": "a"}) as bound:
+            assert bound is page
+            assert page.url == "https://example.com/catalog/a/detail"
+
+        assert web.steps == [_dynamic_step("https://example.com/catalog/a/detail", _method_scope(BasePage, "__call__"))]
 
 
 class TestBasePageContextManager:
@@ -369,6 +865,17 @@ class TestBasePageScopeDetection:
         expected = _method_scope(LoginPage, "__call__")
 
         assert web.steps[-1] == ("Open https://example.com/login", None, None, None, expected)
+
+    def test_the_parameterized_activation_call_carries_the_page_scope(self):
+        """``page(params={…})`` executes through the same proxy — the dynamic sentence is shared."""
+
+        class ProductPage(BasePage):
+            pass
+
+        web = FakeWeb("https://example.com")
+        ProductPage(web, "/catalog/:id")(params={":id": "42"})
+
+        assert web.steps[-1] == _dynamic_step("https://example.com/catalog/42", _method_scope(ProductPage, "__call__"))
 
     def test_a_closure_inside_a_page_method_carries_the_page_scope(self):
         """The frame walk climbs nested helpers of the page module to the owning method."""
