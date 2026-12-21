@@ -77,6 +77,16 @@ def test_render_page_module_login() -> None:
     )
 
 
+def test_render_page_module_root() -> None:
+    """The site root binds the root path "/" — BasePage.url answers the base URL verbatim for it."""
+    module = render_page_module("/", "HomePage", "page_home")
+
+    assert "class HomePage(BasePage):" in module
+    assert "def page_home(web: PrettyPlay) -> HomePage:" in module
+    assert 'return HomePage(web, "/")' in module
+    compile(module, "home_page.py", "exec")
+
+
 def test_render_page_module_deterministic() -> None:
     """Identical input yields identical output — no timestamps, no formatter runs."""
     assert render_page_module("/login", "LoginPage", "page_login") == render_page_module(
@@ -163,15 +173,73 @@ def test_run_page_generate_trailing_slash_path_collapses(tmp_path: Path, monkeyp
     assert (tmp_path / "pages" / "login_page.py").exists()
 
 
-@pytest.mark.parametrize("path", ["login", "", "/"])
+@pytest.mark.parametrize("path", ["login", ""])
 def test_run_page_generate_rejects_invalid_path(path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A path without a leading slash or without a non-empty segment fails and writes nothing."""
+    """A path without a leading slash fails and writes nothing."""
     monkeypatch.chdir(tmp_path)
 
-    with pytest.raises(click.ClickException):
+    with pytest.raises(click.ClickException, match="path must start with '/'"):
         run_page_generate(path)
 
     assert not (tmp_path / "pages").exists()
+
+
+@pytest.mark.parametrize("path", ["/", "//"])
+def test_run_page_generate_rejects_root_without_name(
+    path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bare root has no segment to derive the names from — without a name it fails and writes nothing."""
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(click.ClickException, match=r"no non-empty segment.*the site root takes a name"):
+        run_page_generate(path)
+
+    assert not (tmp_path / "pages").exists()
+
+
+@pytest.mark.parametrize("path", ["/", "//"])
+def test_run_page_generate_root_with_name_binds_the_root_path(
+    path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The site root is a page object: the name is the stem, the module lands at the pages/ root,
+    and the fixture binds the root path "/" — the activation opens the base URL verbatim."""
+    monkeypatch.chdir(tmp_path)
+
+    run_page_generate(path, "home")
+
+    module = tmp_path / "pages" / "home_page.py"
+    assert module.exists()
+    text = module.read_text(encoding="utf-8")
+    assert "class HomePage(BasePage):" in text
+    assert "def page_home(" in text
+    assert 'return HomePage(web, "/")' in text
+    compile(text, "home_page.py", "exec")
+    assert (tmp_path / "pages" / "__init__.py").exists()
+
+
+def test_run_page_generate_root_rejects_blank_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The root's mandatory name is judged by the same blank rule as any other name."""
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(click.ClickException, match="name must not be blank"):
+        run_page_generate("/", "   ")
+
+    assert not (tmp_path / "pages").exists()
+
+
+def test_run_page_generate_root_is_idempotent_and_forceable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The root module follows the same skip/force rule as any page module."""
+    monkeypatch.chdir(tmp_path)
+
+    run_page_generate("/", "home")
+    target = tmp_path / "pages" / "home_page.py"
+    target.write_text("STALE\n", encoding="utf-8")
+
+    run_page_generate("/", "home")
+    assert target.read_text(encoding="utf-8") == "STALE\n"
+
+    run_page_generate("/", "home", force=True)
+    assert "class HomePage(BasePage):" in target.read_text(encoding="utf-8")
 
 
 def test_run_page_generate_rejects_blank_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -298,3 +366,10 @@ def test_page_generate_cmd_binds_path_name_and_force(tmp_path: Path, monkeypatch
 
     assert result.exit_code == 0
     assert captured == {"path": "/x", "name": None, "force": False}
+
+    # The bare root binds like any path — the name rides through unchanged
+    captured.clear()
+    result = CliRunner().invoke(page_generate_cmd, ["/", "home"])
+
+    assert result.exit_code == 0
+    assert captured == {"path": "/", "name": "home", "force": False}

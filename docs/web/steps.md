@@ -54,12 +54,12 @@ the step.
 ## Capture vars from a page
 
 ```python
-def test_open_third_video(web):
-    web.step("Open https://video.example.com/feed")
-    web.step("Save the title of the third video in {% var video_title %}")
-    web.step("Open the video '{{ video_title }}'")  # static: the title is part of the sentence
+def test_open_third_video(page_feed):
+    with page_feed() as page:  # page_feed — the /feed page object of the tested site
+        page.step("Save the title of the third video in {% var video_title %}")
+        page.step("Open the video '{{ video_title }}'")  # static: the title is part of the sentence
 
-    web.expect("The opened video page shows the text {% dynamic video_title %}")  # dynamic: it is not
+        page.expect("The opened video page shows the text {% dynamic video_title %}")  # dynamic: it is not
 ```
 
 - `{% var <name> %}` inside a step sentence captures a value from the page into a variable —
@@ -167,18 +167,18 @@ in that same sentence.
 ## Groups
 
 ```python
-def test_checkout(web):
-    web.step("Open https://shop.example.com/checkout")
-
-    with web.group("Apply a promo code to the order") as g:
-        g.step('Click the "Promo code" link')
-        g.expect('The promo code field is open')
-        g.step('Fill the "Promo code" field with SAVE10')
-        g.step('Click the "Apply" button')
-        g.expect('The order total shows the discounted price')
+def test_checkout(page_checkout):
+    with page_checkout() as page:  # the activation opens /checkout — the URL comes from base_url
+        with page.group("Apply a promo code to the order") as g:
+            g.step('Click the "Promo code" link')
+            g.expect('The promo code field is open')
+            g.step('Fill the "Promo code" field with SAVE10')
+            g.step('Click the "Apply" button')
+            g.expect('The order total shows the discounted price')
 ```
 
-- `web.group(prompt)` — the authoring block for the steps of one work context; the prompt
+- `page.group(prompt)` / `web.group(prompt)` — the authoring block for the steps of one work
+  context; the prompt
   names that context and its goal and reaches generation requests verbatim. Inside the block
   the surface is the group object: `g.step` / `g.expect` with the `tries` / `delay` / `vars`
   step parameters.
@@ -187,9 +187,9 @@ def test_checkout(web):
   working inside it, saving, and the check that the result is displayed. There is no limit on
   the number of steps in a group, and checks belong inside it as `g.expect` — the final check
   of a context stays in the group it confirms.
-- Outside groups stay only what belongs to no multi-step context: navigation to the start
-  page, a sentence that stands alone, and a page-object method call (a method call is not a
-  group member — its sentences run under the method's own cache scope).
+- Outside groups stay only what belongs to no multi-step context: the page activation
+  (`with page_<name>() as page:`), a sentence that stands alone, and a page-object method call
+  (a method call is not a group member — its sentences run under the method's own cache scope).
 - A sentence is a group member only when it goes through the group object: a `web.step` (or
   `page.step`, `self.step`) written inside the block is an ordinary step outside the group.
 - A group heals as a unit: on a non-strict run a failed group step is diagnosed once against

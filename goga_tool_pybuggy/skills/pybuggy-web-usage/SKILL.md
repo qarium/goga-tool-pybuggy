@@ -41,7 +41,8 @@ reference. The reference is based on the project's cooks file, not on guesswork.
       **callable** (`__call__`): the activation call `page_<name>()` opens the page (one action step carrying the full
       URL composed from the top-level `base_url`) and returns the instance; `with page_<name>() as page:` scopes the work on the
       opened page. The `page.step/expect/group` surface is proxied (the same sentences and keyword-only parameters as
-      the runtime's); generate the skeleton with `goga tool pybuggy page generate <path> <name>`; `pages/` fixtures are
+      the runtime's); generate the skeleton with `goga tool pybuggy page generate <path> <name>` — the site root too:
+      `page generate / <name>` binds `/` and its activation opens the base URL verbatim; `pages/` fixtures are
       picked up automatically.
     - **Call protocol: activation first, then methods.** A page method (`page.<method>(<arguments>)`) never navigates — its
       sentences run on the page currently open in the test's single-page session, so the navigation/activation step

@@ -22,12 +22,13 @@ The artifacts become the addressing for Routine navigation steps (the activation
 
 ## Core Principle
 
-- A page object is the only way to navigate to pages of the site under test.
+- A page object is the only way to navigate to pages of the site under test — the site root included.
 - The base URL lives in the top-level `base_url` key (web.yml); each page adds its own path.
 - Derive the path only from the final URLs of the [EXPLORE_REPORT] dossier.
 - The page name is the user's decision (the fixture and the class form a contract that Routines and cells reference).
 - External pages (a different origin) and addresses with query parameters never become page objects — their navigation
-  stays a step proposal carrying the full URL.
+  stays a step proposal carrying the full URL. The site root does become one: a full URL typed into a step sentence
+  hardcodes one environment and survives a `base_url` switch as a stale literal.
 
 ---
 
@@ -50,14 +51,18 @@ For each confirmed PAGE-<N>, from its final URL:
    does not apply, navigation is literal (the full URL goes into the step proposal).
 2. **Path**: the part of the final URL after the origin, with a leading `/`; the query part and the fragment
    (`?…`, `#…`) are stripped (a page is its path part; the query is created by the test's actions). A path
-   with no non-empty segment (a root page, `""` after the slash) — the CLI does not generate it
-   (`path carries no non-empty segment`): mark the root page as literal (its full URL is the base itself).
+   with no non-empty segment is the **site root** — still a page object: the CLI generates it from the bare
+   `/` with the name given explicitly (`goga tool pybuggy page generate / <name>` — the name is mandatory,
+   there is no last segment to derive it from); the fixture binds the root path `/`, and the activation opens
+   the base URL verbatim (a trailing slash declared in `base_url` is significant). Never mark the root
+   literal: its full URL in a step sentence hardcodes the environment.
 3. **Propose a name**: a short `snake_case` name from the page's purpose in the dossier (`login`,
    `catalog`, `checkout`); a single word is the best choice. The name drives the artifact naming:
    fixture `page_<name>`, class `<Name>Page`, module `pages/[<path segments except the
    last>]<name>_page.py` (without a name, the last path segment itself becomes the file stem:
    `/admin/api/v1/mocks` → `pages/admin/api/v1/mocks_page.py`; with name=`auth` for
-   `/admin/login` → `pages/admin/auth_page.py`).
+   `/admin/login` → `pages/admin/auth_page.py`; the root `/` with name=`home` →
+   `pages/home_page.py` — the name is the only source of the stem).
 
 ### Step 3. WAIT — agree on the names
 
@@ -74,9 +79,10 @@ Table: PAGE | path | name | fixture | class | module.
 From the target project root (the directory containing `.goga/`):
 
 1. For each approved row, run `goga tool pybuggy page generate <path> <name>`
-   (without `-f`).
+   (without `-f`). The site root is the bare `/` with its mandatory name — `page generate / home`.
 2. An existing module is skipped silently — read it:
-    - the fixture constructs the class with the same `path`, and the fixture and the class carry
+    - the fixture constructs the class with the same `path` (for the root — `/`),
+      and the fixture and the class carry
       the expected names → "exists, valid" (the scenario methods inside are preserved — never
       touch them);
     - a mismatch (different path/names) — a warning in the report;
@@ -119,7 +125,7 @@ Fill in every section. Empty sections are forbidden.
 
 | PAGE / URL | Reason                                      |
 |------------|---------------------------------------------|
-| https://…  | external origin / query address / root page |
+| https://…  | external origin / query address             |
 
 [Pages and addresses without a page object — navigation by the full URL in the step proposal. Write
 `none` if there are none.]

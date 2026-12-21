@@ -133,8 +133,8 @@ follows the format below. Fill in every section.
 [A full URL in the "Address" column — external pages only (a foreign origin), marked "external" in
 "Role in the topic"; internal pages — paths relative to the Base URL. The "Page object" column —
 the fixture `page_<name>` from [PAGES_REPORT] (class `<Name>Page`, module `pages/**`) or
-"literal" — navigation by full URL in a step sentence (foreign origin / query address / root
-page).]
+"literal" — navigation by full URL in a step sentence (foreign origin / query address). The
+site root is a page object with the root path `/` — `page generate / <name>` — never "literal".]
 
 Page details (carried over from the [EXPLORE_REPORT] dossier — the recorded factual base for
 review and re-exploration):

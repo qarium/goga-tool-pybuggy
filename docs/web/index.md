@@ -53,30 +53,37 @@ default (see [Web — Configuration](configuration.md)).
 ## Writing a web test
 
 ```python
-# test_search.py
-def test_duckduckgo_search(web):
-    web.step("Open https://duckduckgo.com")
-    web.step('Find results for "UI testing automation"')
-
-    web.expect('The results page contains the text "test"')
+# test_search.py — page_search is the page object of the site root
+# (scaffolded by `goga tool pybuggy page generate / search`, see Tested-site pages below)
+def test_duckduckgo_search(page_search):
+    with page_search() as page:
+        page.step('Find results for "UI testing automation"')
+        page.expect('The results page contains the text "test"')
 ```
 
-- `web.step(sentence)` — an **action step**: generated once, then replayed from the cache.
-- `web.expect(sentence)` — an **assertion step**: polled until it holds or the polling
-  budget ends.
+- `page.step(sentence)` / `web.step(sentence)` — an **action step**: generated once, then
+  replayed from the cache.
+- `page.expect(sentence)` / `web.expect(sentence)` — an **assertion step**: polled until it
+  holds or the polling budget ends.
 - Both take the keyword-only `tries` / `delay` / `vars` parameters — repeats, a pre-step
   pause, and call-local inputs of any type (see [Step parameters](steps.md#step-parameters)).
-- `web.group(prompt)` — the block for the steps of one work context: group as much as
-  possible, checks included; the group renders as one Allure group (see
+- `page.group(prompt)` / `web.group(prompt)` — the block for the steps of one work context:
+  group as much as possible, checks included; the group renders as one Allure group (see
   [Groups](steps.md#groups)).
 - `web.run_on_page(action)` — the escape hatch: run a callable receiving the raw
   Playwright `Page` when a step sentence cannot express the interaction (see
   [Raw Playwright](steps.md#raw-playwright-escape-hatch-run_on_page)).
-- Addressing: with page objects (below) a page of the tested site opens through its
-  activation call — the URL is composed from the top-level
-  [`base_url`](configuration.md#keys) key of `web.yml`, never typed into a sentence. A standalone step can carry a full URL (the
-  example above), and does so for an external page or a query-parameter address. There is
-  no sandbox binding in the web kind.
+- The page surface is the `web` runtime's surface proxied onto the page object (below); a test
+  takes a **page fixture** (`page_<name>`), never the bare `web`, whenever it touches a page of
+  the tested site.
+- Addressing: a page of the tested site — the site root included — opens only through its page
+  object's activation call (`with page_<name>() as page:`); the URL is composed from the
+  top-level [`base_url`](configuration.md#keys) key of `web.yml` and is **never typed into a
+  sentence**. A sentence carrying the tested site's own address is an authoring error: it
+  hardcodes one environment and survives a `base_url` switch as a stale literal. A full URL in a
+  step sentence is for an **external page** (an origin other than the rendered `base_url`) or a
+  **query-parameter address** only — an ordinary `page.step` of a page fixture the test already
+  holds. There is no sandbox binding in the web kind.
 - One action per sentence; name the target and the action in plain language.
 - **Transient elements verify inside their triggering sentence** — a toast that appears on
   an action and auto-disappears is checked in the very sentence that triggers it: each
@@ -196,6 +203,11 @@ def test_catalog_search(page_catalog):
   call is an ordinary step of the cycle (generated once, replayed from the cache like every
   step); a missing top-level `base_url` fails loudly at the call, naming the key of
   `web.yml`.
+- **The site root is a page object like any other** — the one a test opening the main page
+  activates. It is scaffolded from the bare `/` with a mandatory name: `goga tool pybuggy page
+  generate / home` writes `HomePage(web, "/")` and the `page_home` fixture; `page_home()` opens
+  the base URL composed at runtime. Never open the tested site's root by a sentence carrying
+  its URL.
 - Scaffold the class and its fixture with the generator — `goga tool pybuggy page generate
   /login login` writes the subclass skeleton and the fixture under `pages/` (see
   [page generate](../cli/page-generate.md)); the scenario methods are added by hand inside the

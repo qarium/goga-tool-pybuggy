@@ -18,7 +18,7 @@ explicitly via `endpoint.bind(sandbox)` (requires a docker-compatible container 
 
 Browser UI tests written as plain step sentences: when
 `.goga/tools/pybuggy/web.yml` is present, the `web` pytest fixture turns each sentence
-(`web.step("Open https://…")`) into Playwright code through an LLM once, caches it next
+(`web.step('Click the "Sign in" button')`) into Playwright code through an LLM once, caches it next
 to the test, and replays it LLM-free (`--strict-mode` for CI).
 The package contains a pytest plugin and a CLI.
 

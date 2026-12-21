@@ -121,7 +121,10 @@ An empty section = an incomplete sub-skill = STOP of the pipeline.
     - pages stage: `goga tool pybuggy page generate <path> <name>` — fixture `page_<name>`, class `<Name>Page`, module
       `pages/**`
     - an existing module is not overwritten
-    - external pages (a different origin), query-string addresses, and the root page — literal navigation: the full URL
+    - the site root is a page object too: `goga tool pybuggy page generate / <name>` (the name is mandatory —
+      there is no last segment to derive it from) binds the root path `/`, and its activation opens the base URL
+      verbatim — never a full URL typed into a step sentence
+    - external pages (a different origin) and query-string addresses — literal navigation: the full URL
       in the step proposal
 - store the final artifact at the path printed by `goga history path -f requirements.md` (the history directory of the
   current topic)

@@ -124,36 +124,44 @@ def run_page_generate(path: Optional[str], name: Optional[str] = None, force: bo
     """Scaffold one page-object module under ``pages/`` of the current working directory.
 
     Args:
-        path: The tested-site page path; must start with "/" and carry at least one non-empty
-            segment.
+        path: The tested-site page path; must start with "/". A path with at least one non-empty
+            segment names a page; the bare root ("/", "//") names the site root and takes a
+            mandatory name — there is no last segment to derive the module stem and the fixture
+            name from. The root fixture binds the root path "/": the activation opens the site base
+            URL verbatim (``BasePage.url``).
         name: The optional page name driving the fixture and class names; ``None`` derives them
-            from the path segments.
+            from the path segments; mandatory for the site root.
         force: When true, overwrite an existing page-object module; when false, skip it silently.
 
     Raises:
-        click.ClickException: If ``path`` carries no leading slash or no non-empty segment, or
-            ``name`` is given but blank — always before any write, so a rejected input leaves no
-            ``pages/`` tree behind.
+        click.ClickException: If ``path`` carries no leading slash, carries no non-empty segment
+            without a name (the site root needs one), or ``name`` is given but blank — always
+            before any write, so a rejected input leaves no ``pages/`` tree behind.
     """
     if not path or not path.startswith("/"):
         raise click.ClickException(f"path must start with '/': {path!r}")
 
     segments = [segment for segment in path.split("/") if segment]
-
-    if not segments:
-        raise click.ClickException(f"path carries no non-empty segment: {path!r}")
+    root = not segments
 
     if name is not None and not name.strip():
         raise click.ClickException("name must not be blank")
 
+    if root and name is None:
+        raise click.ClickException(
+            f"path carries no non-empty segment: {path!r} — the site root takes a name: page generate / <name>"
+        )
+
     # The naming derivation: directories from the path segments minus the last one; the file and
-    # the names from the given name (whole) or the last path segment.
+    # the names from the given name (whole) or the last path segment. The root has no segments:
+    # the given name is the stem, the module lands at the pages/ root, and the fixture binds the
+    # root path "/" — BasePage.url answers the site base URL verbatim for it.
     safe_segments = [_safe_identifier(segment) for segment in segments]
     safe_name = _safe_identifier(name.strip()) if name is not None else None
     short = safe_name if safe_name is not None else safe_segments[-1]
     fixture_name = "page_" + (safe_name if safe_name is not None else "_".join(safe_segments))
     class_name = _class_name(short)
-    module = render_page_module(path, class_name, fixture_name)
+    module = render_page_module("/" if root else path, class_name, fixture_name)
 
     target_dir = Path.cwd() / "pages" / Path(*safe_segments[:-1])
     target_dir.mkdir(parents=True, exist_ok=True)

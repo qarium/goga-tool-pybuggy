@@ -2,9 +2,10 @@
 
 ## Domain
 
-The `web` fixture for browser UI/E2E tests: each step sentence ("Open https://ya.ru") is turned into
-Playwright code by an LLM once, cached next to the test, and replayed from the cache without any LLM
-involvement. Target audience: test authors writing web tests in a pybuggy-initialized project.
+The `web` fixture for browser UI/E2E tests: each step sentence ('Click the "Sign in" button') is
+turned into Playwright code by an LLM once, cached next to the test, and replayed from the cache
+without any LLM involvement. Target audience: test authors writing web tests in a pybuggy-initialized
+project.
 
 ## Enable
 
@@ -20,17 +21,23 @@ live only in env/`.env`; the document never contains keys.
 ## Write a web test
 
 ```python
-def test_duckduckgo_search(web):
-    web.step("Open https://duckduckgo.com")
-    web.step('Find results for "UI testing automation"')
-
-    web.expect('The results page contains the text "test"')
+# test_search.py — page_search is the page object of the site root
+# (scaffolded by `goga tool pybuggy page generate / search`, see Tested-site pages below)
+def test_duckduckgo_search(page_search):
+    with page_search() as page:
+        page.step('Find results for "UI testing automation"')
+        page.expect('The results page contains the text "test"')
 ```
 
-- `web.step(sentence)` — an action step: generated once, then replayed from the cache.
-- `web.expect(sentence)` — an assertion step: polled until it holds or the polling budget ends.
-- `web.group(prompt)` — the block for the steps of one work context: group as much as possible,
-  checks included (see Group steps by work context).
+- `page.step(sentence)` / `web.step(sentence)` — an action step: generated once, then replayed
+  from the cache.
+- `page.expect(sentence)` / `web.expect(sentence)` — an assertion step: polled until it holds or
+  the polling budget ends.
+- `page.group(prompt)` / `web.group(prompt)` — the block for the steps of one work context: group
+  as much as possible, checks included (see Group steps by work context).
+- The page surface is the `web` runtime's surface proxied onto the page object (below); a test
+  takes a **page fixture** (`page_<name>`), never the bare `web`, whenever it touches a page of
+  the tested site.
 - **Transient elements verify inside their triggering sentence.** A toast / notification banner
   that appears on an action and auto-disappears seconds later is checked (or read) in the very
   sentence that triggers it — `web.step('Click the "Save" button — the "Changes saved" toast
@@ -40,10 +47,14 @@ def test_duckduckgo_search(web):
   only starts generating after the trigger already ran — by the time its check executes the
   transient element is long gone and the polling can never observe it. The sentence is the unit of generation: wrapping
   the two in a group or a page-object method does not help — fold the check into the triggering sentence.
-- Addressing: with page objects (below) a page of the tested site opens through its activation
-  call — the URL is composed from the top-level `base_url` of the web config (consumed by
-  `BasePage`), never typed into a sentence. A standalone step can carry a full URL (the example
-  above), and does so for an external page or a query-parameter address. There is no sandbox binding.
+- Addressing: a page of the tested site — the site root included — opens only through its page
+  object's activation call (`with page_<name>() as page:`); the URL is composed from the top-level
+  `base_url` of the web config (consumed by `BasePage`) and is **never typed into a sentence**.
+  A sentence that carries the tested site's own address is an authoring error: it hardcodes one
+  environment and survives a `base_url` switch as a stale literal. A full URL in a step sentence
+  is for an **external page** (an origin other than the rendered `base_url`) or a
+  **query-parameter address** only — such a step is an ordinary `page.step` of a page fixture
+  the test already holds, the full URL inside its sentence. There is no sandbox binding.
 - One action per step sentence; name the target and the action in plain language: the target is
   addressed by its visible name (label, text) — never by CSS/XPath selectors or testids.
 
@@ -181,6 +192,10 @@ def test_catalog_search(page_catalog):
   the activation
   call is an ordinary step of the cycle (generated once, cached, replayed, healed) — step,
   expect and group are reserved names, never redefined by a subclass.
+- **The site root is a page object like any other** — the one a test opening the main page
+  activates. It is scaffolded from the bare `/` with a mandatory name: `goga tool pybuggy page
+  generate / home` writes `HomePage(web, "/")` and the `page_home` fixture; `page_home()` opens the
+  base URL composed at runtime. Never open the tested site's root by a sentence carrying its URL.
 - Scaffold the class and its fixture with `goga tool pybuggy page generate /login login` — it
   writes the `LoginPage` skeleton and the fixture under `pages/`; the scenario methods are added
   by hand inside the generated subclass.
@@ -191,10 +206,11 @@ def test_catalog_search(page_catalog):
 - `page generate` is idempotent: an existing module is silently skipped without `-f` (the
   scenario methods added inside it survive); `__init__.py` markers are created only when missing
   and never overwritten — even with `-f`.
-- Only the tested site's own pages become page objects: an external page (an origin other than
-  the rendered top-level `base_url`) and a query-parameter address open through an ordinary step
-  sentence carrying the full URL — the steps run through any page fixture the test already
-  holds.
+- Only the tested site's own pages become page objects — every one of them, the site root
+  included (`page generate / <name>` binds the root path `/`). An external page (an origin other than
+  the rendered top-level `base_url`) and a query-parameter address never do: they open through an
+  ordinary step sentence carrying the full URL, run through a page fixture the test already
+  holds. The tested site's own address never appears in a sentence.
 - **The entry-page pattern (auth)**: the site's login flow lives in the entry page object, never
   in every test. The sanctioned overrides: `url` — return `self.web.site_base_url` verbatim when
   the page is the site root (the trailing slash is significant); `__call__` — chain pre-navigation
@@ -231,12 +247,12 @@ another.
 ## Capture vars from a page
 
 ```python
-def test_open_third_video(web):
-    web.step("Open https://video.example.com/feed")
-    web.step("Save the title of the third video in {% var video_title %}")
-    web.step("Open the video '{{ video_title }}'")  # static: the title is part of the sentence
+def test_open_third_video(page_feed):
+    with page_feed() as page:  # page_feed — the /feed page object of the tested site
+        page.step("Save the title of the third video in {% var video_title %}")
+        page.step("Open the video '{{ video_title }}'")  # static: the title is part of the sentence
 
-    web.expect("The opened video page shows the text {% dynamic video_title %}")  # dynamic: it is not
+        page.expect("The opened video page shows the text {% dynamic video_title %}")  # dynamic: it is not
 ```
 
 - `{% var <name> %}` inside a step sentence captures a value from the page into a variable —
@@ -322,15 +338,14 @@ Two sentences share one value (`name` — a plain value passed twice) and one ta
 ## Group steps by work context
 
 ```python
-def test_checkout(web):
-    web.step("Open https://shop.example.com/checkout")
-
-    with web.group("Apply a promo code to the order") as g:
-        g.step('Click the "Promo code" link')
-        g.expect("The promo code field is open")
-        g.step('Fill the "Promo code" field with SAVE10')
-        g.step('Click the "Apply" button')
-        g.expect("The order total shows the discounted price")
+def test_checkout(page_checkout):
+    with page_checkout() as page:  # the activation opens /checkout — the URL comes from base_url
+        with page.group("Apply a promo code to the order") as g:
+            g.step('Click the "Promo code" link')
+            g.expect("The promo code field is open")
+            g.step('Fill the "Promo code" field with SAVE10')
+            g.step('Click the "Apply" button')
+            g.expect("The order total shows the discounted price")
 ```
 
 - `web.group(prompt)` — the authoring block for the steps of one work context; the prompt
@@ -342,9 +357,9 @@ def test_checkout(web):
   working inside it, saving, and the check that the result is displayed. There is no limit on
   the number of steps in a group, and checks belong inside it as `g.expect` — the final check
   of a context stays in the group it confirms.
-- Outside groups stay only what belongs to no multi-step context: navigation to the start
-  page, a sentence that stands alone, and a page-object method call (a method call is not a
-  group member — its sentences run under the method's own cache scope).
+- Outside groups stay only what belongs to no multi-step context: the page activation
+  (`with page_<name>() as page:`), a sentence that stands alone, and a page-object method call
+  (a method call is not a group member — its sentences run under the method's own cache scope).
 - A sentence is a group member only when it goes through the group object: a `web.step` (or
   `page.step`, `self.step`) written inside the block is an ordinary step outside the group.
 - A group heals as a unit: on a non-strict run a failed group step is diagnosed once against
@@ -389,8 +404,9 @@ from goga_tool_pybuggy import generation_prompt
 
 
 @generation_prompt("A cookie banner covers the page on every navigation — dismiss it before any interaction.")
-def test_checkout(web):
-    web.step("Open https://shop.example.com/checkout")
+def test_checkout(page_checkout):
+    with page_checkout() as page:
+        page.step('Click the "Promo code" link')
 ```
 
 - The text **appends** to `web.yml:agent.generation_prompt` (newline-joined) for this test only — the
@@ -404,7 +420,7 @@ def test_checkout(web):
 ```python
 @generation_prompt("The country dropdown is a native <select> — use select_option.")
 @generation_prompt("Dates render as DD.MM.YYYY.")
-def test_order_form(web): ...
+def test_order_form(page_order): ...
 ```
 
 - Validation is early: a non-string, empty, or whitespace-only text raises `ValueError` at

@@ -43,7 +43,7 @@ package contains a pytest plugin and a CLI.
   [Sandbox](sandbox/index.md)).
 - **Web** — browser UI tests as step sentences: a web document at
   `.goga/tools/pybuggy/web.yml` provides the `web` pytest fixture; each
-  `web.step("Open https://…")` sentence becomes Playwright code through an LLM once,
+  `web.step('Click the "Sign in" button')` sentence becomes Playwright code through an LLM once,
   is cached next to the test, and replays LLM-free (`--strict-mode` for CI);
   `web.expect(...)` polls assertions, `web.group(...)` gathers the steps of one work
   context, and Allure reports steps, groups, and failure screenshots (see

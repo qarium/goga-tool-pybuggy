@@ -8,14 +8,15 @@ current working directory — the web counterpart of [endpoint generate](generat
 goga tool pybuggy page generate /admin/api/v1/mocks
 goga tool pybuggy page generate /login login
 goga tool pybuggy page generate /login login -f
+goga tool pybuggy page generate / home              # the site root — the name is mandatory
 ```
 
 ## Options and arguments
 
 | Element | Meaning |
 |---------|---------|
-| `path` (positional, required) | the tested-site page path; must start with `/` and carry at least one non-empty segment — `login` or `/` fail with `path must start with '/'` / `path carries no non-empty segment` |
-| `name` (positional, optional) | the page name driving the fixture and class names; absent derives them from the path; a blank value fails with `name must not be blank` |
+| `path` (positional, required) | the tested-site page path; must start with `/`. A path with at least one non-empty segment names a page — `login` fails with `path must start with '/'`. The bare root (`/`, `//`) names the site root and **requires `name`** — without one it fails with `path carries no non-empty segment: … the site root takes a name` |
+| `name` (positional, optional) | the page name driving the fixture and class names; absent derives them from the path; a blank value fails with `name must not be blank`; mandatory for the site root — there is no last segment to derive the names from |
 | `-f`, `--force` | overwrite an existing page-object module; `__init__.py` markers are created only when missing |
 
 ## Artifact tree
@@ -41,6 +42,24 @@ path — never the sanitized segments.
 | `page generate /login login` | `pages/login_page.py` | `page_login` | `LoginPage` |
 | `page generate /admin/login auth` | `pages/admin/auth_page.py` | `page_auth` | `AuthPage` |
 | `page generate /login user_profile` | `pages/user_profile_page.py` | `page_user_profile` | `UserProfilePage` |
+| `page generate / home` | `pages/home_page.py` | `page_home` | `HomePage` |
+
+## The site root
+
+The root of the tested site is a page object like any other — the one a test opening the main
+page activates. It is generated from the bare `/` with the name given explicitly:
+
+```python
+@pytest.fixture(scope="function")
+def page_home(web: PrettyPlay) -> HomePage:
+    return HomePage(web, "/")
+```
+
+The fixture binds the **root path `/`**: `BasePage.url` answers the declared base URL **verbatim**
+for it — a trailing slash in the top-level `base_url` is significant (servers may answer 404 to
+its slashed-off form), so the page never rewrites the declared base. The activation
+`page_home()` opens the base URL composed from `base_url` at runtime; the address is never
+typed into a step sentence, so switching the environment stays a change of `base_url`.
 
 ## Contents of the page module
 
@@ -89,7 +108,8 @@ inside the block stays outside the group). See
 | Case | Behavior |
 |------|----------|
 | path without a leading slash (`login`, empty) | `path must start with '/': ...` |
-| path without a non-empty segment (`/`, `//`) | `path carries no non-empty segment: ...` |
+| the bare root with a name (`/ home`, `// home`) | the site root page object: `pages/home_page.py`, `page_home`, `HomePage(web, "/")` |
+| the bare root without a name (`/`, `//`) | `path carries no non-empty segment: ... — the site root takes a name: page generate / <name>` |
 | trailing slash (`/login/`) | empty segments drop — behaves exactly as `/login` |
 | blank name (`"   "`) | `name must not be blank` |
 | non-word characters (`/v1.0/settings`, name `my-page`) | sanitized (`v1_0/`, `MyPagePage`, `page_my_page`); the fixture construction line keeps the verbatim path |

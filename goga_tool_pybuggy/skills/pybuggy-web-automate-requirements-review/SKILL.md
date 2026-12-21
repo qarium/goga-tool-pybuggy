@@ -160,7 +160,10 @@ No upstream artifact exists: this artifact is the head of the topic chain.
    references an existing PAGE/address — a phantom **High**; a §2 page-object binding (fixture
    `page_<name>`, class `<Name>Page`, module `pages/**`) exists on disk — a phantom **High** (a
    simple scan of `pages/**`); "literal" navigation is marked with a reason (external origin / query
-   address / root page) — unmarked **Medium**.
+   address) — unmarked **Medium**; the site root marked literal — **High** (the root is a page
+   object: `page generate / <name>` binds the root path `/` and its activation opens the base URL
+   verbatim; a literal root types the site address into a step sentence and hardcodes the
+   environment — fix: generate the page object and rebind §2).
 9. **§8 ↔ disk**: every table key corresponds to an existing `.goga/usages/**` file (a key without
    a file — **High**, a dangling reference for testcases; a path mismatch — **Medium**); a file in
    `.goga/usages/` outside the registry — **Medium** (an incomplete registry); an empty
