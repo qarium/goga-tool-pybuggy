@@ -104,10 +104,14 @@ requirements:
    with one flat mapping (`with page_<name>(params={":shard": 0, "search": "ноутбук"}) as page:`),
    its keys and values matching the Routine's `Data: params`; the runtime percent-encodes the
    query values.
-4. A page reached by an interaction (§2 "Reached by: interaction" — fill + Enter, click a card) —
-   no activation in the test; its checks follow the interaction through the page fixture; an
-   address expectation after the interaction — the observed address compared with
-   `url_for(params={...})` of the test's own `params`.
+4. A page the test **arrives at** by an interaction (§2 "Reached by" lists the interaction — fill + Enter,
+   click a card — and the Routine's steps perform it) — no activation in that test; its checks nested in the
+   interaction's group are `g.expect`, a top-level check after it is `page.expect` of the activated start
+   page, its fixture is used only for its methods; an address expectation after the interaction — every
+   value known: the observed address compared with `url_for(params={...})` of the test's own `params`; a
+   route parameter the test did not set: the sentence names the §2 route as a pattern (a concrete instance
+   address or a full URL of the tested site in the sentence — a finding). A test that **starts** on the same
+   page activates it legitimately (with its `params` when templated).
 
 Findings:
 
@@ -120,7 +124,8 @@ Findings:
   (fix — the `params={...}` mapping of the Routine's `Data: params`);
 - the activation's `params` mapping not matching the Routine's `Data: params` — a key or a value
   differs (undeclared / renamed / a different value);
-- a reached-by-interaction page activated in the test — **High**.
+- a page the test arrives at by an interaction activated in that test — **High** (a test that starts on the
+  page activates it legitimately — with its `params` when templated).
 
 ### Step 6. Step cache
 

@@ -25,8 +25,10 @@ with route parameters or query keys, `page_<name>(params={…})`):
 
 - A page object is the only way to navigate to pages of the site under test — the site root included.
 - The base URL lives in the top-level `base_url` key (web.yml); each page adds its own path.
-- Derive the path only from the final URLs of the [EXPLORE_REPORT] dossier. A route parameter is bound
-  as a `:name` token in the path (the api kind's form — `/catalog/:id/detail`), never as one instance.
+- Derive the route only from the [EXPLORE_REPORT] dossier — its **Address** (the route as explore recorded it,
+  `<name>` for a parameter); the final URL settles the origin and the observed instance values, never the shape.
+  A route parameter is bound as a `:name` token in the path (the api kind's form — `/catalog/:id/detail`),
+  never as one instance.
 - The page name is the user's decision (the fixture and the class form a contract that Routines and cells reference).
 - A page object carries a path with `:name` route tokens only — a query is never declared on it. The dossier's
   query keys are classified: **input keys** (the page is not the page without them — `search`, `category`,
@@ -61,7 +63,8 @@ Navigation entries:
    compare against the base of the environment the exploration ran in (the origin of the dossier's final
    URLs) and record the correspondence. A different origin means an **external page**: the page object
    does not apply, navigation is literal (the full URL goes into the step proposal).
-2. **Path**: the part of the final URL after the origin, with a leading `/`; the fragment (`#…`) and the
+2. **Path**: the dossier Address's path part, with a leading `/` (a parameter segment is still explore's
+   `<name>` here — item 2a turns it into `:name`); the fragment (`#…`) and the
    **noise** query keys are stripped, the **input** keys are kept aside as the page's per-call list (item
    2c — they never enter the path). A path with no non-empty segment is the **site root** — still a page
    object: the CLI generates it from the bare `/` with the name given explicitly
@@ -69,13 +72,17 @@ Navigation entries:
    derive it from); the fixture binds the root path `/`, and the activation opens the base URL verbatim
    (a trailing slash declared in `base_url` is significant). Never mark the root literal: its full URL
    in a step sentence hardcodes the environment.
-2a. **Route parameters**: a path segment that is an entity id / slug / shard and varies between the
-   observed instances (explore records the Address as a route — `/catalog/<id>/detail` — and
-   lists several observed ids) is a **parameter**: bind the route with a `:name` token (the api kind's
-   form — a Python identifier; `<id>` → `:id`: `/catalog/:id/detail`), never one observed instance; a
-   brace placeholder (`{…}` around the name) is never used.
+2a. **Route parameters**: a path segment that explore recorded in the Address as `<name>` (an entity
+   id / slug / shard — `/catalog/<id>/detail`) is a **parameter**: bind the route with a `:name` token (the
+   api kind's form — a Python identifier; `<id>` → `:id`: `/catalog/:id/detail`), never one observed
+   instance. The Address's `<name>` is the fact — several observed values (explore lists the ids it saw)
+   confirm it, a single observed value does not make the segment a constant; a brace placeholder (`{…}`
+   around the name) is never used.
 2b. **Reached by**: from the dossier Navigation — `direct open` (the page renders on a direct
-   navigation) or `interaction from PAGE-N by <action>` (fill + Enter, click a card).
+   navigation) and/or `interaction from PAGE-N by <action>` (fill + Enter, click a card) — record every
+   way the dossier observed, both when both were seen. The value is a hint for the routines stage, not a
+   verdict on the page: a Routine that **starts** on the page activates it, a Routine that **arrives** at it
+   by an interaction does not.
 2c. **Query parameters**: the input keys become the page's **query parameters given per call** — recorded
    as a list in the table (`search`, `sort`) and in §2 of the artifact; they are passed in `params` at the
    activation (`page_search(params={":shard": 0, "search": "ноутбук"})` — `:`-keys are path parameters,
@@ -157,12 +164,13 @@ Fill in every section. Empty sections are forbidden.
 | PAGE-2 | /catalog/:id/detail         | none                                   | interaction from PAGE-1 by click on a product card | product | page_product | ProductPage | pages/catalog/product_page.py | created                 |
 | PAGE-3 | /catalog/:shard/search.aspx | `search`; noise stripped: `utm_source` | direct open                                        | search  | page_search  | SearchPage  | pages/catalog/search_page.py  | created                 |
 
-[Confirmed page objects. The status is the outcome of the generation step. A route is bound verbatim —
-the fixture `page_<name>` constructs the class with its `:name` path
+[Confirmed page objects — the pages of the tested site only; an external page never gets a row here, it
+lives in the Literal Navigation table. The status is the outcome of the generation step. A route is bound
+verbatim — the fixture `page_<name>` constructs the class with its `:name` path
 (`SearchPage(web, "/catalog/:shard/search.aspx")` — no query declared on the page object); the query
 keys are given per call in `params` — a test activates it as `page_<name>(params={":id": …})`,
-`page_search(params={":shard": 0, "search": "ноутбук"})`; a page reached by an interaction is
-not activated — it is already open.]
+`page_search(params={":shard": 0, "search": "ноутбук"})`; a page the routine arrives at by an
+interaction is not activated — it is already open.]
 
 ## Literal Navigation
 
@@ -180,5 +188,7 @@ its query). Write `none` if there are none.]
 
 ## Warnings
 
-[Collisions with existing modules, overwrites, path/query oddities. Write `none` if nothing.]
+[Collisions with existing modules, overwrites, path/query oddities; a trailing-slash mismatch between
+`base_url` and the site root's final URL (the activation opens the declared base verbatim — a server may
+answer 404 to the other form). Write `none` if nothing.]
 ```

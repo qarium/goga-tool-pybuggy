@@ -353,3 +353,42 @@ Example:
 Here step 1 materializes as the activation `with page_catalog() as page:` (one `page.step`),
 step 2 — as `with page.group('Search the catalog for "laptop"') as g:` with its nested items
 as `g.step(…)` / `g.step(…)` / `g.expect(…)` / `g.expect(…)`.
+
+A parameterized start page and a page the routine arrives at by an interaction:
+
+```yaml
+"test_open_product_from_search(page_search)":
+  location: test_open_product_from_search.py
+  annotations: |
+    Checks that the search results page opens by its query and that a product card leads to the
+    product page.
+
+    Precondition:
+    - `page_search`: the search results page fixture (pages/catalog/search_page.py, route
+      /catalog/:shard/search.aspx, query key search) — the start page, activated with the Routine's
+      params.
+    - The product page (route /catalog/:id/detail) is reached by the click of step 2 — no fixture of
+      its own in this Routine, no activation.
+    - The site is available without authorization.
+
+    Data:
+    - params: {":shard": 0, "search": "ноутбук"} — the start page's route token and query key.
+
+    Steps:
+    1. Open the `/catalog/:shard/search.aspx` page.
+    2. Open the first product card:
+       - Click the first product card in the results.
+       - The product page displays the product title.
+       - The product page displays the "Add to cart" button.
+       - The page address matches the product route `/catalog/:id/detail`.
+
+    Use <usages> specific to the Routine
+```
+
+Here step 1 materializes as the parameterized activation
+`with page_search(params={":shard": 0, "search": "ноутбук"}) as page:` — the `params` mapping of `Data:`,
+one dynamic `Open {% dynamic vars.url %}` step; step 2 — as a group inside that block, its nested items
+as `g.step(…)` / `g.expect(…)` / `g.expect(…)` / `g.expect(…)` — the checks of the arrived page go through
+the group object, the runtime holds one page. The product page's fixture joins a signature only when a
+Routine calls one of its methods (`page_product.<method>()`, outside groups); a Routine that starts on the
+product page activates it as `with page_product(params={":id": <value>}) as page:`.

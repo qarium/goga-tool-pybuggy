@@ -118,9 +118,16 @@ consistency). Merge them with the Phase 3 checks.
       in the dynamic form (one cache entry for any values); an address expectation after an
       interaction is the observed address compared with `url_for(params={...})` of the test's own
       `params` (the runtime percent-encodes the query values), never a full URL of the tested site;
-    - a page reached by an interaction (§2 "Reached by: interaction" — fill + Enter, click a
-      card) is prescribed without activation — its checks/methods follow the interaction step
-      through the page fixture; activating it in the design is **High**;
+    - a page the Routine **arrives at** by an interaction (§2 "Reached by" lists the interaction — fill + Enter,
+      click a card — and the Routine's steps perform it) is prescribed without activation in that Routine —
+      its checks nested in the interaction's group are `g.expect`, a top-level check after it is `page.expect`
+      of the activated start page, its fixture is used only for its methods (in the signature only then);
+      activating it there is **High**;
+      a Routine that **starts** on the same page activates it (with its `params` when templated) — not a finding;
+    - an address expectation after an interaction takes one of two forms — every value known: the observed
+      address compared with `url_for(params={...})` of the test's own `params`; a route parameter the test
+      did not set (the clicked card's `:id`): the sentence names the §2 route as a pattern; a check
+      prescribing a concrete instance address or a full URL of the tested site — **High**;
     - the method call lands **inside the activation block** the navigation step opened
       (`with page_<name>() as page:`) — the fixture parameter is the page object and the
       activation call is what navigates; a method call prescribed as opening the page or placed

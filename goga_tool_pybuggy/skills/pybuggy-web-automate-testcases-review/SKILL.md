@@ -141,10 +141,12 @@ For each routine — every step sentence, top-level and nested in a group (and t
    **Medium** (fix — the route + the `Data:` `params` mapping); a `{name}` brace placeholder in a
    sentence — **High** (fix — the `:name` form of the §2 route); a query address of the tested
    site written as a full URL in a sentence — **High** (fix — the §2 route + the `Data:` `params`
-   mapping); a navigation sentence for a page reached by an interaction (§2 "Reached by:
-   interaction" — fill + Enter, click a card) — **High**
+   mapping); a navigation sentence for a page the Routine **arrives at** by an interaction (§2
+   "Reached by" lists the interaction — fill + Enter, click a card — and the Routine's own steps perform
+   it before that sentence) — **High**
    (fix — drop the navigation sentence; the checks follow the interaction through the page fixture
-   without activation).
+   without activation). A Routine that **starts** on such a page activates it legitimately (with its
+   `params` when templated) — not a finding: "Reached by" is a hint, the Routine's own steps decide.
 4. **Expectations are separate verification sentences** (a future `page.expect` at the top level,
    `g.expect` inside a group) and concrete:
    verbatim text in quotes / an address (a path relative to the Base URL or a full URL) / an
@@ -202,7 +204,11 @@ For each routine — every step sentence, top-level and nested in a group (and t
 1. **Precondition**: a bullet for every signature fixture — `` `page_<name>` ``/`` `entry_page` ``
    (a page fixture,
    with its module/purpose); a bullet for a foreign fixture, a fixture without a bullet, or
-   a bullet for a fixture outside the signature — **High**; preconditions
+   a bullet for a fixture outside the signature — **High**; a bullet declaring an activation for a
+   page the Routine arrives at by an interaction — **High**; a concrete instance path in a bullet where
+   §2 carries a route — **Medium**; an arrived-at page's fixture in the signature with no method call of
+   its own — **Medium** (an unused fixture — drop it from the signature; its checks go through `g.expect` /
+   the start page's `page.expect`); preconditions
    are behavioral; for a page gated by the §4 auth — login in the preconditions or as a group
    item — its absence is **High**.
 2. **Data:** — the test's internal data: captures, parameterization variants, and **values that

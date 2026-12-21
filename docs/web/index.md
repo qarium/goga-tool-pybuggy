@@ -276,7 +276,11 @@ def test_catalog_search(page_search):
   tested site typed into a sentence:
   `page.expect("The page address is {{ vars.expected }}", vars={"expected":
   page_search.url_for(params={":shard": 0, "search": "ноутбук"})})` — the wording of the
-  sentence is yours.
+  sentence is yours. When a route parameter's value is not the test's to know (the clicked card's
+  `:id`), word the expectation as the route pattern —
+  `page.expect("The page address matches the route /catalog/:id/detail")` — never a concrete
+  instance address; in either form the check covers the route and the test's own query keys, not
+  the noise keys the page appends (`utm_*` and the like).
 
 - `page.url` — the joined URL (`<base_url>/<path>`, slashes normalized; an empty or `/`
   path keeps the declared base verbatim — its trailing slash is significant). For a templated

@@ -159,7 +159,8 @@ review and re-exploration):
   navigation (full URL in a step sentence)
 - Parameters: `:name` — <meaning> | `none`
 - Query keys (per call): `<key>` — <meaning> | `none`; noise stripped: `<keys>`
-- Reached by: direct open | interaction from PAGE-N by <action>
+- Reached by: direct open and/or interaction from PAGE-N by <action> (every way the dossier observed) | for
+  a literal (external) page — `literal — external`
 - Key elements (a textual description of the elements, for example: the red button in the top-left
   corner...): […]
 - Forms and validations: […] — verbatim validation texts
