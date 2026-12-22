@@ -1,6 +1,7 @@
 """Tests for the autonomous workflow builder — ``autonomous/workflow.py``.
 
-Contract: the facade signature; behavior: the record-driven auto-approval window and the build extend entry.
+Contract: the facade signature; behavior: the record-driven auto-approval window, the auto-launched
+acceptance stage, and the build extend entry.
 """
 
 import inspect
@@ -68,7 +69,7 @@ class TestBuildAutonomousWorkflowBehavior:
     """The record-driven document shape and the deterministic rebuild."""
 
     def test_build_autonomous_workflow_document_shape(self):
-        """The automate record's document carries the seven-stage window, the acceptance stage, and the build entry."""
+        """The automate record's document carries the six-stage window, the acceptance stage, and the build entry."""
         document = build_autonomous_workflow(AUTOMATE_CONTRIBUTION)
 
         assert isinstance(document, WorkflowDocument)

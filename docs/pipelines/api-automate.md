@@ -28,7 +28,7 @@ goga pipeline pybuggy:api.automate
 | 7  | `coding-plan`          | ralphex plan: convention rules as mandatory rules, `pytest` in Validation Commands and as executable Task checkboxes             | `plan.md`                                  |
 | 8  | `plan-review`          | Plan review: guarantees the tests run at build, the target environment flag, the failing-test policy                                | —                          |
 | 9  | `commit-changes`       | Commit the work                                                                                                               | git commit                                 |
-| 10 | `accept-result`        | Acceptance: chain consistency, `pytest` run, failure triage with the user, bug records in `bugs.md`                             | `bugs.md` + [ACCEPT_REPORT]                |
+| 10 | `accept-result`        | Acceptance — *manual trigger* (auto-launched on [autonomous runs](#autonomous-runs)): chain consistency, `pytest` run, failure triage with the user, bug records in `bugs.md` | `bugs.md` + [ACCEPT_REPORT]                |
 
 The `create-requirements` stage opens the topic: once the testing subject is clarified, its intake runs
 one idempotent `goga history ensure` — the topic is the current git branch. Every later stage addresses
@@ -160,9 +160,11 @@ With the entry enabled, pybuggy contributes a fixed workflow document (the
   built without a manual build step.
 
 Everything outside the window stays with you: the requirement- and routine-shaping stages
-(`create-requirements` … `create-testcases`) run interactively, and `accept-result` is
-never part of the contribution — it keeps its manual trigger, so accepting the results
-(the `pytest` run and the failure triage) remains an interactive step.
+(`create-requirements` … `create-testcases`) run interactively. After the build the run
+goes straight into `accept-result`: the contribution cancels the stage's manual trigger
+(`manual: false` — the same instruction goga's own development workflow carries), so there
+is no launch button after the build; the stage keeps its communication, and the failure
+triage still turns to you.
 
 The contribution is a silent no-op for every pipeline outside the automate, patch, and
 web-automate lines (the web line's switch lives in `web.yml` — see
@@ -176,8 +178,9 @@ an entry shaped other than exactly `autonomous: <boolean>`) stops the command wi
 clean error naming pybuggy, and the whole contribution is discarded.
 
 An authored project workflow wins per slot over the contribution — a
-`.goga/workflows/pybuggy:api.automate.yml` can re-enable interaction for any window
-stage or displace the `build` entry.
+`.goga/workflows/pybuggy:api.automate.yml` can re-enable interaction for any window stage,
+bring back the manual launch of `accept-result` (`manual: true`), or displace the `build`
+entry.
 
 ## How it relates to the rest
 
