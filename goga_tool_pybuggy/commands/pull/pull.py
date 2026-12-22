@@ -14,50 +14,30 @@ from ...config import load_config
 
 
 def _validate_no_path_traversal(path_str: str, path_type: str) -> None:
-    """Validate that a path string doesn't contain path traversal patterns.
-
-    Args:
-        path_str: The path string to validate
-        path_type: Description of the path (for error messages)
-
-    Raises:
-        click.ClickException: If path contains traversal patterns
-    """
+    """Reject a path carrying ``..`` or starting with ``/``."""
     if ".." in path_str or path_str.startswith("/"):
         raise click.ClickException(f"invalid {path_type} (must be relative path without '..'): {path_str}")
 
 
 def _validate_git_url(url: str) -> None:
-    """Validate that a git URL is safe to clone.
-
-    Args:
-        url: The git URL to validate
-
-    Raises:
-        click.ClickException: If URL is disallowed
-    """
+    """Reject a git URL with a disallowed scheme or embedded credentials."""
     parsed = urllib.parse.urlparse(url)
-    # Only allow specific schemes
     allowed_schemes = {"https", "http", "git", "ssh", "git@github.com"}
     if parsed.scheme and parsed.scheme not in allowed_schemes:
         raise click.ClickException(
             f"disallowed git URL scheme: {parsed.scheme} (allowed: {', '.join(sorted(allowed_schemes))})"
         )
-    # Reject URLs with embedded credentials
+    # ssh URLs legitimately carry ``user@host``; for the other schemes "@" means embedded credentials
     if "@" in parsed.netloc and parsed.scheme not in ("ssh", ""):
         raise click.ClickException(f"git URL must not contain embedded credentials: {url}")
 
 
 @contextmanager
 def clone_repo(url: str, ref: Optional[str] = None):
-    """Context manager for shallow git clone with automatic cleanup.
-
-    Yields the temporary directory path containing the cloned repository.
+    """Shallow-clone into a temporary directory, cleaned up on exit; yields the directory path.
 
     Args:
-        url: Clone URL consumed by shallow-clone.
-        ref: Optional git ref (branch or tag name) to clone; when None the
-            remote default branch is cloned via ``depth=1``.
+        ref: Branch or tag to clone; ``None`` — the remote default branch.
     """
     with tempfile.TemporaryDirectory() as tmp_dir:
         click.echo(f"Cloning {url} to {tmp_dir}")
@@ -67,11 +47,7 @@ def clone_repo(url: str, ref: Optional[str] = None):
 
 
 def _validate_and_prepare_destination(entry) -> tuple:
-    """Validate git URL and prepare destination path with security checks.
-
-    Returns:
-        Tuple of (url, destination) after validation
-    """
+    """Validate the entry's paths and URL; returns ``(url, destination)`` with ``destination`` inside the cwd."""
     _validate_no_path_traversal(entry.git.location, "git.location")
     _validate_no_path_traversal(entry.location, "location")
     _validate_git_url(entry.git.url)
@@ -85,16 +61,10 @@ def _validate_and_prepare_destination(entry) -> tuple:
 
 
 def _resolve_refs(ref: Optional[str | tuple]) -> tuple:
-    """Normalize a ref override into a global ref and a per-spec ref map.
+    """Normalize a ref override into ``(global_ref, per_spec)``.
 
-    Args:
-        ref: None (no override), a global ref string, or a tuple of items where
-            each item is a global ref string or a ``(spec_name, ref)`` pair
-            (per-spec override produced by ``SmartParam``).
-
-    Returns:
-        A ``(global_ref, per_spec)`` tuple: ``global_ref`` is the global override
-        or None; ``per_spec`` maps spec names to their per-spec ref.
+    ``ref`` is ``None``, a global ref string, or the ``multiple=True`` tuple of ``SmartParam`` results —
+    each a global ref string or a ``(spec_name, ref)`` pair.
     """
     if ref is None or isinstance(ref, str):
         return ref, {}
@@ -115,19 +85,7 @@ def _resolve_refs(ref: Optional[str | tuple]) -> tuple:
 
 
 def _effective_ref(name: str, git_ref: Optional[str], global_ref: Optional[str], per_spec: dict) -> Optional[str]:
-    """Resolve the effective ref for a single spec.
-
-    Precedence: per-spec override, then global override, then the config ``git.ref``.
-
-    Args:
-        name: Spec name to resolve the ref for.
-        git_ref: The config ``git.ref`` for the spec (may be None).
-        global_ref: The global override ref (may be None).
-        per_spec: Per-spec override map.
-
-    Returns:
-        The effective ref, or None to clone the remote default branch.
-    """
+    """The effective ref for one spec — per-spec override, then global, then the config ``git.ref``."""
     if name in per_spec:
         return per_spec[name]
 
@@ -138,15 +96,7 @@ def _effective_ref(name: str, git_ref: Optional[str], global_ref: Optional[str],
 
 
 def _validate_per_spec_refs(per_spec: dict, config_specs: dict) -> None:
-    """Raise ClickException if a per-spec ref names a spec absent from the configuration.
-
-    Args:
-        per_spec: Per-spec override map (spec name -> ref).
-        config_specs: The configuration's specs (the set of valid spec names).
-
-    Raises:
-        click.ClickException: If any per-spec ref names a spec not in the configuration.
-    """
+    """Reject a per-spec ref naming a spec absent from the configuration."""
     unknown = [name for name in per_spec if name not in config_specs]
 
     if unknown:
@@ -154,25 +104,19 @@ def _validate_per_spec_refs(per_spec: dict, config_specs: dict) -> None:
 
 
 def run_pull(spec_name: Optional[str], ref: Optional[str | tuple] = None) -> None:
-    """Clone specs from git repositories to local locations.
-
-    Idempotent - repeated runs overwrite existing files.
+    """Clone specs from git repositories to local locations — idempotent, existing files are overwritten.
 
     Args:
-        spec_name: Optional spec name to pull; if None, pulls all specs
-        ref: Optional git ref override: None, a global ref string, or a tuple of
-            global ref strings and ``(spec_name, ref)`` pairs (per-spec wins over
-            global). Without an override the config ``git.ref`` applies (None
-            clones the remote default branch).
+        spec_name: Spec to pull; ``None`` — all specs.
+        ref: Git ref override — a global ref string, or the ``SmartParam`` tuple mixing global ref strings
+            and ``(spec_name, ref)`` pairs (per-spec wins over global); ``None`` — the config ``git.ref``,
+            else the remote default branch.
 
     Raises:
-        click.ClickException: If spec_name not found, a per-spec ref names an unknown
-            spec, or clone/copy fails
+        click.ClickException: An unknown spec, a per-spec ref naming an unknown spec, or a failed clone or copy.
     """
-    # Load config from the fixed path
     config = load_config()
 
-    # Select specs
     if spec_name is not None:
         if spec_name not in config.specs:
             raise click.ClickException(f"spec not found: {spec_name}")
@@ -180,21 +124,16 @@ def run_pull(spec_name: Optional[str], ref: Optional[str | tuple] = None) -> Non
     else:
         specs = config.specs
 
-    # Normalize the ref override: a global ref plus an optional per-spec map.
     global_ref, per_spec = _resolve_refs(ref)
 
-    # A per-spec ref must name a spec that exists in the configuration.
     _validate_per_spec_refs(per_spec, config.specs)
 
-    # Process each spec
     for name, entry in specs.items():
         if entry.git is None:
             continue
 
-        # Validate paths and prepare destination
         git_url, destination = _validate_and_prepare_destination(entry)
 
-        # Effective ref: per-spec wins, then global, then config git.ref (None = default branch).
         effective_ref = _effective_ref(name, entry.git.ref, global_ref, per_spec)
 
         try:
@@ -219,18 +158,12 @@ def run_pull(spec_name: Optional[str], ref: Optional[str | tuple] = None) -> Non
 
 
 class SmartParam(click.ParamType):
-    """Parses a ``--ref`` value into a global ref or a per-spec ``(name, ref)`` pair.
-
-    Without ``:`` the value is a global ref; ``NAME:REF`` overrides a single spec.
-    """
+    """Parses a ``--ref`` value: a global ref, or ``NAME:REF`` overriding the ref of a single spec."""
 
     name = "smart-ref"
 
     def convert(self, value, _param, _ctx):
-        """Parse one --ref value into None, a global ref, or a per-spec (name, ref) pair.
-
-        None/'' -> None; a plain value -> global ref; 'NAME:REF' -> (name, ref), split on the first ':'.
-        """
+        """Parse one --ref value into None, a global ref, or a per-spec (name, ref) pair."""
         if value is None or value == "":
             return None
 

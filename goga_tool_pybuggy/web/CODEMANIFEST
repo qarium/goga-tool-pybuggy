@@ -39,16 +39,25 @@ Annotations: |
   document; this cell registers nothing on its own. Addressing: a page of the tested site opens
   through its page object — the URL is composed from the top-level base_url of the web config
   (mapped into the site slot of the activation), carried by the web runtime and consumed by this
-  cell's BasePage, never typed into a sentence; a standalone step sentence carries a full URL
-  (web.step("Open https://ya.ru")) only for an external page or a query-parameter address — no
-  sentence templating, no sandbox binding.
+  cell's BasePage, never typed into a sentence; a full URL in a sentence is for an external page
+  only; the page's path carries :name route tokens (the page's parameters, an empty set for a
+  static page) and the query is not declared — it is given per call in the params mapping; a
+  templated page is activated with parameters and its opening sentence takes the dynamic form;
+  url_for renders an address for parameters without opening the page; no sentence templating, no
+  sandbox binding.
 
   The page-object base: BasePage binds a web runtime and a page path the way the api kind's
   Endpoint binds an Api and a route path — the base URL lives on the runtime
   (PrettyPlay.site_base_url, see `prettyplay`), the page adds its path, and the page performs
   its characteristic action — opening the full URL through one ordinary action step sentence —
   on call, the Endpoint pattern; the navigation participates in the step cycle (cache,
-  generation, healing) like every authored step. The step surface (action, assertion, group)
+  generation, healing) like every authored step. The path may carry :name route tokens — a
+  colon plus a Python identifier, the page's parameters (an empty set for a static page); the
+  query is not declared — it is given per call in the params mapping (the colon-prefixed keys
+  name the path parameters, the rest compose the query string); a page with tokens is
+  templated — activated with parameters, its opening sentence in the dynamic form (one cache
+  entry for any values); url_for renders an address for parameters without opening the page.
+  The step surface (action, assertion, group)
   is proxied onto the page, so tests and page methods alike drive the runtime without the .web
   hop; the runtime itself stays public for everything else (run_on_page, site_base_url). The
   context manager scopes the work on an opened page under a short local name — the exit closes
@@ -173,21 +182,51 @@ Annotations: |
     surface stay there).
     `path`: the required page path resolved against the site base URL ("" — the site root);
     there is no class-level fallback — the address arrives at construction and the per-page
-    fixture binds it; a subclass declares behavior, never a path.
+    fixture binds it; a subclass declares behavior, never a path. The path may carry route
+    parameters as :name tokens — a colon plus a Python identifier ending at the token boundary
+    (not followed by a word character, nor by a dash with a word character after it;
+    /catalog/:shard/search.aspx); the token names without the colon are the page's parameters
+    and an empty set makes a static page. Validated once at construction: a colon that starts
+    no valid token (":", ":9a", "a:b", ":order-id") raises PrettyplayError, and a brace in the
+    path raises PrettyplayError hinting the :name form; held as the public `path` attribute,
+    immutable — the path never changes.
 
     Algorithm:
-    1. Hold the runtime and the path as given — no resolution, no class-level fallback.
+    1. Hold the runtime and the path as given — no resolution, no class-level fallback; the path
+       is validated once at construction (every colon starts a valid :name token, no brace) and
+       its tokens are scanned once — the token set (the names without the colon) is collected
+       here and never recomputed.
     2. url joins: the site base URL + "/" + path with the joining slashes normalized (a trailing
        slash of the base and a leading slash of the path never duplicate); a path without a
        non-empty segment ("" or "/") yields the declared base URL verbatim — its trailing
        slash is significant, servers may answer 404 to the slashed-off form, so the page
        never rewrites the declared base; an unset base URL raises the loud actionable
-       PrettyplayError naming the top-level base_url key of web.yml.
-    3. The activation call executes one action step sentence "Open <url>" through the page's own
-       step proxy and returns the page itself — the characteristic action on call, the Endpoint
-       pattern; an ordinary step of the cycle — generated once, cached, replayed, healed — and a
-       method-scoped one: the opening sentence carries the __call__ method's scope and is the
-       shared entry of every test of this page.
+       PrettyplayError naming the top-level base_url key of web.yml. This is the rule of a
+       static page — one address, no query. A page with tokens raises before its first
+       activation (the address is a template — activate with parameters) and returns the
+       address of its last activation afterwards; the path itself never changes. url_for takes
+       one params mapping or None and runs its checks first, before any rendering: a
+       non-mapping or a non-string key raises PrettyplayError; the keys starting with ":" are
+       path parameters named by the rest of the key — every token must have its value (a token
+       without one raises the loud PrettyplayError naming the missing tokens, a ":"-key naming
+       no token raises PrettyplayError naming it); the other keys are the query string. Then the
+       path is rendered by token substitution (str(value) per token) and joined with the site
+       base URL through the same join as url; the query is appended as "?" + the urlencode of
+       its keys (urllib.parse.urlencode — UTF-8 percent-encoding, spaces as "+", "&" / "=" /
+       "#" / "+" escaped, the key order the mapping's order) only when such keys exist. A
+       static page with no params: url_for() == url; a static page may take query params
+       (url_for(params={"sort": "popular"}) — <base>/catalog?sort=popular).
+    3. The activation call takes one optional params argument and returns the page itself — the
+       characteristic action on call, the Endpoint pattern; an ordinary step of the cycle —
+       generated once, cached, replayed, healed — and a method-scoped one: the opening sentence
+       carries the __call__ method's scope and is the shared entry of every test of this page.
+       Without params — the plain step "Open <url>": a page with tokens fails through url before
+       any step. With params — url_for(params) renders the address first (a bad mapping raises,
+       no step recorded), then the dynamic step "Open {% dynamic vars.url %}" with the rendered
+       address as the step input under the url name; the sentence never changes with the values,
+       so the parameterized activation is the one __call__ cache entry for any values; the
+       opened address is recorded as the page's url until the next activation. The scope
+       detection is the same in both forms.
     4. step, expect and group proxy their sentences to the bound runtime verbatim — the page's
        own surface for tests and scenario methods alike, the keyword-only parameters passed
        through unchanged (the sentence is the template source — the prettyplay markers
@@ -212,9 +251,21 @@ Annotations: |
       `prettyplay`); the call is never overridden — scenario logic lives in named methods.
     - step, expect and group are reserved names of the page surface — a subclass never
       redefines them.
-    - The page adds no template handling of its own — the sentence and its inputs reach the
-      runtime verbatim; a wrong sentence (an unavailable name, an unknown marker) is the
-      library's loud authoring error raised at the call.
+    - The page adds no handling of the sentence markers — they reach the runtime verbatim; the
+      path is rendered before the sentence is built (its braces are rejected at construction,
+      so the address brings no marker of its own into the sentence); a wrong sentence (an
+      unavailable name, an unknown marker) is the library's loud authoring error raised at the
+      call.
+    - The parameters are checked before any cache or LLM work — a non-mapping, a non-string
+      key, a token without a value or a ":"-key naming no token fails at the call before a step
+      is issued, the same check in url_for and in the parameterized activation; every check
+      runs before any rendering.
+    - The path is immutable on the instance — it stays as constructed, its tokens included; an
+      activation renders an address and never rewrites it.
+    - The token values reach the path as is (str(value)) and the query values through urlencode
+      — the parity with the api kind: page(params={":id": "42", "q": "x"}) mirrors
+      endpoint(params={":id": "42", "q": "x"}); unlike the api kind a missing token is a loud
+      error, and the query is percent-encoded here because the page composes its URL itself.
     - A page method may take arguments — the method passes their values into its own sentences
       as step inputs (the vars keyword), in either of two forms: static (`{{ vars.x }}` /
       `{% static vars.x %}` — the value enters the sentence and the cache address, one cache
@@ -226,8 +277,8 @@ Annotations: |
       last segment; a subclass in another module is its own vocabulary, and one method is its
       own below the page. The scope rides the runtime's integrator-level _scope keyword (see
       `prettyplay`) and is validated there.
-    - A missing top-level base_url fails loudly at first use (url or the call), never at
-      construction — a BasePage over an unset site works as a plain path holder.
+    - A missing top-level base_url fails loudly at first use (url, url_for or the call), never
+      at construction — a BasePage over an unset site works as a plain path holder.
     - The runtime lifecycle belongs to the web fixture of the plugins cell — the context
       manager manages nothing on exit.
 
@@ -237,8 +288,10 @@ Annotations: |
     - No lifecycle management — no close, no teardown; the with-block is scoping only.
     - Do not proxy beyond the step surface — run_on_page and the rest of the runtime stay on
       the `web` attribute.
-    - The full URL lands in the step sentence — the no-secrets rule of `prettyplay` covers the
-      base URL and the path (no tokens in query strings).
+    - The address lands in the step sentence for a static page and as the dynamic step input
+      for a templated one — the no-secrets rule of `prettyplay` covers the base URL, the path
+      and the values given in params (no tokens in query strings).
+    - Do not percent-decode, sort or rewrite the query values beyond urlencode.
 
     Use `prettyplay` for the step surface signatures, site_base_url, and the no-secrets rule.
     Use `conventions` for docstrings, type hints, and testing.
@@ -247,10 +300,15 @@ Annotations: |
       The bound web runtime — the tested page's step executor and site base URL source; the
       escape hatch for everything beyond the step surface (run_on_page).
     "path -> str": |
-      The page path as constructed — the address bound by the per-page fixture.
+      The page path as constructed — the address bound by the per-page fixture, its :name route
+      tokens included (an empty token set for a static page); immutable.
     "url -> str": |
-      The full page URL — the site base URL with this page's path, slashes normalized; raises
-      the loud actionable PrettyplayError when the site base URL is unset.
+      The full page URL — the site base URL with this page's path, slashes normalized. A static
+      page (no tokens): one address — the path as declared, no query. A page with tokens: raises
+      the loud actionable PrettyplayError before its first activation (the address is a template
+      — activate with parameters) and is the address of the last activation afterwards; the path
+      itself never changes. Raises the loud actionable PrettyplayError when the site base URL is
+      unset.
   methods:
     "step(text: str, tries: int | None = None, delay: float | None = None, vars: dict[str, object] | None = None)": |
       Execute one action step sentence through the bound runtime — the sentence and the
@@ -261,10 +319,29 @@ Annotations: |
       form as the action proxy.
     "group(prompt: str, speed: int | None = None, delay: float | None = None) -> g: StepGroup": |
       Open the group authoring block through the bound runtime and yield its group object.
-    "__call__() -> page: BasePage": |
-      Open this page — one action step sentence carrying the full URL — and return the page
-      itself: the activation call of the with-form (with page() as page:), the pattern of the
-      api kind's Endpoint; never overridden — scenario logic lives in named methods.
+    "url_for(params: Mapping[str, object] | None = None) -> url: str": |
+      Render the page address for one set of parameters without opening the page — the
+      parameterized activation's address source and the canonical form for an address
+      expectation.
+
+      `params`: the flat parameter mapping — a ":"-prefixed key is a path parameter naming its
+      token by the rest of the key, every other key is a query parameter in mapping order;
+      `None` — no parameters.
+      `url`: the rendered address — the site base URL joined with the token-substituted path
+      (str(value) per token) and, when query keys exist, "?" + their urlencode (UTF-8
+      percent-encoding, spaces as "+", "&" / "=" / "#" / "+" escaped).
+
+      Raises:
+      PrettyplayError: A non-mapping `params`, a non-string key, a token without a value, a
+      ":"-key naming no token of the path (all before any rendering); the site base URL unset.
+    "__call__(params: Mapping[str, object] | None = None) -> page: BasePage": |
+      Open this page — without `params`, the plain step "Open <url>" carrying the full URL (a
+      page with tokens fails through url before any step is issued); with `params`, the dynamic
+      form `Open {% dynamic vars.url %}` with the rendered address (url_for of the mapping) as
+      the step input — one __call__ cache entry for any values, the opened address recorded —
+      and return the page itself: the activation call of the with-form (with page() as page:,
+      with page(params) as page: for a templated page), the pattern of the api kind's Endpoint;
+      never overridden — scenario logic lives in named methods.
     "__enter__() -> page: BasePage": |
       Enter the page block — the activation call has opened the page; yields this page as the
       short local name of the block.

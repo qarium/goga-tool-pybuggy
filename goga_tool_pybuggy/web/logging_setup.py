@@ -1,9 +1,4 @@
-"""Console formatter of the prettyplay log events — human-readable events render without extras.
-
-The five execution-context events already carry their context in the message; every other event
-keeps its structured extras visible as sorted ``key=value`` pairs. The installer touches only the
-``prettyplay`` logger and is idempotent.
-"""
+"""Console formatter of the prettyplay log events — human-readable events render without extras."""
 
 import logging
 import sys
@@ -22,24 +17,13 @@ _DATEFMT: Final[str] = "%H:%M:%S"
 class EventLogFormatter(logging.Formatter):
     """Render prettyplay log records for the console without payload duplication.
 
-    The human-readable events return the plain message; other events append their non-reserved
-    extras as sorted ``key=value`` pairs.
-
     Args:
         fmt: The logging format string applied to every record.
         datefmt: The date format string rendering the record timestamp.
     """
 
     def format(self, record: logging.LogRecord) -> str:
-        """Render the record, appending sorted extras unless the event is human-readable.
-
-        Args:
-            record: The log record, including its structured context.
-
-        Returns:
-            The formatted console text — the plain message for the human-readable events, the
-            message with `` | key=value`` extras appended otherwise.
-        """
+        """Render the record, appending sorted extras unless the event is human-readable."""
         message = super().format(record)
 
         event = getattr(record, "event", None)
@@ -47,7 +31,7 @@ class EventLogFormatter(logging.Formatter):
         if event in _HUMAN_READABLE_EVENTS:
             return message
 
-        # The event key is the discriminator consumed above, not payload — it never renders.
+        # the event key is the discriminator consumed above, not payload — it never renders
         extras = {
             key: value
             for key, value in record.__dict__.items()
@@ -63,11 +47,7 @@ class EventLogFormatter(logging.Formatter):
 
 
 def install_event_log_formatter() -> None:
-    """Install the prettyplay event log formatter on the console.
-
-    Sets the ``prettyplay`` logger to INFO and attaches a stdout stream handler carrying the
-    event formatter; a repeated installation adds no duplicate handler.
-    """
+    """Install the prettyplay event log formatter on the console; a repeated installation adds nothing."""
     logger = logging.getLogger("prettyplay")
 
     for handler in logger.handlers:

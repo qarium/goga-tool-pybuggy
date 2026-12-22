@@ -1,7 +1,4 @@
-"""Comparison-side contract builders for the endpoint diff command.
-
-Both builders yield the same four-key structure, so a no-drift pair compares equal under DeepDiff.
-"""
+"""Comparison-side contract builders for the endpoint diff command."""
 
 import json
 import math
@@ -19,19 +16,7 @@ class _CorruptArtifactError(ValueError):
 
 
 def _json_default(obj: object) -> object:
-    """Serialize non-JSON-native objects carried in resolved specs.
-
-    Dates render as ISO 8601 strings, matching the convention generate wrote the artifact side with.
-
-    Args:
-        obj: Object that ``json.dumps`` could not encode natively.
-
-    Returns:
-        ISO 8601 string for date/datetime values.
-
-    Raises:
-        TypeError: For any unhandled type, so ``json.dumps`` reports it with its standard message.
-    """
+    """``json.dumps`` default rendering a date as its ISO 8601 string, as generate wrote the artifact side."""
     if isinstance(obj, date):
         return obj.isoformat()
 
@@ -39,16 +24,7 @@ def _json_default(obj: object) -> object:
 
 
 def _json_native(value: Any) -> Any:
-    """Normalize a resolved spec value to strict-JSON-native form.
-
-    Non-finite floats become ``None`` (generate writes ``null``), keeping the comparison sides symmetric.
-
-    Args:
-        value: A resolved schema fragment (mapping, list or scalar).
-
-    Returns:
-        The fragment with every non-finite float replaced by ``None``.
-    """
+    """Normalize a resolved spec value recursively — non-finite floats become ``None``, as generate writes ``null``."""
     if isinstance(value, dict):
         return {key: _json_native(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -61,14 +37,7 @@ def _json_native(value: Any) -> Any:
 def spec_contract(endpoint: Endpoint) -> dict[str, Any]:
     """Assemble the spec side of the comparison for one endpoint.
 
-    The keys mirror ``meta.json`` plus ``schemas``; a JSON round-trip keeps the sides symmetric.
-
-    Args:
-        endpoint: Endpoint whose contract the spec side describes.
-
-    Returns:
-        JSON-native mapping with exactly the keys ``parameters``,
-        ``request_body``, ``vars`` and ``schemas``.
+    A JSON round-trip brings it to the exact form the artifact side is read from disk in.
     """
     contract = {
         "parameters": endpoint.query_params,
@@ -82,20 +51,13 @@ def spec_contract(endpoint: Endpoint) -> dict[str, Any]:
 def artifact_contract(artifact_dir: Path) -> dict[str, Any]:
     """Read the generated side of the comparison from an artifact directory.
 
-    Reads ``meta.json`` plus ``schemas/*.json`` keyed by file stem; contents pass through verbatim, never validated.
+    ``meta.json`` plus ``schemas/*.json`` keyed by file stem; contents pass through verbatim, never validated.
 
     Args:
-        artifact_dir: Existing artifact directory ``api/<spec>/<segment>/``
-            (or an orphan directory of the same shape).
-
-    Returns:
-        Mapping with exactly the keys ``parameters``, ``request_body``,
-        ``vars`` and ``schemas``.
+        artifact_dir: Existing artifact directory ``api/<spec>/<segment>/`` or an orphan of the same shape.
 
     Raises:
-        click.ClickException: If ``meta.json`` is missing, unreadable or
-            corrupt; if it lacks any of the three mandatory keys; or if any
-            schema file is unreadable or corrupt.
+        click.ClickException: ``meta.json`` or a schema file is unreadable, corrupt, or lacks a mandatory key.
     """
     meta_path = artifact_dir / "meta.json"
     try:

@@ -1,4 +1,4 @@
-"""Commands/init cell facade — the 25 init-cell routines across init, session, and bootstrap."""
+"""The init cell — goga project initialization and the pybuggy bootstrap."""
 
 from .bootstrap import (
     document_config_examples,

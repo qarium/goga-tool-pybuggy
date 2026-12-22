@@ -217,7 +217,16 @@ Step sentence rules (from `pybuggy-web`):
 - express navigation to a page of the site under test as a sentence with a path ("Open the
   `/login` page"); it materializes as activation of the page fixture `page_<name>()` — the
   runtime composes the URL from the top-level `base_url`; use a full URL in a sentence only for external
-  pages and query addresses;
+  pages (foreign origin) — the tested site's own query address never appears in a sentence;
+- a parameterized page (a templated path — `:name` route tokens: `page_product` binds
+  `/catalog/:id/detail`; with query keys — `page_search` binds `/catalog/:shard/search.aspx`, key
+  `search`) is navigated to by its §2 route ("Open the `/catalog/:id/detail` page") and activates with
+  one flat `params` mapping declared in `Data:` (`params: {":shard": 0, "search": "ноутбук"}` — every
+  `:name` token and every query key by that exact key;
+  `with page_<name>(params={":id": <value>}) as page:`); its activation step is generated in the
+  dynamic form (`Open {% dynamic vars.url %}`) — one cache entry for any values; the runtime
+  percent-encodes the query values; an address expectation after an interaction compares the observed
+  address with `url_for(params={...})` of the test's own `params` — never a full URL of the tested site;
 - a goal sentence carrying a ``Use `page-<name>` … — method `<method>` `` reference materializes
   as a `page_<name>.<method>(...)` call — the argument values from `Data:`, by keyword — **on the
   page the navigation step already activated** (inside
@@ -336,7 +345,7 @@ Example:
        - Fill the "Search" field with the value "laptop".
        - Click the "Find" button.
        - The results page displays at least one product with the text "laptop".
-       - The results page URL is /catalog?q=laptop.
+       - The results page address carries the search parameter "q" with the value "laptop".
 
     Use <usages> specific to the Routine
 ```
@@ -344,3 +353,42 @@ Example:
 Here step 1 materializes as the activation `with page_catalog() as page:` (one `page.step`),
 step 2 — as `with page.group('Search the catalog for "laptop"') as g:` with its nested items
 as `g.step(…)` / `g.step(…)` / `g.expect(…)` / `g.expect(…)`.
+
+A parameterized start page and a page the routine arrives at by an interaction:
+
+```yaml
+"test_open_product_from_search(page_search)":
+  location: test_open_product_from_search.py
+  annotations: |
+    Checks that the search results page opens by its query and that a product card leads to the
+    product page.
+
+    Precondition:
+    - `page_search`: the search results page fixture (pages/catalog/search_page.py, route
+      /catalog/:shard/search.aspx, query key search) — the start page, activated with the Routine's
+      params.
+    - The product page (route /catalog/:id/detail) is reached by the click of step 2 — no fixture of
+      its own in this Routine, no activation.
+    - The site is available without authorization.
+
+    Data:
+    - params: {":shard": 0, "search": "ноутбук"} — the start page's route token and query key.
+
+    Steps:
+    1. Open the `/catalog/:shard/search.aspx` page.
+    2. Open the first product card:
+       - Click the first product card in the results.
+       - The product page displays the product title.
+       - The product page displays the "Add to cart" button.
+       - The page address matches the product route `/catalog/:id/detail`.
+
+    Use <usages> specific to the Routine
+```
+
+Here step 1 materializes as the parameterized activation
+`with page_search(params={":shard": 0, "search": "ноутбук"}) as page:` — the `params` mapping of `Data:`,
+one dynamic `Open {% dynamic vars.url %}` step; step 2 — as a group inside that block, its nested items
+as `g.step(…)` / `g.expect(…)` / `g.expect(…)` / `g.expect(…)` — the checks of the arrived page go through
+the group object, the runtime holds one page. The product page's fixture joins a signature only when a
+Routine calls one of its methods (`page_product.<method>()`, outside groups); a Routine that starts on the
+product page activates it as `with page_product(params={":id": <value>}) as page:`.

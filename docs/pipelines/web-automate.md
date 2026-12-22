@@ -30,7 +30,7 @@ goga pipeline pybuggy:web.automate
 | 7  | `coding-plan`          | ralphex plan: every task carries an executable checkbox that runs the test **without** `--strict-mode`          | `plan.md`                      |
 | 8  | `plan-review`          | Plan review: guarantees the generating run stays non-strict, the browser connection line, the cache-preservation policy | —                              |
 | 9  | `commit-changes`       | Commit the tests and step caches                                                                               | git commit                     |
-| 10 | `accept-result`        | Acceptance: chain consistency, strict run, failure triage, bugs                                                | `bugs.md` + [ACCEPT_REPORT]    |
+| 10 | `accept-result`        | Acceptance — *manual trigger* (auto-launched on [autonomous runs](#autonomous-runs)): consistency, strict run, triage, bugs | `bugs.md` + [ACCEPT_REPORT]    |
 
 The full flow: **requirements → testcases (routines → cells → materialization) → design →
 plan → ralphex build → accept**.
@@ -161,13 +161,17 @@ Every user-request ↔ observation discrepancy becomes a separate question to th
 before the requirements are fixed.
 
 The stage closes by binding the pages: every confirmed topic page gets a page object — its
-path relative to the top-level `base_url` of `web.yml` taken from the dossier's final URL,
-the page name agreed
+path relative to the top-level `base_url` of `web.yml` is the page's **route** taken from the
+dossier's final URL (a route parameter becomes a `:name` token, never one observed instance
+value; the query is left out), the page name agreed
 with you (WAIT), the module scaffolded with `goga tool pybuggy page generate`
 (`pages/<…>_page.py`: the fixture `page_<name>`, the class `<Name>Page` — see
 [page generate](../cli/page-generate.md)). A page object is the only way to navigate to a
-page of the site under test; external pages and query-parameter addresses never become page
-objects — their navigation stays a step sentence carrying the full URL.
+page of the site under test — the site root included (`page generate / <name>`), a page with a
+route parameter scaffolded from the route as a `:name` template (never one observed instance
+address); a page with a query string is one of them too — its query keys are given per call in
+`params=`. Only external pages never become page objects — their navigation stays a step
+sentence carrying the full URL.
 
 ## Step generation
 
@@ -194,12 +198,16 @@ with the nested items as `g.step(...)` / `g.expect(...)`:
 Page addressing: a page of the site under test opens through its page object — the
 activation call `page_<name>()` is one step sentence whose URL the runtime composes from
 the top-level `base_url` of `web.yml` and the page path, so the sentences name the page,
-never its address. An
+never its address; a templated page (`:name` route tokens) is activated with
+`page_<name>(params={…})` — the rendered address is the dynamic step input, one cache entry
+for any values (see [Web — Tested-site pages](../web/index.md#tested-site-pages-basepage)).
+An
 environment switch is therefore a change of the key plus one run without
 `--strict-mode` (the navigation cache regenerates), not a change of the sentences; only
 literal URLs kept in sentences (external pages, URL expectations) are revised by hand. A
-sentence carries a full URL for an external page (a foreign origin) or a query-parameter
-address only. **Secrets are forbidden in sentences** — the
+sentence carries a full URL for an external page (a foreign origin) only — the tested
+site's own query addresses are given per call in `params=`, never typed into a sentence.
+**Secrets are forbidden in sentences** — the
 whole sentence reaches the provider prompt and the repository; login is described
 behaviorally ("Log in as the test user `<role>`"), values come from env/usage files.
 
@@ -252,9 +260,11 @@ With the entry enabled, pybuggy contributes a fixed workflow document (the
   with no manual build.
 
 Everything outside the window stays with the human: the requirement- and routine-forming
-stages (`create-requirements` … `create-testcases`) run interactively, and `accept-result`
-is never part of the contribution — the trigger stays manual; acceptance (the strict run
-and the failure triage) remains an interactive step.
+stages (`create-requirements` … `create-testcases`) run interactively. After the build the
+run goes straight into `accept-result`: the contribution cancels the stage's manual trigger
+(`manual: false` — the same instruction goga's own development workflow carries), so there
+is no launch button after the build; the stage keeps its communication, and the failure
+triage still turns to you.
 
 The web line's specifics for the autonomous `build` is that **first, generating run**: the
 LLM provider key must be in the run's env (without it step generation is impossible), and
@@ -270,8 +280,9 @@ section (a non-mapping `pipelines` root or value, an entry other than exactly
 whole contribution is discarded.
 
 A project's authored workflow wins per slot over the contribution — the file
-`.goga/workflows/pybuggy:web.automate.yml` can re-enable interaction for any window stage
-or displace the `build` entry.
+`.goga/workflows/pybuggy:web.automate.yml` can re-enable interaction for any window stage,
+bring back the manual launch of `accept-result` (`manual: true`), or displace the `build`
+entry.
 
 ## Relation to the rest
 

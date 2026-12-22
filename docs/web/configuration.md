@@ -236,8 +236,9 @@ from goga_tool_pybuggy import generation_prompt
 @generation_prompt(
     "A cookie banner (#onetrust) covers the page on every navigation — dismiss it before any interaction."
 )
-def test_checkout(web):
-    web.step("Open https://shop.example.com/checkout")
+def test_checkout(page_checkout):
+    with page_checkout() as page:
+        page.step('Click the "Promo code" link')
 ```
 
 - The text appends to `agent.generation_prompt` (newline-joined) for this test only — the

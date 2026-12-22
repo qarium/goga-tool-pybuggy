@@ -23,31 +23,33 @@ Annotations: |
 "run_page_generate(path: Optional[str], name: Optional[str] = None, force: bool = False)":
   location: page.py
   annotations: |
-    Handler for the page generate command: scaffold one page-object module under pages/ of the current working directory from a tested-site path.
+    Handler for the page generate command: scaffold one page-object module under pages/ of the current working directory from a tested-site address — a path with optional :name route placeholders.
 
-    `path`: the tested-site page path; must start with "/" and carry at least one non-empty segment — the source of the artifact directories and (without `name`) of the module names.
-    `name`: the optional page name driving the fixture and class names; None derives them from the path segments.
+    `path`: the tested-site address; must start with "/". A path with at least one non-empty segment names a page (empty segments drop); the bare root ("/", "//") carries no segment and names the site root — it takes a mandatory `name`, there being no last segment to derive the module stem and the fixture name from, and its fixture binds the root path "/" (the runtime answers the declared site base URL verbatim for it). A whole segment of the form :name — a colon plus an identifier, the api kind's route form: endpoint generate converts every OpenAPI {param} to :param — is a route template placeholder: it never becomes a directory and never joins a derived fixture name, while the construction line binds the template verbatim for the runtime to render at the activation call. The address is a path and nothing else: query parameters are passed at the activation call (page_<name>(params={...})), never declared, so a "?" is rejected — as are a "#" anywhere (fragments are out of scope), any brace (the {name} form is OpenAPI's, never a typed page address) and a colon that does not start a whole-segment :name placeholder. A path ending with a placeholder has no stem either and takes a mandatory `name` exactly as the root does.
+    `name`: the optional page name driving the fixture and class names; None derives them from the non-placeholder path segments; mandatory for the site root and for a path ending with a placeholder.
     `force`: when false, an existing page-object module is skipped silently; when true, it is overwritten — the __init__.py markers stay outside the flag's scope either way.
 
     Algorithm:
-    1. Validate the input before any disk write: `path` must be non-None, start with "/" and carry at least one non-empty segment (empty segments drop); a given `name` must be non-blank after the strip — a violation raises click.ClickException leaving no pages/ tree behind.
-    2. Derive the names: sanitize every path segment into an identifier segment (every non-word character becomes _; a leading digit is prefixed with _) — the same rule applied to the given `name`; the directories are the sanitized segments minus the last one; the short stem is the sanitized `name` (whole) or the last sanitized segment; the module file is <short>_page.py; the fixture name is page_ plus the sanitized `name` or all sanitized segments joined by _; the class name is the CamelCase of the short stem plus the Page suffix.
-    3. Render the module text via `render_page_module` with the verbatim `path`, the class name and the fixture name.
+    1. Validate the input before any disk write, every check raising click.ClickException and leaving no pages/ tree behind: `path` must be non-None, start with "/" and carry no "#", no "?" and no brace; the path splits on "/" into its non-empty segments (empty segments drop) and every segment is either a whole-segment :name placeholder (a colon plus an identifier) or carries no colon — any other colon is a malformed placeholder; a given `name` must be non-blank after the strip; the bare root (no segment) and a path ending with a placeholder both need a `name`.
+    2. Derive the names: sanitize every segment into an identifier segment (every non-word character becomes _; a leading digit is prefixed with _), the same rule applied to the given `name`; the directories are the non-placeholder segments among all segments but the last one; the short stem is the sanitized `name` (whole) or the last sanitized segment; the module file is <short>_page.py; the fixture name is page_ plus the sanitized `name` or the sanitized non-placeholder segments joined by _; the class name is the CamelCase of the short stem plus the Page suffix. The bare root has no segments: the given `name` is the stem and the module lands at the pages/ root.
+    3. Render the module text via `render_page_module` with the verbatim path ("/" for the root), the class name and the fixture name.
     4. Create cwd/pages/<directories> with parents; write an empty __init__.py in every directory of the module path — cwd/pages down to the module directory — only when missing, never overwriting an existing marker regardless of `force`.
     5. Write the module file when `force` is true or it does not exist; skip silently otherwise. No output on success.
 
     Requirements:
-    - A rejected input — no leading slash, no non-empty segment, a blank `name` — raises click.ClickException before any write, so no pages/ tree is left behind.
-    - The output tree mirrors the api-side pattern: pages/ at the cwd root, one directory per sanitized path segment (minus the last), the module file named by the stem.
-    - The file stem, the fixture name and the class stem all derive from the one sanitization rule, so a path with non-identifier characters (a dot, a dash) still yields an importable dotted path and valid names.
+    - A rejected input — no leading slash, a "#", a "?", a brace, a colon outside a whole-segment :name placeholder, no non-empty segment without a `name`, a path ending with a placeholder without a `name`, a blank `name` — raises click.ClickException before any write, so no pages/ tree is left behind.
+    - The output tree mirrors the api-side pattern: pages/ at the cwd root, one directory per sanitized non-placeholder path segment among all but the last segment, the module file named by the stem; a placeholder is a parameter slot, never a directory.
+    - The file stem, the fixture name and the class stem all derive from the one sanitization rule — so a path with non-identifier characters (a dot, a dash) still yields an importable dotted path and valid names.
     - A leading-digit stem keeps the sanitization underscore through every derived name (the file _<stem>_page.py, the fixture page__<stem>, the class _<Stem>Page).
-    - The generated fixture constructs the class with the verbatim `path` (never the sanitized segments) — the page opens the URL as written; the class itself carries no address.
+    - The generated fixture constructs the class with the verbatim path — never the sanitized segments, :name tokens included — in a two-argument construction line: the page opens the address as written, the runtime substituting the placeholders and taking the query parameters at the activation call; the class itself carries no address.
+    - The site root is a page object: the bare root path lands the module at the pages/ root under the given `name`, and the fixture binds "/" — the runtime answers the declared base URL verbatim.
     - An existing module is preserved without `force` and overwritten with it; the run is idempotent and silent on both paths.
     - The __init__.py markers are created only when missing and are never overwritten — even with `force` (a consumer project may keep re-exports in its pages package markers; the deliberate divergence from the api-side generate, where the flag regenerates the markers).
-    - Output root is the current working directory (Path.cwd()); the command reads no config and no spec — the path is the single input.
+    - Output root is the current working directory (Path.cwd()); the command reads no config and no spec — the address is the single input.
 
     Constraints:
     - Do not compute the module text here — delegate to `render_page_module`.
+    - Do not parse, render or otherwise handle query parameters — they belong to the activation call, never to the address; a "?" in the path is a rejection, not an input.
     - Do not read the api.yml/web.yml config or any spec — the command needs only the cwd.
     - Do not emit per-file output when skipping an existing module.
     - Do not import `BasePage` at runtime — the symbol appears only inside the generated text (the manifest-level import declares the contract reference).
@@ -59,23 +61,24 @@ Annotations: |
   annotations: |
     Render the full source text of a page-object module from the derived names. Deterministic — identical input yields an identical module; no out-of-process call runs over the text.
 
-    `path`: the tested-site path carried by the fixture construction line, verbatim.
+    `path`: the tested-site address carried by the fixture construction line, verbatim — :name route placeholders included, rendered by the runtime at the activation call.
     `class_name`: the page class name (the CamelCase stem plus Page).
     `fixture_name`: the pytest fixture name (the page_ prefix plus the stem).
     `module`: the complete module source text, a fixed-shape literal ready to write to disk.
 
     Algorithm:
-    1. Assemble the module sections in order: import pytest; the goga_tool_pybuggy.web BasePage import and the prettyplay PrettyPlay import; the class — a behavior stub (pass) carrying no address; the function-scoped pytest fixture typed over the runtime, constructing the class with the runtime and the path.
+    1. Assemble the module sections in order: import pytest; the goga_tool_pybuggy.web BasePage import and the prettyplay PrettyPlay import; the class — a behavior stub (pass) carrying no address; the function-scoped pytest fixture typed over the runtime, constructing the class with the runtime and the path — the two-argument construction line <class_name>(web, <path>).
     2. Render the path literal as a double-quoted string — falling back to the escaped single-quoted repr form when the value carries a double quote, so a path with any quote combination stays a valid literal.
 
     Requirements:
-    - The fixture is decorated with @pytest.fixture(scope="function") and returns <class_name>(web, <path>), the web parameter typed as the PrettyPlay runtime.
-    - The fixture carries the verbatim `path` — never the sanitized segments; the class stays address-free.
+    - The fixture is decorated with @pytest.fixture(scope="function") and returns <class_name>(web, <path>) — exactly two arguments, the web parameter typed as the PrettyPlay runtime; the address is a path and nothing else, so no query argument exists.
+    - The fixture carries the verbatim `path` — never the sanitized segments; the placeholders are the runtime's to substitute at the activation call, the query parameters the runtime's to take there, and the class stays address-free.
+    - The signature is three positional parameters and no keyword-only parameter.
     - The rendered text compiles as Python for any input path, quotes included.
 
     Constraints:
     - Do not write to disk (writing is `run_page_generate`'s responsibility).
-    - Do not sanitize or derive names here — they arrive derived from `run_page_generate`.
+    - Do not sanitize or derive names here — they arrive derived from `run_page_generate`; do not parse the path here — the path is an opaque literal, its :name tokens included.
     - Do not run a formatter or any subprocess over the text — the shape never varies, unlike the api-side modules with generated request models.
 
     Use `pybuggy-web` for the `BasePage` and runtime contract the module references.

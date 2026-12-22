@@ -63,8 +63,8 @@ No upstream artifact exists: this artifact is the head of the topic chain.
     - `.goga/tools/pybuggy/web.yml` — the active `agent.provider`, `agent.generation_model`, the
       top-level `base_url` (if set — the value/template verbatim), `browser.endpoint` (if set) — verbatim;
     - a scan of the target project's `.goga/usages/` — the registry for cross-checking §8;
-    - a scan of `pages/**` — existing page objects (module/fixture/class) for cross-checking the §2
-      bindings;
+    - a scan of `pages/**` — existing page objects (module/fixture/class; the bound `:name` path)
+      for cross-checking the §2 bindings;
     - the presence of `tests/web/**` — a fact for §9 (empty is expected for the first topic, not a
       finding);
     - §2 "page details" and the §1 "re-exploration command" — the dossier's recorded factual base:
@@ -142,9 +142,14 @@ No upstream artifact exists: this artifact is the head of the topic chain.
 2. **Environment**: the final URLs of §2 have the same origin (scheme+host+port) as the rendered
    Base URL of §1; the topic's pages are addressed by `/…` paths relative to the Base URL. A full
    URL of a foreign domain without an "external" marker / mixing environments — **High**.
-3. **Page addressing**: internal pages — by paths relative to the Base URL (`/catalog`) or by full
-   URLs of the same origin; addressing outside the Base URL model (a bare host without a scheme, a
-   query-relative address of an internal page) — **High**.
+3. **Page addressing**: internal pages — by paths relative to the Base URL (`/catalog`; a route
+   parameter as a `:name` token — `/catalog/:shard/search.aspx`; the query keys given per call in
+   `params` — `page_search(params={":shard": 0, "search": "ноутбук"})` — never in the address) or by
+   full URLs of the same origin; addressing outside the Base URL model (a bare host without a scheme)
+   — **High**; the tested site's query address written as a full URL in §2/§3
+   (`https://…/search.aspx?search=…` — one observed instance navigated literally) — **High** (fix: the
+   page object via the pages stage — `/catalog/:shard/search.aspx`, its query keys given per call in
+   `params`).
 4. **Web runtime facts**: §1 and §4 repeat `agent.provider`, `agent.generation_model` from web.yml **verbatim**
    — a discrepancy **High**.
 5. **Browser endpoint**: "from the config" ↔ `browser.endpoint` is actually set in web.yml (a
@@ -159,8 +164,23 @@ No upstream artifact exists: this artifact is the head of the topic chain.
 8. **Pages**: every PAGE-<N> is used in §3/§5 — a page without a role **Medium**; a scenario
    references an existing PAGE/address — a phantom **High**; a §2 page-object binding (fixture
    `page_<name>`, class `<Name>Page`, module `pages/**`) exists on disk — a phantom **High** (a
-   simple scan of `pages/**`); "literal" navigation is marked with a reason (external origin / query
-   address / root page) — unmarked **Medium**.
+   simple scan of `pages/**`); a page object bound to a concrete instance of a route parameter (§2
+   or `pages/**` shows a concrete id where the dossier route has a `<name>` parameter / several ids
+   were observed) — **High** (fix: rebind the route via the pages stage); a brace placeholder
+   (`{…}` around a parameter name) in a bound path (§2 or `pages/**`) — **High** (fix: the `:name`
+   form via the pages stage); a query key declared on the page object (`pages/**` carries a query
+   declaration) or a `?` in the bound path — **High** (fix: the query keys are given per call in
+   `params` — rebind the route, record the keys in §2); the tested site's query address as a full
+   URL (§2 carries the full query address / a sentence navigates it literally) — **High** (fix: the
+   page object with its `params`, never a full URL); a parameterized page whose `:name` parameters
+   are not named in §2 — **Medium**; an input query key missing from §2 (the dossier classified it
+   as input, the page's "Query keys (per call)" line lacks it) — **Medium**; a noise key
+   (`utm_*`, `fbclid`, a session id) kept in §2 as a query key — **Medium**; a page recorded as reached
+   by interaction yet bound to an observed instance — **High**; "literal" navigation is marked with
+   a reason (external origin only) — unmarked **Medium**; the site root marked literal — **High** (the root is a page
+   object: `page generate / <name>` binds the root path `/` and its activation opens the base URL
+   verbatim; a literal root types the site address into a step sentence and hardcodes the
+   environment — fix: generate the page object and rebind §2).
 9. **§8 ↔ disk**: every table key corresponds to an existing `.goga/usages/**` file (a key without
    a file — **High**, a dangling reference for testcases; a path mismatch — **Medium**); a file in
    `.goga/usages/` outside the registry — **Medium** (an incomplete registry); an empty
@@ -253,8 +273,8 @@ Before finishing, check:
    path / a full URL), absence of vague filler words and locators outside §4 Auth) and
    **grounding** (reliance on §2/§4/§6, atomicity, roles)?
 7. Has consistency been checked (the Base URL and its render arguments, §2 paths ↔ Base URL, a
-   single origin of the final URLs, §1↔§4, auth, usage of the pages) and realness (web runtime
-   facts, §8/§9 ↔ disk, secrets)?
+   single origin of the final URLs, §1↔§4, auth, usage of the pages, the `:name` routes and the
+   per-call query keys §2 ↔ `pages/**`) and realness (web runtime facts, §8/§9 ↔ disk, secrets)?
 8. Has live re-verification been conducted for unclear/disputed facts and UI remarks (phase 5, via
    the re-exploration command from §1); have observations been recorded as Evidence and the §2
    details updated when a fact changed?

@@ -110,13 +110,32 @@ consistency). Merge them with the Phase 3 checks.
       the cache is shared across the method);
     - a navigation sentence with a path is materialized by activating `page_<name>()`
       (the URL comes from the top-level `base_url` at runtime);
+    - a templated page (path tokens and/or query keys — `:name` tokens in the path) is prescribed
+      as `with page_<name>(params={<Data: params>}) as page:` with the mapping declared in the
+      Routine's `Data:` (`params: {":shard": 0, "search": "ноутбук"}` — every `:name` token and
+      every query key; a missing mapping — **High**); a keyword-parameter activation
+      (`page_<name>(id=…)`, `page_<name>(query=…)`) prescribed — **High**; its activation step is
+      in the dynamic form (one cache entry for any values); an address expectation after an
+      interaction is the observed address compared with `url_for(params={...})` of the test's own
+      `params` (the runtime percent-encodes the query values), never a full URL of the tested site;
+    - a page the Routine **arrives at** by an interaction (§2 "Reached by" lists the interaction — fill + Enter,
+      click a card — and the Routine's steps perform it) is prescribed without activation in that Routine —
+      its checks nested in the interaction's group are `g.expect`, a top-level check after it is `page.expect`
+      of the activated start page, its fixture is used only for its methods (in the signature only then);
+      activating it there is **High**;
+      a Routine that **starts** on the same page activates it (with its `params` when templated) — not a finding;
+    - an address expectation after an interaction takes one of two forms — every value known: the observed
+      address compared with `url_for(params={...})` of the test's own `params`; a route parameter the test
+      did not set (the clicked card's `:id`): the sentence names the §2 route as a pattern; a check
+      prescribing a concrete instance address or a full URL of the tested site — **High**;
     - the method call lands **inside the activation block** the navigation step opened
       (`with page_<name>() as page:`) — the fixture parameter is the page object and the
       activation call is what navigates; a method call prescribed as opening the page or placed
       outside the activation block is **High** (the method's sentences run on whatever page is
       currently open); a method call presented as a group member (inside a `page.group` block)
       is **Medium** — a method call is not a group member;
-    - a full inline URL — external pages and query-string addresses only;
+    - a full inline URL — external pages (foreign origin) only; a site query address prescribed
+      as a full-URL inline step — **High**;
     - prescribing inline steps for a target sentence or for path-based navigation is **High**
       (duplicated generation, loss of the shared page cache, a path without base_url);
     - the absence of these rules when such sentences are present in the CODEMANIFEST is
