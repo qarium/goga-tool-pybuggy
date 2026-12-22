@@ -555,8 +555,9 @@ Annotations: |
       Constraints:
       - No base_url templating of sentences and no sandbox binding — a site page opens through
         its page object (the web cell's BasePage composes the URL from the runtime site base —
-        the activation's site slot); a full URL in a step sentence only for an external page or
-        a query-parameter address.
+        the activation's site slot; a templated page's route parameters and query are given per
+        call in the activation's params mapping, never in a sentence); a full URL in a step
+        sentence only for an external page.
       - Do not construct `AllureStepHooks` when the guarded import reports allure absent.
       - Do not normalize the collected texts here — the decorator already stripped them; the
         fixture only joins and passes.

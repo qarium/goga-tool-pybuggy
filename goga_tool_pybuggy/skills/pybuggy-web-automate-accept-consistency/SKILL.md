@@ -100,12 +100,32 @@ requirements:
 
 1. Topic pages — as paths relative to base_url (as in §2).
 2. External pages — as full URLs of a foreign origin with the "external" mark.
+3. A parameterized page (§2 carries a route with `:name` tokens and/or query keys) — activated
+   with one flat mapping (`with page_<name>(params={":shard": 0, "search": "ноутбук"}) as page:`),
+   its keys and values matching the Routine's `Data: params`; the runtime percent-encodes the
+   query values.
+4. A page the test **arrives at** by an interaction (§2 "Reached by" lists the interaction — fill + Enter,
+   click a card — and the Routine's steps perform it) — no activation in that test; its checks nested in the
+   interaction's group are `g.expect`, a top-level check after it is `page.expect` of the activated start
+   page, its fixture is used only for its methods; an address expectation after the interaction — every
+   value known: the observed address compared with `url_for(params={...})` of the test's own `params`; a
+   route parameter the test did not set: the sentence names the §2 route as a pattern (a concrete instance
+   address or a full URL of the tested site in the sentence — a finding). A test that **starts** on the same
+   page activates it legitimately (with its `params` when templated).
 
 Findings:
 
 - a bare host without a scheme;
 - a path not from §2;
-- a foreign domain without the mark.
+- a foreign domain without the mark;
+- a full URL of the tested site in a test sentence — **High** (fix — the activation with the
+  `Data:` `params` mapping; after an interaction — `url_for(params={...})` of the test's `params`);
+- a keyword-parameter activation in a test (`page_<name>(id=…)`, `page_<name>(query=…)`) — **High**
+  (fix — the `params={...}` mapping of the Routine's `Data: params`);
+- the activation's `params` mapping not matching the Routine's `Data: params` — a key or a value
+  differs (undeclared / renamed / a different value);
+- a page the test arrives at by an interaction activated in that test — **High** (a test that starts on the
+  page activates it legitimately — with its `params` when templated).
 
 ### Step 6. Step cache
 
@@ -167,8 +187,9 @@ decorator / order)]
 
 ## Page addressing compliance
 
-[Table: Test | Sentence with an address | Status (ok — a path from §2 / an external full URL /
-a path not from §2 / a foreign origin without the mark)]
+[Table: Test | Sentence with an address | Status (ok — a path from §2 / a parameterized activation
+`params={...}` matching `Data: params` / an external full URL / a path not from §2 / a foreign
+origin without the mark / a full URL of the tested site / a keyword-parameter activation)]
 
 ## Step cache
 

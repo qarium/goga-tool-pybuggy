@@ -24,9 +24,12 @@ extending the contribution.
   - web automate — axis `web.automate` in `web.yml`, window testcases-review … commit-changes,
     build over `plan.md`.
 - `build_autonomous_workflow(contribution)` — the pure builder of the contributed document:
-  the record's auto-approval window and the build stage added after commit-changes (the
-  topic build of the record's artifact, eight-hour timeout, scratch-tree cleanup). The
-  acceptance stage is never part of the contribution. The builder returns a real platform
+  the record's auto-approval window, the build stage added after commit-changes (the
+  topic build of the record's artifact, eight-hour timeout, scratch-tree cleanup), and the
+  acceptance stage `accept-result` after the build — launched automatically, its authored
+  manual trigger cancelled (`manual: false`, the instruction goga's own development workflow
+  carries), with no approve directive: the stage keeps its communication and still turns to
+  the user. The builder returns a real platform
   `WorkflowDocument` (the models are imported at call time) — the delivery reads the buffer
   by attribute, so a plain mapping cannot be contributed.
 
@@ -52,4 +55,5 @@ def register_hooks(hooks):
 - A raised error inside the hook stops the command with a clean error naming pybuggy — the
   consumer never wraps the hook in error suppression.
 - An authored project workflow wins per slot over the contribution — a project can
-  re-enable interaction for any window stage or displace the build stage.
+  re-enable interaction for any window stage, bring back the manual launch of the
+  acceptance stage (`manual: true`), or displace the build stage.

@@ -125,7 +125,7 @@ amendment action:
 | `web.patch` | `register_web_patch_statuses` | statuses / register_statuses | the three web-patch-line statuses |
 | `declare` | `declare_pybuggy_session` | onboarding / declare_session | the pybuggy question block of the session survey |
 | `amend` | `amend_pybuggy_config` | onboarding / amend_config | the `build.review.skip` amendment and the tool config file |
-| `autonomy` | `amend_workflow` | pipeline / amend_workflow | the autonomous workflow amendment (auto-approval window + build stage) for a qualifying run |
+| `autonomy` | `amend_workflow` | pipeline / amend_workflow | the autonomous workflow amendment (auto-approval window + build stage + the auto-launched acceptance stage) for a qualifying run |
 
 The status hook callables live in `goga_tool_pybuggy/statuses`, the autonomy hook callable in
 `goga_tool_pybuggy/autonomous`, the onboarding hook callables in `goga_tool_pybuggy/commands/init` — none is

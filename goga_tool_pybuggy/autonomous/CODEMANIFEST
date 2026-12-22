@@ -23,11 +23,12 @@ Annotations: |
   qualifying identities — pybuggy:api.automate, pybuggy:api.patch, or pybuggy:web.automate
   (the installer's namespaced forms of the package's pipeline conventions, delivered as
   PipelineIdentity names) — and autonomy is enabled for its axis in the tool config, it
-  contributes that pipeline's auto-approval window and build stage; every other run stays
-  silent. Autonomy ends at commit-changes — the acceptance stage stays interactive. The
-  windows, axes, config files, and build entries are compile-time constants of the package —
-  one `PipelineContribution` record per qualifying pipeline. Use relative imports inside the
-  cell.
+  contributes that pipeline's auto-approval window, the build stage, and the acceptance
+  stage after it — launched automatically, its authored manual trigger cancelled, its
+  communication untouched; every other run stays silent. The windows, axes, config files,
+  and build entries are compile-time constants of the package — one `PipelineContribution`
+  record per qualifying pipeline; the acceptance stage name is a package-wide constant. Use
+  relative imports inside the cell.
 
 ---
 
@@ -104,7 +105,8 @@ Annotations: |
     Constraints:
     - Do not catch errors to force the no-op branch — autonomy never disables silently.
     - Do not read or alter the authored workflow — merge precedence belongs to the platform.
-    - Do not touch stage prompts, skills, or the acceptance stage.
+    - Do not touch stage prompts or skills — the contribution carries only the approve/manual
+      directives and the build entry.
 
     Use `goga-pipeline-hooks` for the view contract and the contribute semantics.
     Use `autonomy` for the resolver consumption pattern.
@@ -116,12 +118,16 @@ Annotations: |
     Build the declarative autonomy contribution from a `PipelineContribution` record.
 
     `contribution`: the compile-time record of the qualifying pipeline.
-    `document`: the platform `WorkflowDocument` — the auto-approval window and the build
-    stage — built exactly as the equivalent authored workflow-file would parse.
+    `document`: the platform `WorkflowDocument` — the auto-approval window, the
+    auto-launched acceptance stage, and the build stage — built exactly as the equivalent
+    authored workflow-file would parse.
 
     Algorithm:
     1. Build the stages mapping: each stage of `contribution`'s window carries the
-       auto-approval directive.
+       auto-approval directive; the acceptance stage accept-result (the same name in
+       every qualifying pipeline) carries the manual-launch cancellation only — manual
+       False over its authored trigger manual, no approve directive: the stage keeps its
+       communication.
     2. Build the extend entry for the build stage: positioned after the final stage of the
        window, the body carrying the build title, the script that runs the goga build of
        the topic's `contribution` artifact, the after-script cleanup of the .ralphex
@@ -139,8 +145,10 @@ Annotations: |
     Constraints:
     - Do not emit per-stage prompt or description directives and do not modify stage
       skills — autonomy is purely the workflow-level instruction.
-    - Do not emit directives for the acceptance stage — it stays interactive and
-      manually launched.
+    - The acceptance stage directive is exactly manual False — no approve, no prompt, no
+      skills (its communication stays as authored: the stage still turns to the user); the
+      cancellation relies on the authored trigger manual of every qualifying pipeline (the
+      compiler rejects manual false on a non-manual stage).
     - No platform facade calls and no I/O; the platform models are imported at
       call time (the package must import without goga).
 

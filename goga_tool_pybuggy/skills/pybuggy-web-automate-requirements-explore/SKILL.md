@@ -119,8 +119,16 @@ For each URL from Target Pages (a full dossier — for every page, without excep
 
 1. **Navigate**: `goto <full URL from the assembled table>` — record the **final URL** (after
    redirects), the title from the page status, and the **page address**: the path relative to base_url
-   (a topic page; reread the post-redirect final URL as a path) or the full URL (an external
+   (a topic page; reread the post-redirect final URL as a path; a segment that is an entity id / slug /
+   shard — several instances seen in the links or the navigation map — is written as the route parameter
+   `<name>`: `/catalog/<id>/detail`, never as one observed instance) or the full URL (an external
    page).
+    - **Query string** (`?key=value&…`): record every query key and classify it — an **input key**
+      (`search`, `category`, `sort`, `page`): the page content changes with its value — vary it once
+      (a second `goto` with another value) and compare; **noise** (tracking/session — `utm_*`, `ref`,
+      `fbclid`, `gclid`, a session id): the page does not change. Record the address as the route (the
+      path with its `<name>` parameters) plus the input keys with their observed values; noise keys are
+      dropped.
 2. **Structure**: `snapshot --depth=4` — determine the page's purpose and key regions.
 3. **Headings**:
    `--raw eval "JSON.stringify([...document.querySelectorAll('h1,h2,h3')].slice(0,20).map(h => h.tagName + ': ' + h.textContent.trim().slice(0,120)))"`.
@@ -211,7 +219,10 @@ Fill in every section. Empty sections are forbidden.
 
 ### PAGE-1: <short name>
 
-- **Address:** <path relative to base_url (`/…`) — a topic page | full URL — an external page>;
+- **Address:** <path relative to base_url (`/…`) — a topic page, a route parameter written as
+  `<name>` (`/catalog/<id>/detail`) | full URL — an external page>;
+  with a query string — `path?key=<value>` carrying the input keys with their observed values, the
+  class of each key noted (`search=<value>` — input; `utm_source`, `fbclid` — noise, dropped)>;
   final URL: <full, after redirects> (entered: <assembled full URL>)
 - **Title:** <title>
 - **Purpose:** <1–2 sentences — what this page is>

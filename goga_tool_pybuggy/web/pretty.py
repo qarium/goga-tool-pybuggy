@@ -1,13 +1,4 @@
-"""Prettyplay settings construction: the validated config materialized with the resolved modes.
-
-The all-fields construction is load-bearing — the runtime adopts an explicit config verbatim
-(prettyplay 0.0.4): pyproject and the ``PRETTYPLAY_*`` env never load for it and never back-fill
-an empty field, so this config is the complete effective settings and the web config the single
-source. The ``PRETTYPLAY_*`` scrub of the plugin keeps the process env clean on top of it. The
-module is pure: the single source is the passed model and the flags. The module also carries the
-per-test generation-prompt declaration surface — the ``generation_prompt`` decorator attaching a
-test's extra generation instructions.
-"""
+"""Prettyplay settings construction and the per-test ``generation_prompt`` decorator."""
 
 import typing as t
 
@@ -20,18 +11,17 @@ def build_pretty_config(
 ) -> PrettyConfig:
     """Materialize the validated web config with the resolved strict and interactive modes.
 
+    Every field is set explicitly: prettyplay 0.0.4 adopts an explicit config verbatim — pyproject
+    and the ``PRETTYPLAY_*`` env never load for it and never back-fill an empty field.
+
     Args:
         config: The validated web config — the activation of the web plugin.
-        strict_flag: The effective strict override — True forces strict even when the document
-            says false.
-        interactive_flag: The effective interactive override — the same form.
-        prompt_extra: The per-test extra generation instructions — the non-empty parts of the
-            document generation prompt and this text join with a single newline, document
-            first.
+        strict_flag: Forces strict even when the document says false.
+        interactive_flag: Forces interactive the same way.
+        prompt_extra: Per-test extra generation instructions, appended to the document prompt.
 
     Returns:
-        The explicitly constructed prettyplay config — the complete effective settings, adopted
-        verbatim by the runtime.
+        The complete effective settings, adopted verbatim by the runtime.
     """
     fields = config.model_dump()
 
@@ -47,27 +37,19 @@ def build_pretty_config(
 
 
 def generation_prompt(text: str) -> t.Callable[..., t.Any]:
-    """Mark one test with per-test extra generation instructions.
+    """Mark one test with per-test extra generation instructions, appended to the document prompt.
 
-    The text appends to the generation prompt of exactly the marked test — the web config
-    document stays the single global source. Each application attaches its own marker, so
-    stacked declarations are all preserved (duplicates included) and apply in the order
-    written; the requesting test is stamped with the ``web`` fixture, which collects the
-    markers at setup time.
-
-    Nothing executes at decoration time beyond the validation — no I/O, no plugin lookup,
-    no config read; the marked function itself is returned unchanged.
+    Stacked declarations apply top-to-bottom; the test is stamped with ``usefixtures("web")``.
+    Nothing executes at decoration time beyond the validation.
 
     Args:
-        text: The extra generation instructions of this one test — a non-empty,
-            non-whitespace-only string, stripped before it is carried by the marker.
+        text: The extra generation instructions — a non-empty, non-whitespace-only string, stripped.
 
     Returns:
-        The decorator attaching the ``pybuggy_generation_prompt`` marker and the
-        ``usefixtures("web")`` stamp to a test, returning the function unchanged.
+        The decorator; the marked function is returned unchanged.
 
     Raises:
-        ValueError: When ``text`` is not a string or its stripped form is empty.
+        ValueError: ``text`` is not a string or its stripped form is empty.
     """
     if not isinstance(text, str) or text.strip() == "":
         raise ValueError("generation_prompt text must be a non-empty, non-whitespace-only string")

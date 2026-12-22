@@ -38,12 +38,18 @@ You synthesize the final [TOPIC_SPEC] artifact from the conclusions of all previ
    (start addresses) and cell boundaries reference it. Rules:
     - a page's address in §2 is a path relative to the Base URL (`/…`, a topic page) or a full URL
       (an external page); the final URL is the one after redirects; take both from the
-      [EXPLORE_REPORT] dossier;
+      [EXPLORE_REPORT] dossier — for a page with a route parameter, the address is the bound route
+      from [PAGES_REPORT] with its `:name` tokens (`/catalog/:id/detail`), the final URL — one observed
+      instance; the query is never in the address — the page's input query keys are given per call in
+      `params` (noise keys stripped);
     - carry over the page-object binding (fixture `page_<name>`, class `<Name>Page`, module
-      `pages/**`) and the literal navigation from [PAGES_REPORT] (the Page Objects and Literal
-      Navigation tables);
+      `pages/**`; for a route with `:name` parameters or per-call query keys —
+      `page_<name>(params={…})` with both named; reached by) and the literal navigation from
+      [PAGES_REPORT] (the Page Objects and Literal Navigation tables);
     - below the §2 table — a details subsection for every page (carried over from the
-      [EXPLORE_REPORT] dossier);
+      [EXPLORE_REPORT] dossier; its `Parameters` and `Query keys (per call)` lines — the `:name`
+      tokens and the key classes from [PAGES_REPORT]: `<key>` — <meaning> | none; noise stripped:
+      `<keys>`);
     - the §2 details are the recorded factual base: the requirements review cross-checks REQs
       against it, and re-exploration updates it.
 5. Include only verified facts — from the [EXPLORE_REPORT] dossier and the user's decision from
@@ -126,15 +132,23 @@ follows the format below. Fill in every section.
 
 **2. Topic pages:**
 
-| PAGE   | Address (path `/…` or full URL) | Final URL         | Title | Purpose | Page object  | Role in the topic |
-|--------|---------------------------------|-------------------|-------|---------|--------------|-------------------|
-| PAGE-1 | /catalog                        | https://…/catalog | […]   | […]     | page_catalog | […]               |
+| PAGE   | Address (path `/…` or full URL) | Final URL                       | Title | Purpose | Page object         | Role in the topic |
+|--------|---------------------------------|---------------------------------|-------|---------|---------------------|-------------------|
+| PAGE-1 | /catalog                        | https://…/catalog               | […]   | […]     | page_catalog        | […]               |
+| PAGE-2 | /catalog/:id/detail             | https://…/catalog/123456/detail | […]   | […]     | page_product(params={":id": …}) | […]               |
+| PAGE-3 | /catalog/:shard/search.aspx     | https://…/catalog/0/search.aspx?search=laptop | […] | […] | page_search(params={":shard": 0, "search": "ноутбук"}) | […] |
 
 [A full URL in the "Address" column — external pages only (a foreign origin), marked "external" in
-"Role in the topic"; internal pages — paths relative to the Base URL. The "Page object" column —
-the fixture `page_<name>` from [PAGES_REPORT] (class `<Name>Page`, module `pages/**`) or
-"literal" — navigation by full URL in a step sentence (foreign origin / query address / root
-page).]
+"Role in the topic"; internal pages — paths relative to the Base URL, a route parameter bound as a
+`:name` token (`/catalog/:id/detail`; the Final URL — one observed instance); the query is never in
+the Address — the page's query keys are given per call in `params` (the input keys recorded in §2,
+noise keys stripped — never a full URL of the tested site). The "Page object" column — the fixture
+`page_<name>` from [PAGES_REPORT] (class `<Name>Page`, module `pages/**`),
+`page_<name>(params={…})` for a route with `:name` parameters and/or query keys (a test activates
+it with a single `params` mapping — `:`-keys are path parameters, the rest the query string:
+`page_<name>(params={":id": …})`, `page_search(params={":shard": 0, "search": "ноутбук"})`), or
+"literal" — navigation by full URL in a step sentence (foreign origin only). The site root is a
+page object with the root path `/` — `page generate / <name>` — never "literal".]
 
 Page details (carried over from the [EXPLORE_REPORT] dossier — the recorded factual base for
 review and re-exploration):
@@ -143,6 +157,10 @@ review and re-exploration):
 
 - Page object: fixture `page_<name>`, class `<Name>Page`, module `pages/<…>_page.py` | literal
   navigation (full URL in a step sentence)
+- Parameters: `:name` — <meaning> | `none`
+- Query keys (per call): `<key>` — <meaning> | `none`; noise stripped: `<keys>`
+- Reached by: direct open and/or interaction from PAGE-N by <action> (every way the dossier observed) | for
+  a literal (external) page — `literal — external`
 - Key elements (a textual description of the elements, for example: the red button in the top-left
   corner...): […]
 - Forms and validations: […] — verbatim validation texts

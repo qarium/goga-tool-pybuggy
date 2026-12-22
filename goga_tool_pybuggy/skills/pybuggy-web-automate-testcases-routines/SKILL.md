@@ -38,7 +38,9 @@ You show each routine to the user and wait for approval; apply edits when needed
    (one action per sentence), checks as separate expect sentences. A routine that starts on a page with a page
    object (§2 — the `page_<name>` binding) includes it:
    ``Use `page-<name>` `` — the navigation sentence ("Open the `/login` page") materializes as activation of
-   `page_<name>()`; the runtime composes the URL from the top-level `base_url`.
+   `page_<name>()`; the runtime composes the URL from the top-level `base_url`. For a parameterized page the
+   sentence names its §2 route and the values ride the `params:` mapping (see the step-sentence rules below).
+   The site root (route `/`) is named by its purpose: "Open the home page `/`".
 3. **Error behavior** → negative routines — only when error-REQs exist in §3 (negative coverage in UI tests is a
    rare case: if the subsection is empty or the user deliberately excluded it, do not design negative routines
    and do not invent them): error condition → expected page reaction (validation text / empty state / 404).
@@ -46,22 +48,30 @@ You show each routine to the user and wait for approval; apply edits when needed
    `Data:`; a different set of steps/checks → separate Routines.
 5. **Name and location**: `test_<snake_case>` derived from the essence (`test_search_finds_results`); signature —
    the routine's page fixtures `test_<name>(page_<name>)` (for several — `test_<name>(entry_page, page_<name>)`:
-   precondition/entry pages first, then target pages); `location: test_<name>.py`.
+   precondition/entry pages first, then target pages); `location: test_<name>.py`. A page the Routine arrives
+   at by an interaction joins the signature only when the Routine calls one of its **methods**
+   (`page_<name>.<method>()`); its checks never need that fixture — nested items of a group go through the
+   group object (`g.expect`), a top-level check after the group goes through the activated start page's
+   surface (`page.expect`): the runtime holds one page, the arrived page is open.
 6. **Annotation** — strict structure (goga-cell / cookbook):
     - Purpose (what the routine checks and why — a behavioral statement of the requirement) →
-    - `Precondition:` (one bullet per signature fixture: `` `page_<name>` `` — page fixture with module and path;
-        + preconditions) →
+    - `Precondition:` (one bullet per signature fixture: `` `page_<name>` `` — page fixture with module and path
+        (a parameterized page — its §2 route with its `:name` tokens and query keys:
+        `/catalog/:shard/search.aspx` — `:shard`, `search`; a page the Routine arrives at by an interaction —
+        in the signature only for its methods, listed as "reached by interaction, not activated"); + preconditions) →
     - `Data:` (variable captures; values the test sets itself — fills in/selects/produces through preparation —
       are declared here even with a single variant and flow from `Data:` into steps and checks and into
-      the arguments of a page-object method the Routine calls; parameterization
+      the arguments of a page-object method the Routine calls; a parameterized page — one `params:`
+      mapping (`params: {":shard": 0, "search": "ноутбук"}`); parameterization
       variants; omit if empty) →
     - `Prompt:` (per-test extra generation instructions — page quirks from §2 that hinder generation: cookie
       banner, native `<select>`, date format; page oddities only, no element addressing — locators/selectors/
       testids are forbidden in `Prompt:`, name the target by its visible name in the step sentence; one bullet =
       one `@generation_prompt` text; omit if there are no quirks) →
     - `Steps:` (numbered items: sentences and group items with nested lists) →
-    - `Use …` (keys this routine uses: tools from [TOOLS_REPORT] and the routine pages' `page-<name>` —
-      fixture/activation/methods; omit if neither is present).
+    - `Use …` (keys this routine uses: tools from [TOOLS_REPORT] and `page-<name>` for a page whose
+      **method** the Routine calls — that is when its usage file exists; an activation alone needs no `Use`
+      line; omit if neither is present).
 
    Insert a blank line between sections.
 7. **Step sentence rules**:
@@ -80,6 +90,28 @@ You show each routine to the user and wait for approval; apply edits when needed
       even those known from exploration);
     - the address of a page under test is a path relative to base_url (`/catalog`, from §2); use a full URL only
       for an external page (foreign origin);
+    - a navigation step for a parameterized page (§2 carries a route with `:name` tokens and/or query keys)
+      names the page by its §2 route ("Open the `/catalog/:id/detail` page"); the Routine declares ONE
+      `params:` mapping in `Data:` — `params: {":shard": 0, "search": "ноутбук"}` — every `:name` token of
+      the route and every query key of the page present by that exact key; the mapping flows into the
+      activation call by keyword (`params=`) — the tested site's own query address never appears in a sentence;
+    - a page the Routine **arrives at** by an interaction (§2 "Reached by" lists the interaction — fill + Enter,
+      click a card — and the Routine's own steps perform it) gets no
+      navigation sentence and no activation in that Routine (the page is already open; activating would navigate
+      away from the state the scenario reached). Its checks are expect sentences after the interaction: nested
+      items of the group that performed the interaction go through the group object (`g.expect`); a top-level
+      check after the group goes through the activated start page's surface (`page.expect` — the runtime holds
+      one page, the arrived page is open); the arrived page's own fixture is used only for its **methods**
+      (`page_<name>.<method>()` — outside groups). The same page in a Routine that **starts** on it is activated
+      like any start page — with its `params` when templated; "Reached by" is a hint, the Routine's own steps
+      decide;
+    - an address expectation after an interaction (arriving by click / fill + Enter) takes one of two forms:
+      every value known (the Routine's own `params`) — compare the observed address with
+      `url_for(params={...})` of that mapping (the runtime percent-encodes the query values); a route
+      parameter the test did not set (the clicked card's `:id`) — the expectation names the §2 route as a
+      pattern ("The page address matches the route `/catalog/:id/detail`"), never a concrete instance. In both
+      forms the check covers the route and the Routine's own query keys — noise keys the page appends
+      (`utm_*` and the like) are not part of the check — and never a full URL of the tested site;
     - secrets are forbidden (login — "Log in as test user `<role>`", values come from env/usage file);
     - every check is a separate expect sentence — at the top level or as a nested item of its group;
         - exception — transient toasts/banners that disappear on their own after N seconds (timing from the §2

@@ -55,7 +55,7 @@ do not use the sandbox; the sandbox-bound tests take the sandbox address (see
 | 7  | `coding-plan`     | Compile the ralphex execution plan (convention rules as mandatory rules) → `workplan.md`        |
 | 8  | `plan-review`     | Review the plan                                                                                |
 | 9  | `commit-changes`  | Commit all added and modified files                                                             |
-| 10 | `accept-result`   | Accept the patch results — *manual trigger*: consistency check, final full-suite run, failure triage with you → `accept.md` |
+| 10 | `accept-result`   | Accept the patch results — *manual trigger* (auto-launched on [autonomous runs](#autonomous-runs)): consistency check, final full-suite run, failure triage with you → `accept.md` |
 
 The `collect-intent` stage opens the topic: once the patch request is read, its intake runs
 one idempotent `goga history ensure` — the topic is the current git branch. Every later
@@ -156,9 +156,11 @@ With the entry enabled, pybuggy contributes a fixed workflow document (the
   tests are built without a manual build step.
 
 Everything outside the window stays with you: the intent-shaping stages
-(`collect-intent`, `analyze-impact`) run interactively, and `accept-result` is never
-part of the contribution — it keeps its manual trigger, so accepting the results (the
-full-suite run and the failure triage) remains an interactive step.
+(`collect-intent`, `analyze-impact`) run interactively. After the build the run goes
+straight into `accept-result`: the contribution cancels the stage's manual trigger
+(`manual: false` — the same instruction goga's own development workflow carries), so there
+is no launch button after the build; the stage keeps its communication, and the failure
+triage still turns to you.
 
 The contribution is a silent no-op for every pipeline outside the automate, patch, and
 web-automate lines — the window shape is carried per pipeline record — and for every disabled

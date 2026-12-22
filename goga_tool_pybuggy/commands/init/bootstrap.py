@@ -1,7 +1,4 @@
-"""Post-session bootstrap writers — the files the onboarding session does not carry.
-
-Six pure writers orchestrated by :func:`goga_tool_pybuggy.commands.init.run_bootstrap`.
-"""
+"""Post-session bootstrap writers — the files the onboarding session does not carry."""
 
 import importlib.resources
 import logging
@@ -18,11 +15,8 @@ from ...plugins import PluginConfigKeys, WebConfigKeys
 
 logger = logging.getLogger(__name__)
 
-# The install block written into the consumer Dockerfile — the default-user project-copy install
-# step: the npm-global ENV preamble, the goga-owned project copy, the sudo-elevated bulk install.
-# The bulk ``goga install`` reads the ``tools:`` record of the copied project's .goga/config.yml
-# (the session's amendment pins pybuggy there), so no version lives in the block — the project
-# config is the single version source.
+# The install block written into the consumer Dockerfile. The bulk ``goga install`` reads the
+# ``tools:`` record of the copied project's config, so no version lives in the block.
 _INSTALL_RUN_LINE = "RUN cd /tmp/project && goga install --sudo && rm -rf /tmp/project"
 _INSTALL_BLOCK = (
     "ENV NPM_CONFIG_PREFIX=/home/goga/.npm-global\n"
@@ -44,36 +38,20 @@ _LEGACY_ROOT_BLOCK = re.compile(
     re.MULTILINE,
 )
 
-# Any single-line pybuggy install step a previous release of this writer may have pinned (the spec
-# shape changed with the x-range pin — e.g. the concrete ``-v 2.0`` before it). Matching the
-# command prefix, not the exact current line text, keeps re-running the bootstrap
-# idempotent across releases: the found line is replaced by the install block, never joined by a
-# second install step.
+# Any single-line pybuggy install step a previous release may have pinned — matched by command
+# prefix so a re-run replaces it with the install block, never joins a second install step.
 _INSTALL_LINE = re.compile(r"^[ \t]*RUN goga install pybuggy\b[^\n]*$", re.MULTILINE)
 
-# Any playwright install line a previous run may have pinned to a different browser. Matching the
-# command prefix, not the exact line text, keeps the writer idempotent across browser changes: the
-# found line is repinned, never joined by a second one.
+# Any playwright install line a previous run pinned to another browser — matched by command prefix
+# so a re-run repins it, never joins a second one.
 _PLAYWRIGHT_LINE = re.compile(r"^[ \t]*RUN playwright install\b[^\n]*$", re.MULTILINE)
 
-# The line offset from a section's ``RUN`` line to its ``USER root`` open / ``USER goga`` close —
-# the scaffold shape a section this writer emits carries around the line.
+# The line offset from a section's ``RUN`` line to its ``USER root`` open / ``USER goga`` close.
 _SECTION_SCAFFOLD_SPAN = 2
 
 
 def _ensure_map(parent: CommentedMap, key: str) -> CommentedMap:
-    """Return ``parent[key]`` as a ``CommentedMap``, creating it when missing or null.
-
-    Args:
-        parent: The mapping that may hold ``key``.
-        key: The key to resolve or create.
-
-    Returns:
-        The existing or freshly created ``CommentedMap`` at ``parent[key]``.
-
-    Raises:
-        ValueError: If ``key`` exists but holds a non-mapping value (never overwrites user data).
-    """
+    """Return ``parent[key]`` as a ``CommentedMap``, creating it when missing or null."""
     if key not in parent or parent[key] is None:
         parent[key] = CommentedMap()
 
@@ -86,19 +64,7 @@ def _ensure_map(parent: CommentedMap, key: str) -> CommentedMap:
 
 
 def _ensure_scalar(parent: CommentedMap, key: str) -> str:
-    """Return ``parent[key]`` as a string scalar, empty when missing or null.
-
-    Args:
-        parent: The mapping that may hold ``key``.
-        key: The key to resolve or read.
-
-    Returns:
-        The existing string value, or an empty string when ``key`` is absent or null.
-
-    Raises:
-        ValueError: If ``key`` exists but holds a non-scalar value (mapping/list); never
-            overwrites user data.
-    """
+    """Return ``parent[key]`` as a string scalar, empty when missing or null."""
     if key not in parent or parent[key] is None:
         return ""
 
@@ -109,8 +75,7 @@ def _ensure_scalar(parent: CommentedMap, key: str) -> str:
     raise ValueError(f"{key!r} is not a scalar and cannot be extended")
 
 
-# Fixed root conftest.py template — hardcoded verbatim, no parameterization.
-# load_dotenv() precedes plugins.install() and keeps override=False (exported variables win).
+# load_dotenv() runs before plugins.install() and keeps the default override=False — exported variables win.
 _CONFTEST_TEMPLATE = (
     "from dotenv import load_dotenv\n\nload_dotenv()\n\nfrom goga_tool_pybuggy import plugins\n\nplugins.install()\n"
 )
@@ -120,29 +85,16 @@ _CONFTEST_TEMPLATE = (
 _HEADERS_BLOCK = "headers: example (skipped complex member)\n  X-Example: value\n  default request headers dict"
 _LOADER_BLOCK = "loader: example (skipped complex member)\n  packages:\n    - api\n  modules: []"
 
-# The web defaults the example records carry — computed from the library model, the single default
-# source; a library default change re-renders every record without touching this cell. The browser
-# entry is the nested BrowserConfig default in field order.
+# The web defaults the example records carry — the library model is the single default source, so
+# a library default change re-renders every record without touching this cell.
 _WEB_DEFAULTS = PrettyConfig().model_dump()
 
-# The scalar shapes that render bare — identifier-like strings (chromium, openai); every other
-# string (the empty defaults included) renders as a quoted '' scalar.
+# The default texts that render as a bare scalar — identifier-like strings (chromium, openai).
 _BARE_TEXT = re.compile(r"[A-Za-z_][A-Za-z0-9_./-]*")
 
 
 def _scalar_text(value: object) -> str:
-    """Return the YAML scalar text of one default ``value`` — type-faithful and uncommentable.
-
-    ``None`` renders as ``null``, booleans and numbers verbatim, identifier-like strings bare,
-    every other string (the empty defaults included) as a quoted ``''`` scalar — so an uncommented
-    record parses back to exactly the library default of its key.
-
-    Args:
-        value: The default value of one config key (or nested browser key).
-
-    Returns:
-        The YAML scalar text of the value.
-    """
+    """Render one library default as YAML scalar text that parses back to exactly it once uncommented."""
     if value is None:
         return "null"
 
@@ -157,13 +109,10 @@ def _scalar_text(value: object) -> str:
     return text if _BARE_TEXT.fullmatch(text) else "''"
 
 
-# The polling subgroup key inside the agent group — the nested pair's container.
 _POLLING_GROUP = WebConfigKeys.AGENT_POLLING.value.partition(".")[2]
 
-# The agent scalar members the example walk covers, in ``WebConfigKeys`` declaration order — the
-# walk order is the record order. Every member's tail is its flat library field name (the default
-# source of its record); the polling subgroup and its pair are walked separately (the block
-# below), and the browser nested keys are deliberately absent — the browser walk covers them.
+# The agent scalar members the example walk covers, in declaration order (the walk order is the
+# record order); each member's tail is its flat ``PrettyConfig`` field name — the default source.
 _AGENT_RECORD_MEMBERS = tuple(
     member
     for member in WebConfigKeys
@@ -172,8 +121,7 @@ _AGENT_RECORD_MEMBERS = tuple(
     and member.value.count(".") == 1
 )
 
-# The polling subgroup's example record — the flat polling pair re-mapped into the subgroup shape
-# (``timeout``/``delay`` nested under the group key at their relative indent).
+# The polling subgroup's example record — the flat polling pair re-mapped into the subgroup shape.
 _POLLING_RECORD = (
     f"{_POLLING_GROUP}:\n"
     f"  timeout: {_scalar_text(_WEB_DEFAULTS['polling_timeout'])}\n"
@@ -182,14 +130,7 @@ _POLLING_RECORD = (
 
 
 def _round_trip_yaml() -> YAML:
-    """Return a fresh round-trip YAML instance — the shared web-document dump settings.
-
-    The documenter's probe dump and the bootstrap caller's load/dump both build their instance
-    here, so the measured comment columns and the compared dump texts can never drift apart.
-
-    Returns:
-        The configured instance — quote-preserving, line-wrapping disabled.
-    """
+    """Return a fresh round-trip YAML instance; the probe dump and the write-back must share its settings."""
     yaml = YAML()
     yaml.preserve_quotes = True
     yaml.width = 4096
@@ -198,15 +139,7 @@ def _round_trip_yaml() -> YAML:
 
 
 def _round_trip_dump(yaml: YAML, document: CommentedMap) -> str:
-    """Return the round-trip dump of ``document`` as text.
-
-    Args:
-        yaml: The round-trip instance the caller loaded ``document`` with.
-        document: The round-trip document.
-
-    Returns:
-        The emitted text — the probe source and the write-back payload of the web documentation.
-    """
+    """Return the round-trip dump of ``document`` as text."""
     stream = StringIO()
     yaml.dump(document, stream)
 
@@ -216,15 +149,8 @@ def _round_trip_dump(yaml: YAML, document: CommentedMap) -> str:
 def _flush_records(group: CommentedMap, key: str, records: list[str], column: int) -> None:
     """Pin ``records`` as the before-comment block of ``key`` inside ``group``, draining the buffer.
 
-    The new tokens land at ``column`` — the group's own emitted indentation, measured by the
-    caller's probe — so an uncommented record line parses back inside the group; only the tokens
-    this call added are retargeted, a prior flush of the same key keeps its own column.
-
-    Args:
-        group: The round-trip mapping the records document (the ``agent`` / ``browser`` group).
-        key: The active key the records pin above.
-        records: The buffered record texts; emptied by the call.
-        column: The emitted column of the group's nested keys.
+    Only the tokens this call added are retargeted to ``column`` — the group's own indentation, so
+    an uncommented record line parses back inside the group; a prior flush keeps its own column.
     """
     if not records:
         return
@@ -240,14 +166,10 @@ def _flush_records(group: CommentedMap, key: str, records: list[str], column: in
 def write_test_convention(path: Path) -> None:
     """Occupy the consumer's ``conventions`` slot with the packaged pybuggy test convention.
 
-    Pure writer — reads the packaged asset (never the cwd checkout or the network) and always overwrites ``path``.
+    Always overwrites ``path`` — the skip-if-exists gate lives in the bootstrap orchestrator.
 
     Args:
         path: Destination convention slot path (``<cwd>/.goga/usages/conventions.md``).
-
-    Raises:
-        OSError: Forwarded unchanged on a read/write failure (including
-            ``FileNotFoundError`` from a broken installation without the packaged asset).
     """
     asset_text = (importlib.resources.files("goga_tool_pybuggy") / "assets" / "conventions.md").read_text(
         encoding="utf-8"
@@ -259,16 +181,7 @@ def write_test_convention(path: Path) -> None:
 
 
 def _example_record(member: PluginConfigKeys) -> str:
-    """Return the commented example record text of one plugin member.
-
-    Complex members resolve to their example blocks; scalars to the ``(skipped optional scalar)`` record.
-
-    Args:
-        member: The plugin config key to document.
-
-    Returns:
-        The record text emitted as ``# ``-prefixed comment lines.
-    """
+    """Return the commented example record text of one plugin member."""
     if member is PluginConfigKeys.HEADERS:
         return _HEADERS_BLOCK
 
@@ -281,17 +194,16 @@ def _example_record(member: PluginConfigKeys) -> str:
 def document_config_examples(config_path: Path) -> list[str]:
     """Document the absent plugin members of the tool config as commented example records.
 
-    Idempotent comment-only edit: records are pinned in plugin key order, and active keys are never modified.
+    Idempotent comment-only edit: records are pinned in plugin key order; active keys are never modified.
 
     Args:
         config_path: Path to the tool config file (``<cwd>/.goga/tools/pybuggy/api.yml``).
 
     Returns:
-        The record texts added; empty when the file is absent, holds no mapping, or every
-        absent member is already documented.
+        The record texts added; empty when the file is absent, holds no mapping, or is fully documented.
 
     Raises:
-        YAMLError: If the existing file contains invalid YAML.
+        YAMLError: The existing file is not valid YAML.
     """
     if not config_path.exists():
         return []
@@ -311,8 +223,7 @@ def document_config_examples(config_path: Path) -> list[str]:
 
     for member in PluginConfigKeys:
         record = _example_record(member)
-        # The marker is the emitted comment line — carrying the ``# `` prefix keeps a sibling's
-        # record line (``timeout`` inside ``assert_timeout``'s) from matching.
+        # the ``# `` prefix keeps a sibling's record line (``timeout`` inside ``assert_timeout``'s) from matching
         marker = f"# {record.splitlines()[0]}"
 
         if member.value in data:
@@ -336,17 +247,8 @@ def document_config_examples(config_path: Path) -> list[str]:
 def _document_browser_defaults(yaml: YAML, data: CommentedMap, text: str) -> list[str]:
     """Document the absent nested keys of the browser group as commented default records.
 
-    The records pin above the group's last active nested key — before-comments of a nested map
-    emit above the key line — at the group's own emitted indentation (the probe-measured token
-    column), so an uncommented nested line lands inside the browser mapping as a valid active key.
-
-    Args:
-        yaml: The round-trip YAML instance the caller dumps with.
-        data: The round-trip web config document.
-        text: The probe dump text — the marker detection source.
-
-    Returns:
-        The record texts added; empty when the group is absent, empty, flow-style, or fully active.
+    Pinned above the group's last active key at the group's own indentation, so an uncommented
+    line lands inside the browser mapping; returns the records added, empty when there are none.
     """
     browser = data.get(WebConfigKeys.BROWSER.value)
 
@@ -363,8 +265,8 @@ def _document_browser_defaults(yaml: YAML, data: CommentedMap, text: str) -> lis
     if not records:
         return []
 
-    # Probe-dump to measure the group's emitted indentation — the token column the new lines must
-    # carry to sit inside the block (the default column 0 would land them at the top level).
+    # probe-dump to measure the group's emitted indentation — comment tokens default to column 0,
+    # which would land the new lines at the top level
     block = re.search(rf"(?m)^{WebConfigKeys.BROWSER.value}:\n([ \t]+)\S", _round_trip_dump(yaml, data))
 
     if block is None:  # a flow-style or single-line group — nothing to pin into
@@ -378,15 +280,8 @@ def _document_browser_defaults(yaml: YAML, data: CommentedMap, text: str) -> lis
 def _document_agent_defaults(document: CommentedMap, text: str) -> None:
     """Document the absent scalar keys of the agent group as commented default records.
 
-    The walk covers the agent scalar members in ``WebConfigKeys`` declaration order: an absent
-    key accumulates its default record, the buffer flushing above the next active key of the
-    group; the remaining records (the tails and the polling block) flush above the group's last
-    active key — a before-comment pins above a key only, and a tail pinned below it would
-    uncomment to an indented orphan.
-
-    Args:
-        document: The round-trip web config document.
-        text: The probe dump text — the marker detection and indentation source.
+    Records accumulate and flush above the next active key — a before-comment pins above a key
+    only, so a tail pinned below one would uncomment to an indented orphan.
     """
     agent = document.get(WebConfigKeys.AGENT.value)
 
@@ -408,8 +303,7 @@ def _document_agent_defaults(document: CommentedMap, text: str) -> None:
         if tail in agent:
             _flush_records(agent, tail, pending, column)
         elif f"# {record}" not in text:
-            # The marker is the emitted comment line — the ``# `` prefix keeps a sibling's record
-            # line (``model`` inside ``generation_model``'s) from matching.
+            # the ``# `` prefix keeps a sibling's record line (``model`` inside ``generation_model``'s) from matching
             pending.append(record)
 
     if _POLLING_GROUP not in agent and f"{_POLLING_GROUP}:" not in text:
@@ -421,17 +315,14 @@ def _document_agent_defaults(document: CommentedMap, text: str) -> None:
 def document_web_config_examples(document: CommentedMap) -> CommentedMap:
     """Document the absent nested web config keys as commented example records — a pure edit.
 
-    The agent walk covers the scalar members in ``WebConfigKeys`` declaration order — every
-    absent key gets its default record, the buffer flushing above the next active key of the
-    group and the tail records with the polling block above the group's last active key — and
-    the browser walk the absent nested keys of the browser group. Active entries, user comments,
-    and key order are never touched; the absent top-level ``base_url`` stays undocumented.
+    Active entries, user comments and key order are never touched; the absent top-level
+    ``base_url`` stays undocumented.
 
     Args:
         document: The round-trip web config document — the caller owns the load and the write-back.
 
     Returns:
-        The same document with the commented example records added.
+        The same document with the records added.
     """
     yaml = _round_trip_yaml()
     text = _round_trip_dump(yaml, document)
@@ -445,18 +336,17 @@ def document_web_config_examples(document: CommentedMap) -> CommentedMap:
 def ensure_review_skip(config_path: Path) -> bool:
     """Ensure ``build.review.skip: true`` in the consumer ``.goga/config.yml``.
 
-    Idempotent round-trip edit — comments, key order, and unrelated ``build`` content are preserved.
+    Idempotent round-trip edit — comments, key order and unrelated ``build`` content are preserved.
 
     Args:
         config_path: Path to the consumer ``.goga/config.yml``.
 
     Returns:
-        ``True`` when the flag was added or corrected (file written); ``False`` when it
-        already held ``True`` (no write).
+        ``True`` when the flag was added or corrected; ``False`` when it already held ``True``.
 
     Raises:
-        ValueError: If ``build`` or ``build.review`` exists but is not a mapping.
-        YAMLError: If an existing file contains invalid YAML.
+        ValueError: ``build`` or ``build.review`` exists but is not a mapping.
+        YAMLError: An existing file is not valid YAML.
     """
     yaml = YAML()
     yaml.preserve_quotes = True
@@ -484,28 +374,18 @@ def ensure_review_skip(config_path: Path) -> bool:
 
 
 def install_pybuggy(dockerfile_path: Path) -> str | None:
-    """Write the pybuggy-install block — the default-user project-copy install step of the Dockerfile.
+    """Write the pybuggy install block into the project Dockerfile.
 
-    The block puts the goga user's npm-global bin directory on the image ``PATH`` (the ``ENV``
-    preamble), copies the project into the image owned by the goga user (``COPY --chown``), and
-    runs the bulk ``goga install`` from the copied project as the image's default user elevating
-    through sudo — which reads the ``tools:`` record of the copied ``.goga/config.yml`` (the
-    session's amendment pins pybuggy there) — so the block carries no version, the project config
-    is the single version source. A root-wrapped block (a playwright line riding inside included)
-    or a single install line written by an older release of this writer is replaced in place by
-    the block — never joined by a second install step — so re-running the bootstrap stays
-    idempotent across releases.
+    A previous release's root-wrapped block or single install line is replaced in place — never
+    joined by a second install step — so a re-run stays idempotent across releases.
 
     Args:
-        dockerfile_path: Path to the project Dockerfile (resolved from the consumer
-            config ``dockerfile`` field by the bootstrap).
+        dockerfile_path: Path to the project Dockerfile (resolved from the consumer config
+            ``dockerfile`` field by the bootstrap).
 
     Returns:
         The written install block text, or ``None`` when nothing was written (file absent or
         block already present).
-
-    Raises:
-        OSError: Forwarded unchanged on a Dockerfile read/write failure.
     """
     if not dockerfile_path.exists():
         return None
@@ -538,12 +418,7 @@ def install_pybuggy(dockerfile_path: Path) -> str | None:
 
 
 def _read_surveyed_browser_name() -> str | None:
-    """Read the surveyed browser name leniently from the written ``web.yml`` (cwd-relative).
-
-    Returns:
-        The ``browser.name`` string, or ``None`` when the document is absent, unreadable,
-        or carries no usable browser name.
-    """
+    """Read ``browser.name`` leniently from the cwd-relative ``web.yml`` — ``None`` when unusable."""
     web_config = Path(".goga/tools/pybuggy/web.yml")
 
     if not web_config.exists():
@@ -564,15 +439,7 @@ def _read_surveyed_browser_name() -> str | None:
 
 
 def _root_section_anchor(lines: list[str]) -> int | None:
-    """Return the index of the install block's closing ``USER goga`` line.
-
-    Args:
-        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file).
-
-    Returns:
-        The index of the ``USER goga`` line that follows the install block's ``RUN`` line, or
-        ``None`` when the file carries no install block.
-    """
+    """Return the index of the install block's closing ``USER goga`` line, or ``None`` without one."""
     run_idx = next((i for i, text in enumerate(lines) if _INSTALL_RUN_LINE in text), None)
 
     if run_idx is None:
@@ -582,29 +449,12 @@ def _root_section_anchor(lines: list[str]) -> int | None:
 
 
 def _playwright_section(browser: str) -> str:
-    """Return the pinned trailing root section installing the playwright ``browser``.
-
-    Args:
-        browser: The surveyed browser name.
-
-    Returns:
-        The section text — ``USER root`` / blank / the ``--with-deps`` ``RUN`` / blank /
-        ``USER goga``; the section's own closing line ends the Dockerfile.
-    """
+    """Return the trailing root section installing the playwright ``browser``."""
     return f"USER root\n\nRUN playwright install --with-deps {browser}\n\nUSER goga"
 
 
 def _section_scaffolded(lines: list[str], idx: int) -> bool:
-    """Return whether the playwright line at ``idx`` sits inside its trailing root-section scaffold.
-
-    Args:
-        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file).
-        idx: The index of the playwright install line.
-
-    Returns:
-        ``True`` when the ``USER root`` open, the two blanks, and the ``USER goga`` close surround
-        the line — the exact shape of a section this writer emitted.
-    """
+    """Return whether the playwright line at ``idx`` sits inside its trailing root-section scaffold."""
     return (
         idx >= _SECTION_SCAFFOLD_SPAN
         and idx + _SECTION_SCAFFOLD_SPAN < len(lines)
@@ -616,15 +466,7 @@ def _section_scaffolded(lines: list[str], idx: int) -> bool:
 
 
 def _playwright_at_target(lines: list[str], target: str) -> bool:
-    """Return whether the current playwright line already sits inside its trailing root section.
-
-    Args:
-        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file).
-        target: The current-form ``RUN playwright install --with-deps <browser>`` line.
-
-    Returns:
-        ``True`` when the line matches the current form and its scaffold — the idempotent state.
-    """
+    """Return whether the playwright line already is ``target`` inside its scaffold — the idempotent state."""
     idx = next((i for i, text in enumerate(lines) if _PLAYWRIGHT_LINE.match(text)), None)
 
     return idx is not None and lines[idx].strip() == target and _section_scaffolded(lines, idx)
@@ -633,13 +475,8 @@ def _playwright_at_target(lines: list[str], target: str) -> bool:
 def _drop_existing_playwright(lines: list[str]) -> None:
     """Remove the existing playwright install line from ``lines`` — in place.
 
-    A scaffolded previous section is removed whole but keeps its closing ``USER goga`` — the file
-    returns to the API layout and the anchor write re-creates the section byte-exact (never a
-    duplicated ``USER root``). A line stranded inside the previous layout's install-block root
-    section carries no scaffold — it is removed alone and relocated.
-
-    Args:
-        lines: The Dockerfile lines (the ``str.split("\\n")`` view of the file), mutated in place.
+    A scaffolded section goes whole but keeps its closing ``USER goga`` — the anchor write then
+    re-creates the section byte-exact; a stranded line carries no scaffold and goes alone.
     """
     idx = next((i for i, text in enumerate(lines) if _PLAYWRIGHT_LINE.match(text)), None)
 
@@ -653,28 +490,20 @@ def _drop_existing_playwright(lines: list[str]) -> None:
 
 
 def install_playwright(dockerfile_path: Path) -> str | None:
-    """Write the playwright browser-install section — the Dockerfile's own trailing root section.
+    """Write the playwright browser-install section — the Dockerfile's trailing root section.
 
-    The browser comes from the written ``web.yml`` (the surveyed ``browser.name``); an absent or
-    unreadable document is a lenient no-op with a WARNING. ``--with-deps`` installs OS packages,
-    so the ``RUN`` sits between its own ``USER root`` open and ``USER goga`` close; the section
-    takes over the install block's closing ``USER goga`` — the section's own closing line ends
-    the Dockerfile. A section pinned to a different browser is repinned byte-exact, and a line
-    left inside the previous layout's install-block root section is relocated to the trailing
-    section — never joined by a second line, never a duplicated ``USER root`` — so re-running the
-    bootstrap stays idempotent across browser changes and repairs the pre-fix layout in place.
-    Without an install block (the defensive path) the section appends at the end of the file.
+    The browser comes from the written ``web.yml``; an unreadable one is a lenient no-op with a
+    WARNING. ``--with-deps`` needs root, so the ``RUN`` gets its own ``USER root`` / ``USER goga``
+    pair and takes over the install block's closing ``USER goga``. A section pinned to another
+    browser is repinned in place; without an install block the section appends at the end.
 
     Args:
         dockerfile_path: Path to the project Dockerfile (resolved from the consumer config
             ``dockerfile`` field by the bootstrap).
 
     Returns:
-        The written trailing section text, or ``None`` when nothing was written (file absent,
-        web config unreadable, or the current section already present at its target position).
-
-    Raises:
-        OSError: Forwarded unchanged on a Dockerfile read/write failure.
+        The written section text, or ``None`` when nothing was written (file absent, web config
+        unreadable, or the current section already in place).
     """
     if not dockerfile_path.exists():
         return None
@@ -705,7 +534,6 @@ def install_playwright(dockerfile_path: Path) -> str | None:
     elif lines and lines[-1] == "":
         lines[len(lines) - 1 : len(lines) - 1] = section.split("\n")
     else:
-        # No install block and no trailing newline — the defensive end-of-file append.
         lines.extend((*section.split("\n"), ""))
 
     dockerfile_path.write_text("\n".join(lines), encoding="utf-8")
@@ -723,16 +551,14 @@ def register_usages(config_path: Path, usage_keys: dict[str, str]) -> list[str]:
 
     Args:
         config_path: Path to the consumer ``.goga/config.yml``.
-        usage_keys: Mapping of usage key to the relative path of the usage file to
-            register (``pybuggy-<stem>`` → ``.goga/usages/cooks/pybuggy/<stem>.md``;
-            ``conventions`` → ``.goga/usages/conventions.md``).
+        usage_keys: Usage key → relative path of its usage file.
 
     Returns:
         The keys actually added; pre-existing keys are skipped and excluded.
 
     Raises:
-        ValueError: If ``codemanifest`` or ``usages`` exists but is not a mapping.
-        YAMLError: If an existing file contains invalid YAML.
+        ValueError: ``codemanifest`` or ``usages`` exists but is not a mapping.
+        YAMLError: An existing file is not valid YAML.
     """
     yaml = YAML()
     yaml.preserve_quotes = True
@@ -768,15 +594,14 @@ def register_annotations(config_path: Path, annotation_lines: dict[str, str]) ->
 
     Args:
         config_path: Path to the consumer ``.goga/config.yml``.
-        annotation_lines: Mapping of usage key to the annotation line to register.
+        annotation_lines: Usage key → the annotation line to register.
 
     Returns:
         The keys whose annotation line was appended or replaced; identical lines are excluded.
 
     Raises:
-        ValueError: If ``codemanifest`` is not a mapping, or ``annotations`` exists but is
-            not a scalar.
-        YAMLError: If an existing file contains invalid YAML.
+        ValueError: ``codemanifest`` is not a mapping, or ``annotations`` is not a scalar.
+        YAMLError: An existing file is not valid YAML.
     """
     yaml = YAML()
     yaml.preserve_quotes = True
@@ -804,12 +629,12 @@ def register_annotations(config_path: Path, annotation_lines: dict[str, str]) ->
                 lines.extend([line, ""])  # scalar without one — add the separator
             changed_keys.append(key)
         elif lines[idx] == line:
-            continue  # identical line — no-op
+            continue
         else:
-            lines[idx] = line  # replace exactly the first line carrying the reference
+            lines[idx] = line
             changed_keys.append(key)
 
-        text = "\n".join(lines)  # the trailing "" element keeps the final newline
+        text = "\n".join(lines)
 
     if changed_keys:
         codemanifest["annotations"] = LiteralScalarString(text)
@@ -828,9 +653,6 @@ def write_pybuggy_conftest(path: Path) -> None:
     Args:
         path: Destination conftest path (``<cwd>/conftest.py``); the parent directory is
             created when missing.
-
-    Raises:
-        OSError: Forwarded unchanged to the caller on a write failure.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
 
