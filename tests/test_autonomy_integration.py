@@ -132,7 +132,10 @@ class TestPlatformDelivery:
         assert overlay.workflow is not None
         assert overlay.workflow.prompt is None
         assert list(overlay.workflow.stages) == list(build_autonomous_workflow(AUTOMATE_CONTRIBUTION).stages)
-        assert all(stage.approve == "auto" for stage in overlay.workflow.stages.values())
+        window_stages = (stage for name, stage in overlay.workflow.stages.items() if name != "accept-result")
+
+        assert all(stage.approve == "auto" for stage in window_stages)
+        assert overlay.workflow.stages["accept-result"].manual is False
         assert overlay.workflow.extend["build"].after == ["commit-changes"]
 
     def test_real_delivery_other_pipeline_is_the_passthrough(self, tool_config) -> None:
@@ -187,6 +190,21 @@ class TestEmitConsumeBridge:
         assert "pipelines" not in disabling
 
 
+def _pipeline_stages(axis: str) -> list[dict]:
+    """Read the declared stages of the shipped pipeline convention document.
+
+    Args:
+        axis: The pipeline axis key (``api.automate`` / ``api.patch`` / ``web.automate``)
+            naming the shipped ``pipelines/<axis>.yml`` document of the package.
+
+    Returns:
+        The declared stage mappings, in document order.
+    """
+    resource = importlib.resources.files("goga_tool_pybuggy").joinpath(f"pipelines/{axis}.yml")
+
+    return list(yaml.safe_load_all(resource.read_text(encoding="utf-8")))[1]
+
+
 def _pipeline_stage_names(axis: str) -> list[str]:
     """Read the declared stage names of the shipped pipeline convention document.
 
@@ -197,10 +215,7 @@ def _pipeline_stage_names(axis: str) -> list[str]:
     Returns:
         The declared stage names, in document order.
     """
-    resource = importlib.resources.files("goga_tool_pybuggy").joinpath(f"pipelines/{axis}.yml")
-    stages = list(yaml.safe_load_all(resource.read_text(encoding="utf-8")))[1]
-
-    return [stage["name"] for stage in stages]
+    return [stage["name"] for stage in _pipeline_stages(axis)]
 
 
 class TestConventionDrift:
@@ -208,7 +223,8 @@ class TestConventionDrift:
 
     Both sides are hand-maintained — the record windows here, the stage lists in the shipped
     YAML. This class is the seam that fails when a stage rename detaches the auto-approval
-    window or the build anchor from the pipeline.
+    window or the build anchor from the pipeline, or when the acceptance stage loses the
+    manual trigger the contribution cancels.
     """
 
     @pytest.mark.parametrize("contribution", CONTRIBUTIONS, ids=["api.automate", "api.patch", "web.automate"])
@@ -226,3 +242,10 @@ class TestConventionDrift:
         assert contribution.window[-1] in stages
         assert "accept-result" in stages
         assert "accept-result" not in contribution.window
+
+    @pytest.mark.parametrize("contribution", CONTRIBUTIONS, ids=["api.automate", "api.patch", "web.automate"])
+    def test_the_acceptance_stage_keeps_its_authored_manual_trigger(self, contribution) -> None:
+        """The contribution cancels a manual trigger — a non-manual accept-result fails the compile."""
+        accept = next(stage for stage in _pipeline_stages(contribution.axis) if stage["name"] == "accept-result")
+
+        assert accept.get("trigger") == "manual"

@@ -30,7 +30,7 @@ goga pipeline pybuggy:web.automate
 | 7  | `coding-plan`          | ralphex plan: every task carries an executable checkbox that runs the test **without** `--strict-mode`          | `plan.md`                      |
 | 8  | `plan-review`          | Plan review: guarantees the generating run stays non-strict, the browser connection line, the cache-preservation policy | —                              |
 | 9  | `commit-changes`       | Commit the tests and step caches                                                                               | git commit                     |
-| 10 | `accept-result`        | Acceptance: chain consistency, strict run, failure triage, bugs                                                | `bugs.md` + [ACCEPT_REPORT]    |
+| 10 | `accept-result`        | Acceptance — *manual trigger* (auto-launched on [autonomous runs](#autonomous-runs)): consistency, strict run, triage, bugs | `bugs.md` + [ACCEPT_REPORT]    |
 
 The full flow: **requirements → testcases (routines → cells → materialization) → design →
 plan → ralphex build → accept**.
@@ -252,9 +252,11 @@ With the entry enabled, pybuggy contributes a fixed workflow document (the
   with no manual build.
 
 Everything outside the window stays with the human: the requirement- and routine-forming
-stages (`create-requirements` … `create-testcases`) run interactively, and `accept-result`
-is never part of the contribution — the trigger stays manual; acceptance (the strict run
-and the failure triage) remains an interactive step.
+stages (`create-requirements` … `create-testcases`) run interactively. After the build the
+run goes straight into `accept-result`: the contribution cancels the stage's manual trigger
+(`manual: false` — the same instruction goga's own development workflow carries), so there
+is no launch button after the build; the stage keeps its communication, and the failure
+triage still turns to you.
 
 The web line's specifics for the autonomous `build` is that **first, generating run**: the
 LLM provider key must be in the run's env (without it step generation is impossible), and
@@ -270,8 +272,9 @@ section (a non-mapping `pipelines` root or value, an entry other than exactly
 whole contribution is discarded.
 
 A project's authored workflow wins per slot over the contribution — the file
-`.goga/workflows/pybuggy:web.automate.yml` can re-enable interaction for any window stage
-or displace the `build` entry.
+`.goga/workflows/pybuggy:web.automate.yml` can re-enable interaction for any window stage,
+bring back the manual launch of `accept-result` (`manual: true`), or displace the `build`
+entry.
 
 ## Relation to the rest
 

@@ -24,7 +24,7 @@ Need to adjust the pipeline for your project without forking it? See
 | 10 | `coding-plan`         | Compile the execution plan — convention rules extracted as mandatory rules, `pytest` as validation — → `plan.md`      |
 | 11 | `plan-review`         | Review the plan                                                                                                      |
 | 12 | `commit-changes`      | Commit the work; ask the user whether the tests are ready for acceptance (auto-approved on [autonomous runs](#autonomous-runs)) |
-| 13 | `accept-result`       | Accept the test results: consistency check, `pytest` run, triage of failures with the user, bug records in `bugs.md` |
+| 13 | `accept-result`       | Accept the test results — *manual trigger* (auto-launched on [autonomous runs](#autonomous-runs)): consistency check, `pytest` run, triage of failures with the user, bug records in `bugs.md` |
 
 The `create-requirements` stage opens the topic: once the testing subject is clarified, its intake runs
 one idempotent `goga history ensure` — the topic is the current git branch. Every later stage addresses
@@ -129,9 +129,11 @@ With the entry enabled, pybuggy contributes a fixed workflow document (the
   built without a manual build step.
 
 Everything outside the window stays with you: the requirement-shaping stages
-(`create-requirements` … `prepare-testcases`) run interactively, and `accept-result` is
-never part of the contribution — it keeps its manual trigger, so accepting the results
-(the `pytest` run and the failure triage) remains an interactive step.
+(`create-requirements` … `prepare-testcases`) run interactively. After the build the run
+goes straight into `accept-result`: the contribution cancels the stage's manual trigger
+(`manual: false` — the same instruction goga's own development workflow carries), so there
+is no launch button after the build; the stage keeps its communication, and the failure
+triage still turns to you.
 
 The contribution is a silent no-op for every pipeline outside the automate, patch, and
 web-automate lines (the web line's switch lives in `web.yml` — see
