@@ -161,13 +161,17 @@ Every user-request ↔ observation discrepancy becomes a separate question to th
 before the requirements are fixed.
 
 The stage closes by binding the pages: every confirmed topic page gets a page object — its
-path relative to the top-level `base_url` of `web.yml` taken from the dossier's final URL,
-the page name agreed
+path relative to the top-level `base_url` of `web.yml` is the page's **route** taken from the
+dossier's final URL (a route parameter becomes a `:name` token, never one observed instance
+value; the query is left out), the page name agreed
 with you (WAIT), the module scaffolded with `goga tool pybuggy page generate`
 (`pages/<…>_page.py`: the fixture `page_<name>`, the class `<Name>Page` — see
 [page generate](../cli/page-generate.md)). A page object is the only way to navigate to a
-page of the site under test; external pages and query-parameter addresses never become page
-objects — their navigation stays a step sentence carrying the full URL.
+page of the site under test — the site root included (`page generate / <name>`), a page with a
+route parameter scaffolded from the route as a `:name` template (never one observed instance
+address); a page with a query string is one of them too — its query keys are given per call in
+`params=`. Only external pages never become page objects — their navigation stays a step
+sentence carrying the full URL.
 
 ## Step generation
 
@@ -194,12 +198,16 @@ with the nested items as `g.step(...)` / `g.expect(...)`:
 Page addressing: a page of the site under test opens through its page object — the
 activation call `page_<name>()` is one step sentence whose URL the runtime composes from
 the top-level `base_url` of `web.yml` and the page path, so the sentences name the page,
-never its address. An
+never its address; a templated page (`:name` route tokens) is activated with
+`page_<name>(params={…})` — the rendered address is the dynamic step input, one cache entry
+for any values (see [Web — Tested-site pages](../web/index.md#tested-site-pages-basepage)).
+An
 environment switch is therefore a change of the key plus one run without
 `--strict-mode` (the navigation cache regenerates), not a change of the sentences; only
 literal URLs kept in sentences (external pages, URL expectations) are revised by hand. A
-sentence carries a full URL for an external page (a foreign origin) or a query-parameter
-address only. **Secrets are forbidden in sentences** — the
+sentence carries a full URL for an external page (a foreign origin) only — the tested
+site's own query addresses are given per call in `params=`, never typed into a sentence.
+**Secrets are forbidden in sentences** — the
 whole sentence reaches the provider prompt and the repository; login is described
 behaviorally ("Log in as the test user `<role>`"), values come from env/usage files.
 

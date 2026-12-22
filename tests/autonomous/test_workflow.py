@@ -1,6 +1,7 @@
 """Tests for the autonomous workflow builder — ``autonomous/workflow.py``.
 
-Contract: the facade signature; behavior: the record-driven auto-approval window and the build extend entry.
+Contract: the facade signature; behavior: the record-driven auto-approval window, the auto-launched
+acceptance stage, and the build extend entry.
 """
 
 import inspect
@@ -44,8 +45,8 @@ _WEB_WINDOW_STAGES = [
     "commit-changes",
 ]
 
-# The acceptance stage rides after the window in every record's document — auto-approved,
-# its authored manual trigger cancelled.
+# The acceptance stage rides after the window in every record's document — its authored manual
+# trigger cancelled, no approve directive (the stage keeps its communication).
 _ACCEPT_STAGE = "accept-result"
 
 

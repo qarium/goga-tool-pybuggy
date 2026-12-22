@@ -371,8 +371,9 @@ logging, failure capture). What differs:
    the target named by its visible text, never by a CSS/XPath selector or a testid
 2. **Page objects navigate**: a page of the site under test opens only through its page object —
    the activation call `page_<name>()` composes the URL from `base_url` (`web.yml`, top level) and the
-   page path; a full URL appears in a sentence only for an external page or a query-parameter
-   address
+   page path; a templated path (`:name` route tokens) takes its values at the same call —
+   `page_<name>(params={":id": 42, "q": "x"})` — the `:`-prefixed keys fill the tokens, the rest
+   become the percent-encoded query; a full URL appears in a sentence only for an external page
 3. **Allure steps come from the web plugin**: every sentence and every group is reported as an
    Allure step, a failed step attaches `screenshot.png` — `allure.step` frames the test phases
    above the sentences only

@@ -98,10 +98,21 @@ def test_render_page_module_deterministic() -> None:
 
 
 def test_render_page_module_quotes_path_with_special_characters() -> None:
-    """A path carrying a quote stays a valid literal via repr."""
+    """A path carrying a single quote stays a valid double-quoted literal (no double quote inside)."""
     module = render_page_module("/o'brien", "BrienPage", "page_brien")
 
+    assert 'return BrienPage(web, "/o\'brien")' in module
     compile(module, "brien_page.py", "exec")
+
+
+@pytest.mark.parametrize("path", ['/cat"a', "/cat\"a'b", '/a"b/:id'])
+def test_render_page_module_double_quote_falls_back_to_repr(path: str) -> None:
+    """A path carrying a double quote renders through the escaped repr literal — the module still compiles
+    and the fixture line carries the path verbatim."""
+    module = render_page_module(path, "QuotedPage", "page_quoted")
+
+    assert f"return QuotedPage(web, {path!r})" in module
+    compile(module, "quoted_page.py", "exec")
 
 
 def test_render_page_module_route_template() -> None:

@@ -319,7 +319,22 @@ Annotations: |
       form as the action proxy.
     "group(prompt: str, speed: int | None = None, delay: float | None = None) -> g: StepGroup": |
       Open the group authoring block through the bound runtime and yield its group object.
-    "__call__(params: Mapping | None = None) -> page: BasePage": |
+    "url_for(params: Mapping[str, object] | None = None) -> url: str": |
+      Render the page address for one set of parameters without opening the page — the
+      parameterized activation's address source and the canonical form for an address
+      expectation.
+
+      `params`: the flat parameter mapping — a ":"-prefixed key is a path parameter naming its
+      token by the rest of the key, every other key is a query parameter in mapping order;
+      `None` — no parameters.
+      `url`: the rendered address — the site base URL joined with the token-substituted path
+      (str(value) per token) and, when query keys exist, "?" + their urlencode (UTF-8
+      percent-encoding, spaces as "+", "&" / "=" / "#" / "+" escaped).
+
+      Raises:
+      PrettyplayError: A non-mapping `params`, a non-string key, a token without a value, a
+      ":"-key naming no token of the path (all before any rendering); the site base URL unset.
+    "__call__(params: Mapping[str, object] | None = None) -> page: BasePage": |
       Open this page — without `params`, the plain step "Open <url>" carrying the full URL (a
       page with tokens fails through url before any step is issued); with `params`, the dynamic
       form `Open {% dynamic vars.url %}` with the rendered address (url_for of the mapping) as
