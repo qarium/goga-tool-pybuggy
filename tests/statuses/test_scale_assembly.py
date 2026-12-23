@@ -22,7 +22,7 @@ from goga_tool_pybuggy.statuses import (
 )
 
 # The full assembled scale in normative order — observed from the platform's own placement
-# logic over the real built-in axis: nine built-ins plus the sixteen pybuggy statuses.
+# logic over the real built-in axis: nine built-ins plus the fifteen pybuggy statuses.
 _EXPECTED_SCALE: list[str] = [
     "empty",
     "pybuggy.fix.collected",
@@ -44,7 +44,6 @@ _EXPECTED_SCALE: list[str] = [
     "discovered",
     "backlog",
     "pybuggy.automate.requirements-created",
-    "pybuggy.automate.testcases-designed",
     "prototyped",
     "designed",
     "planned",
@@ -94,14 +93,14 @@ class TestScaleAssembly:
         assert [stage.name for stage in scale.stages] == _EXPECTED_SCALE
 
     def test_assembled_scale_filepath_uniqueness(self):
-        """The 25 scale entries carry 25 distinct artifact paths — one status per artifact."""
+        """The 24 scale entries carry 24 distinct artifact paths — one status per artifact."""
         scale = _assembled_scale()
 
         filepaths = [stage.filepath for stage in scale.stages]
 
-        assert len(filepaths) == 25
+        assert len(filepaths) == 24
 
-        assert len(set(filepaths)) == 25
+        assert len(set(filepaths)) == 24
 
     def test_maximal_present_outcomes(self):
         """The maximal-present outcomes over the assembled scale match the acceptance table."""
@@ -125,7 +124,7 @@ class TestScaleAssembly:
 
     @pytest.mark.skipif(not _PYBUGGY_INSTALLED, reason="pybuggy is not an installed distribution in this environment")
     def test_public_assembly_registers_all_pybuggy_statuses_without_warnings(self, caplog):
-        """The public platform assembly accepts all sixteen pybuggy statuses and logs no skips."""
+        """The public platform assembly accepts all fifteen pybuggy statuses and logs no skips."""
         caplog.set_level(logging.WARNING)
 
         scale = assemble_status_scale()

@@ -21,8 +21,8 @@ and lock `pytest` in as the validation tool.
 Anchor the following before invoking the goga skill and hold it for the entire session:
 
 - **Mode: TESTING.** The artifact is test code `test_*.py`, **not** application code. Do not design production entities.
-- **Source of truth:** the CODEMANIFEST of the test cells in `tests/<spec>/<id>/`. Each Routine = one test case
-  or several (parametrization); Routine variants differ only in values (request data,
+- **Source of truth:** the CODEMANIFEST of the test cells in `tests/<spec>/<id>/`. Each Routine is a test
+  case; its parameterized variants differ only in values (request data,
   parameters, expected statuses/fields) — the test body stays linear, with no branching by variant.
   The CODEMANIFEST is a read-only contract.
 - **Runtime/fixtures:** pybuggy `Api`, `Endpoint`, `ResponseWrapper`, and the assert layer from
@@ -49,7 +49,7 @@ Anchor the following before invoking the goga skill and hold it for the entire s
 Arguments: `$ARGUMENTS`
 
 1. If `$ARGUMENTS` is empty — check that the test-cell CODEMANIFESTs exist under `tests/<spec>/<id>/`
-   (the `cells`/`apply` stages must have run): missing → halt and ask the user to run them first.
+   (the `testcases` stage must have run): missing → halt and ask the user to run it first.
 2. Load the testing context via the **Skill tool**: `goga-tool-pybuggy-api-usage` and `goga-tool-pybuggy-api-cookbook`.
 3. Invoke `goga-design` via the **Skill tool**, attaching the explicit
    testing-mode package (marker phrase: «Pybuggy testing mode: generate integration tests from CODEMANIFEST test-cells;

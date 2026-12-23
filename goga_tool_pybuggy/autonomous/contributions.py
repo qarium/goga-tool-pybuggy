@@ -34,8 +34,7 @@ AUTOMATE_CONTRIBUTION = PipelineContribution(
     axis="api.automate",
     config_file="api.yml",
     window=(
-        "review-testcases",
-        "create-testcases",
+        "testcases-review",
         "code-design",
         "design-review",
         "coding-plan",

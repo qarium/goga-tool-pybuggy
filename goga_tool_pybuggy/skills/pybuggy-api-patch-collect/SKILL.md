@@ -43,7 +43,7 @@ Every artifact of the topic is addressed as `goga history path -f <artifact>`.
      - markers — add markers
      - sandbox re-binding — re-bind tests between sandbox and target env
      - Routine annotations — update
-     - case removal — remove obsolete cases
+     - Routine removal — remove obsolete Routines (the CODEMANIFEST entry and its `test_*.py`)
      - usages references — update practices/usages references
      - cell move — structural moves of cells between specs
    - the scope constraints that select the affected tests — spec, directory, marker
@@ -114,7 +114,7 @@ log at `goga history path -f baseline-log.txt`]
 ### Intent 1: <short name, 2–5 words>
 
 - Category: [fixture/tool replacement | asserts | markers | sandbox re-binding | Routine
-  annotations | case removal | usages references | cell move]
+  annotations | Routine removal | usages references | cell move]
 - Requested change: [what must change, in the user's words]
 - Scope constraints: [spec / directory / marker — at least one; what selects the affected tests]
 

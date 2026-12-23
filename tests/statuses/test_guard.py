@@ -94,14 +94,14 @@ class TestRegisterUnique:
 
         result = register_unique(
             context,
-            "automate.testcases-designed",
-            "testcases.md",
-            after="backlog",
+            "automate.requirements-created",
+            "requirements.md",
+            after="defined",
             before="prototyped",
         )
 
         assert result is True
-        assert context.calls == [("automate.testcases-designed", "testcases.md", "backlog", "prototyped")]
+        assert context.calls == [("automate.requirements-created", "requirements.md", "defined", "prototyped")]
 
     def test_register_unique_skips_when_builtin_artifact_taken(self, caplog):
         """An artifact marked by a builtin status is skipped with exactly one structured warning."""

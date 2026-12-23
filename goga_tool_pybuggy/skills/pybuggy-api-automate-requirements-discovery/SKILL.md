@@ -48,7 +48,7 @@ Facts about an external tool come from its usage spec, not from the user.
 1. Recursively enumerate `.goga/usages/` in the target project (`*.md`): base usages (`conventions` and others) and cooks files (`.goga/usages/cooks/**`, including subdirectories such as `pybuggy/`).
 2. For each file, record: the key (file name without `.md`; for nested files, `<folder>-<name>`), the path, and a brief purpose (from the first lines of the file — the subject domain, not a full summary).
 3. Classify each file by its testing role: **runtime reference** (how to invoke the tools — e.g. `pybuggy-api`, `pybuggy-asserts`), **data setup / mocks / utilities** (data setup libraries), **other**.
-4. The usage registry feeds section §8 of the requirements and is consumed later by the `testcases` stage: that stage identifies the tool needs of the test cases and either finds a tool among the existing usages or negotiates a new one (the usage file is created at that stage). Ask the user nothing at this step — this step is a scan only.
+4. The usage registry feeds section §8 of the requirements and is consumed later by the `testcases` stage: that stage identifies the tool needs of the Routines and either finds a tool among the existing usages or negotiates a new one (the usage file is created at that stage). Ask the user nothing at this step — this step is a scan only.
 
 ### Step 3.1. Detect the sandbox capability
 
@@ -173,7 +173,7 @@ If .goga/usages/ is missing or empty — state "usages are missing".]
 [configured: instance image, services (name → kind), migrations source — one line each; the wiring
 source for cells is the test-runtime pair `sandbox-session` + `data-operations`
 | not configured — the §8 sandbox rows carry the mark `sandbox, copied (inactive)`. Either way,
-the reconciled run target: all cases sandbox | target env | mixed (per case at `testcases`) — the
+the reconciled run target: all cases sandbox | target env | mixed (per Routine at `testcases`) — the
 intake decision as confirmed or corrected at this step (a correction notes its reason)]
 
 ## Endpoint registry (list)

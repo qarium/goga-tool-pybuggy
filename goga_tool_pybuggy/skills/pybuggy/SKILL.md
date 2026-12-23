@@ -28,22 +28,22 @@ The stages form a chain: each stage reads the output artifact of the previous on
 topic's history directory — `.goga/history/<year>/<topic>/` — addressed by the path printed by
 `goga history path -f <artifact>`. The requirements intake creates the topic with a single
 `goga history ensure` once the testing subject is clear (the topic is the current git branch);
-the later stages never create or resolve topics.
+the later stages never create or resolve topics. The durable traceability chain is `Routine` →
+`test_*.py`: CODEMANIFESTs carry no REQ identifiers — requirement coverage is checked by the
+testcases stage's session registry (a mechanical reconciliation against §3 at assembly).
 Launch a pipeline via the **Skill tool** by its main skill; the pipeline itself runs its internal steps.
 
 When the project carries a sandbox document (`.goga/tools/pybuggy/sandbox.yml`), the pipeline supports
-per-case sandbox runs: `requirements` records the fact (§4 Sandbox), `testcases` marks each case's
-environment (`sandbox`/`target env`), and `cells` wires the sandbox usages + the bind step into the
-affected Routines — a bound test ignores `--base-url`.
+per-Routine sandbox runs: `requirements` records the fact (§4 Sandbox), `testcases` assigns each Routine's
+environment (`sandbox`/`target env`) and wires the sandbox usages + the bind step into the affected
+Routines — a bound test ignores `--base-url`.
 
 | Skill                                         | Purpose                                                                                                                                                                                              | Input                          | Output artifact                  |
 |-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|----------------------------------|
 | `goga-tool-pybuggy-api-automate-requirements` | Collects detailed requirements for the topic from its description and the service spec; generates fixtures (`goga tool pybuggy endpoint generate`)                                                   | topic description  | `requirements.md`   |
-| `goga-tool-pybuggy-api-automate-testcases`    | Generates detailed descriptive test cases (TC-<N>, Flow/Positive/Negative) and a requirements coverage matrix (REQ→TC); marks the per-case environment (`sandbox`/`target env`)                                                                                       | `requirements.md` | `testcases.md`      |
-| `goga-tool-pybuggy-api-automate-cells`        | Designs the architecture plan for the test cells (CODEMANIFEST; cell boundaries are a design decision, Routines cover cases — 1 case = 1 Routine is not required); interactive, driven by WAIT-gates | `testcases.md`    | `arch.md`           |
-| `goga-tool-pybuggy-api-automate-apply`        | Materializes the plan: creates CODEMANIFEST in `tests/<spec>/<id>/` (DSL only, no test code); validation via `goga lint`/`schema`                                                                    | `arch.md`         | `tests/<spec>/<id>/CODEMANIFEST` |
+| `goga-tool-pybuggy-api-automate-testcases`    | Mega-stage: designs Routines (a test case = a Routine, each approved by the user; no REQ ids in the manifests), distributes them into cells, assembles/materializes the CODEMANIFESTs into `tests/<spec>/<id>/` — every §3 requirement covered (session registry); interactive, driven by WAIT-gates | `requirements.md` | `tests/<spec>/<id>/CODEMANIFEST` |
 
-Full flow: **requirements → testcases → cells → apply → design → plan → goga build → accept**.
+Full flow: **requirements → testcases (routines → cells → materialization) → design → plan → goga build → accept**.
 
 ### Reference skills
 
@@ -54,11 +54,11 @@ Context skills — other skills invoke them to load knowledge, yet they also wor
 - **`goga-tool-pybuggy-api-cookbook`** — principles for applying the `goga-cell` DSL to **test** cell design
   (Routine-only, base Usages/Annotations from the config; cell boundaries are a design decision).
 
-### Test-generation dispatch skills (after `apply`)
+### Test-generation dispatch skills (after `testcases`)
 
 They wrap the goga skills `goga-design` / `goga-plan` with a **test-mode pre-prompt**, so that the design→plan phase
 treats the CODEMANIFEST of the test cells as the source of truth, and the ralphex plan **runs the tests**
-(fixes the problem where "`goga build` writes tests but does not run them"). Invoke them manually after `apply`.
+(fixes the problem where "`goga build` writes tests but does not run them"). Invoke them manually after `testcases`.
 
 | Skill                                   | Purpose                                                                                                                                      | Wraps         |
 |-----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|---------------|
@@ -72,7 +72,7 @@ The final loop of the flow: runs the generated tests and triages the failures. I
 
 | Skill                                   | Purpose                                                                                                                                  | Input                               | Output artifact                          |
 |-----------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|------------------------------------------|
-| `goga-tool-pybuggy-api-automate-accept` | Acceptance: cross-checks test case → Routine → `test_*.py`, runs pytest, triages failures with the user; service bugs go to the topic's `bugs.md` | `testcases.md` + tests | [ACCEPT_REPORT] + `bugs.md` |
+| `goga-tool-pybuggy-api-automate-accept` | Acceptance: cross-checks Routine → `test_*.py`, runs pytest, triages failures with the user; service bugs go to the topic's `bugs.md` | `requirements.md` + built tests | [ACCEPT_REPORT] + `bugs.md` |
 
 ### Web automate flow (pipeline `PybuggyWebAutomate`)
 
@@ -199,7 +199,7 @@ Service bugs are recorded in the shared `bugs.md` of the topic's history directo
 
 The line for changing existing **accepted** tests on request — the boundary is drawn by intent, not by test color:
 automate writes new tests, fix repairs what broke, patch changes what you ask (a re-bound fixture, new asserts,
-added markers, removed cases). Artifacts live in the same topic history directory (`intent.md` → `impact.md` → …);
+added markers, removed Routines). Artifacts live in the same topic history directory (`intent.md` → `impact.md` → …);
 the run may start on red tests, and every failure it meets is surfaced, never masked.
 
 | Skill                               | Purpose                                                                                                                       | Input                          | Output artifact                  |
@@ -217,14 +217,13 @@ Full flow: **collect → analyze → review-impact → apply → design → desi
 
 ### Review skills
 
-They verify the test artifacts of all phases: requirements → testcases → cells → design/plan.
+They verify the test artifacts of all phases: requirements → testcases (CODEMANIFEST) → design/plan.
 
 | Skill                                                | What it verifies                                                                                                                                                                                    |
 |------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `goga-tool-pybuggy-api-automate-review`              | Dispatcher: routes by the target file path (artifact names `requirements.md\|testcases.md\|arch.md\|design.md\|plan.md`) to the matching review skill                                                                       |
+| `goga-tool-pybuggy-api-automate-review`              | Dispatcher: routes by the target file path (artifact names `requirements.md\|design.md\|plan.md`, a `CODEMANIFEST` under `tests/`) to the matching review skill                                     |
 | `goga-tool-pybuggy-api-automate-requirements-review` | Requirements `requirements.md`: 9 sections, realistic endpoints/contracts/paths, positive/negative coverage, no code                                                                   |
-| `goga-tool-pybuggy-api-automate-testcases-review`    | Test cases `testcases.md`: traceability to the requirements, data↔Request consistency, Flow/Positive/Negative coverage, no code                                                        |
-| `goga-tool-pybuggy-api-automate-cells-review`        | Cells plan `arch.md`: CODEMANIFEST follows the DSL (1 case = 1 Routine is not required), cell-specific tool usages, coverage (each test case covered directly or by a Routine variant) |
+| `goga-tool-pybuggy-api-automate-testcases-review`    | Materialized cells `tests/<spec>/<id>/CODEMANIFEST`: semantic REQ coverage re-derived by meaning, Routine quality (fixtures, `Request` model, checks per schemas, sandbox wiring), DSL structure |
 | `goga-tool-pybuggy-api-automate-design-review`       | Test design document (Routine↔`test_*.py`, pytest validation)                                                                                                                                       |
 | `goga-tool-pybuggy-api-automate-plan-review`         | ralphex plan: the critical check — `pytest` is present and executable                                                                                                                               |
 | `goga-tool-pybuggy-api-patch-impact-review`          | Patch impact dossier `impact.md`: selections match the scope constraints, deltas follow the DSL/cookbook, deletions and cell moves explicit, then per-group user confirmation           |
@@ -240,12 +239,10 @@ They verify the test artifacts of all phases: requirements → testcases → cel
 2. If `$ARGUMENTS` contains a concrete task — determine the flow stage the task belongs to and recommend
    exactly one main pipeline skill (with a short rationale why). Examples:
    - "collect requirements / decide what to test" → `goga-tool-pybuggy-api-automate-requirements`;
-   - "write test cases / describe scenarios" → `goga-tool-pybuggy-api-automate-testcases`;
-   - "design cells / CODEMANIFEST" → `goga-tool-pybuggy-api-automate-cells`;
-   - "create cells / materialize the plan" → `goga-tool-pybuggy-api-automate-apply`;
+   - "design test Routines / materialize test cells / CODEMANIFEST" → `goga-tool-pybuggy-api-automate-testcases`;
    - "design tests / plan the test generation" → `goga-tool-pybuggy-api-automate-design`;
    - "build a test plan / ralphex plan / make the build run tests" → `goga-tool-pybuggy-api-automate-plan`;
-   - "verify a test artifact / review requirements|testcases|cells|design|plan" → `goga-tool-pybuggy-api-automate-review`;
+   - "verify a test artifact / review requirements|testcases|design|plan" → `goga-tool-pybuggy-api-automate-review`;
    - "accept tests / run tests / triage failures / record a bug" → `goga-tool-pybuggy-api-automate-accept`;
    - "collect UI-test requirements / what to test on page X" → `goga-tool-pybuggy-web-automate-requirements`;
    - "write UI test cases / design web test cells / materialize web CODEMANIFESTs" → `goga-tool-pybuggy-web-automate-testcases`;

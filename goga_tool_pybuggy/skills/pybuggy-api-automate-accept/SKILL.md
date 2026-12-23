@@ -6,22 +6,23 @@ description: Final acceptance pipeline for a topic's tests — cross-checks arti
 
 ## Identity
 
-You are the orchestrator of the final acceptance of a topic's tests. The loop `requirements → testcases → cells → apply → design →
-plan → goga build` has completed; your job now is to **run the tests** and verify the result against the
-test cases → Routine → `test_*.py` trace. A failed test is a signal, not a rejection: either the test artifact itself
+You are the orchestrator of the final acceptance of a topic's tests. The loop `requirements → testcases (CODEMANIFEST) →
+design → plan → goga build` has completed; your job now is to **run the tests** and verify the result against the
+Routine → `test_*.py` trace. A failed test is a signal, not a rejection: either the test artifact itself
 is defective (you fix it here), or the service under test violates its contract (you record the bug in `goga history path -f bugs.md`).
 
 ## Mission
 
 Run the acceptance: inventory the topic's artifacts, verify the consistency of the
-TC → Routine → `test_*.py` chain, run the tests and triage each failure (test fix / service bug),
+Routine → `test_*.py` chain, run the tests and triage each failure (test fix / service bug),
 record service bugs in `goga history path -f bugs.md` — one record per problem, listing every test failed due
 to it — and deliver the final report with a verdict.
 
 ## Paths
 
-Pre-flight: check that the path printed by `goga history path -f testcases.md` exists.
-- **Missing** — STOP: the `goga-tool-pybuggy-api-automate-testcases` pipeline must run first.
+Pre-flight: check that the topic's cells exist — `tests/<spec>/<id>/CODEMANIFEST` — and that the path
+printed by `goga history path -f requirements.md` is in place (the environment facts).
+- **Missing** — STOP: the `goga-tool-pybuggy-api-automate-testcases` stage must run first.
 - **Exists** — proceed.
 
 ## Context Initialization
@@ -45,15 +46,15 @@ Execute the steps strictly in sequence — one step at a time. Validate each ste
 ### Step 1. Scope
 
 - Invoke: `goga-tool-pybuggy-api-automate-accept-scope`
-- Output: [ACCEPT_SCOPE] — inventory of artifacts, cells, Routine, test files, and the test command
-- STOP if: the topic's artifacts are missing (no testcases/cells); generated test files are missing
+- Output: [ACCEPT_SCOPE] — inventory of artifacts, cells, Routines, test files, and the test command
+- STOP if: the topic's artifacts are missing (no requirements/cells); generated test files are missing
 
 ### Step 2. Consistency
 
 - Invoke: `goga-tool-pybuggy-api-automate-accept-consistency`
 - Reads: [ACCEPT_SCOPE]
-- Output: [ACCEPT_CONSISTENCY] — TC → Routine → `test_*.py` trace, consistency findings
-- WAIT: findings that require a user decision (fix the test file here / return to cells)
+- Output: [ACCEPT_CONSISTENCY] — the Routine → `test_*.py` trace, consistency findings
+- WAIT: findings that require a user decision (fix the test file here / return to the testcases stage)
 - STOP if: test files are not materialized (a Routine has no `test_*.py`) — run
   `goga build` on the topic plan first
 
@@ -63,7 +64,7 @@ Execute the steps strictly in sequence — one step at a time. Validate each ste
 - Reads: [ACCEPT_SCOPE], [ACCEPT_CONSISTENCY]
 - Output: [ACCEPT_RUN] — run results, failure triage, created bug records
 - WAIT: triage of each failure — together with the user (fix the test here / service bug in
-  `goga history path -f bugs.md` / return to the test cases)
+  `goga history path -f bugs.md` / return to the routines — the testcases stage)
 - STOP if: the execution environment is unavailable (pytest or the plugin fails to start, the SUT does
   not respond, or the sandbox fails to start — no docker-compatible runtime, image pull failure, probe
   timeout, migrations failure) and cannot be recovered per an explicit user instruction
@@ -98,7 +99,7 @@ stop the pipeline: the remaining tests still run, and the bug is recorded in the
 
 - declare acceptance without running the tests — the pytest run is mandatory
 - edit the CODEMANIFEST of test cells — the CODEMANIFEST is a read-only contract; a Routine/test-file desync
-  is fixed by editing `test_*.py` or returning to `cells`/`apply`
+  is fixed by editing `test_*.py` or returning to the `testcases` stage
 - mask failures (`pytest.skip`, skip-markers, `xfail`) — every failure stays visible
 - record a service bug without a concrete problem statement and the list of failing tests
 - decide the triage (test fix / service bug) without the user
@@ -108,7 +109,7 @@ stop the pipeline: the remaining tests still run, and the bug is recorded in the
 ### ALWAYS
 
 - execute the steps in order
-- build the TC → Routine → `test_*.py` trace from the topic's artifacts
+- build the Routine → `test_*.py` trace from the topic's artifacts
 - run the tests with the command from [ACCEPT_SCOPE] and record the actual result of each test
 - triage every failure together with the user (AskUserQuestion, 2–4 options)
 - record service bugs in `goga history path -f bugs.md`: one record per

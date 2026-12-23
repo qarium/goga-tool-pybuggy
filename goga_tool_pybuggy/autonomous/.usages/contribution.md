@@ -17,7 +17,7 @@ extending the contribution.
 - `PipelineContribution` — the record type of one pipeline's contribution: the qualifying run
   identity, the tool-config axis key, the config file the axis lives in, the auto-approval
   window, and the build artifact. The package ships three records:
-  - automate — axis `api.automate` in `api.yml`, window review-testcases … commit-changes,
+  - automate — axis `api.automate` in `api.yml`, window testcases-review … commit-changes,
     build over `plan.md`;
   - patch — axis `api.patch` in `api.yml`, window review-impact … commit-changes, build over
     `workplan.md`;

@@ -30,7 +30,7 @@ Verify that every `FIX-<N>` task from the path printed by `goga history path -f 
 
 From the "Changed files" section of the execute report, check each file:
 
-1. `test_*.py` — a valid body via `Request(...)`; a raw `dict` in negative cases only; no `pytest.skip`, skip markers,
+1. `test_*.py` — a valid body via `Request(...)`; a raw `dict` in negative Routines only; no `pytest.skip`, skip markers,
    or `xfail`; the body is linear; the test matches the Routine annotation of its cell.
 2. CODEMANIFEST — DSL validity (section structure, order, blank lines between sections); existing Routines are not
    removed.

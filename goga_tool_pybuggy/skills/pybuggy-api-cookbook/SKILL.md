@@ -33,7 +33,7 @@ tests/<spec>/<endpoint-id>/
 ```
 
 Generation creates one directory per endpoint — `tests/<spec>/<endpoint-id>/` — as the starting structure.
-The `cells` pipeline (cell-map phase) owns cell boundaries as a design decision: one cell per endpoint,
+The `testcases` stage (its cell-map step) owns cell boundaries as a design decision: one cell per endpoint,
 merging related endpoints into a single cell, or several cells per endpoint are all valid. Fixtures remain
 per-endpoint (`api/<spec>/<endpoint-id>/api.py`) — a cell only wires in the ones it needs.
 
@@ -42,8 +42,9 @@ per-endpoint (`api/<spec>/<endpoint-id>/api.py`) — a cell only wires in the on
 ### Design order
 
 1. **Header** — base `Usages` + `Annotations` (the contract operates in the context of the project's base practices).
-2. **Body** — `Routine` for test cases: one Routine may cover one or several related cases
-   (including parameterized ones); 1 case = 1 Routine is valid but not mandatory.
+2. **Body** — `Routine`: a test case IS a Routine (do not design a separate case layer); one Routine may
+   cover several REQ through parameterization — the parameterization decision belongs to the routines
+   design phase.
 3. **Footer** — `Author`, `CreatedAt`, `Description`.
 
 ### Header
@@ -85,7 +86,7 @@ Usages:
   `Precondition:`/`Steps:`); the materialized `test_*.py` then carries the decorator. A
   marker that lives only in the test code is lost on the next regeneration from the
   Routine — the annotation is the source the code is generated from.
-- Coverage (case coverage) and Routine granularity remain **unaffected** (tool usages belong to
+- REQ coverage and Routine granularity remain **unaffected** (tool usages belong to
   Header/Annotations, not Routine).
 
 ### Sandbox usages (sandbox tests)
@@ -110,13 +111,13 @@ activate it.
   together; the seeded data and the mocked dependency states follow as steps expressed through
   the sandbox usages, without test code. A bound test ignores the configured `base_url` /
   `--base-url`; the unbound tests keep it.
-- A sandbox case and a target-environment case never share one Routine — the bind step makes the
-  step sets diverge (the linearity criterion above).
+- A sandbox-environment test and a target-environment test never share one Routine — the bind step
+  makes the step sets diverge (the linearity criterion below).
 
 ### Body — Routine
 
-A test is a `Routine` (no `methods`/`properties`); one Routine may cover one or several
-cases via parameterization — the mapping 1 case = 1 Routine is valid but not mandatory:
+A test is a `Routine` (no `methods`/`properties`); a test case IS a Routine — one Routine may cover
+several REQ through parameterization:
 
 ```yaml
 "test_<name>(<fixture>: Endpoint, ...)":
@@ -131,13 +132,16 @@ cases via parameterization — the mapping 1 case = 1 Routine is valid but not m
 - `<fixture>` is a generated fixture from `api/<spec>/<id>/api.py` (name `<method>_<id>`); the Routine
   receives as many fixtures as endpoints it calls.
 - Naming is `snake_case`, `location: test_<name>.py` (`goga-cell-python` rules).
-- Parameterization: when one Routine covers several cases, the variants (parameters) are listed in
+- Parameterization: when one Routine covers several REQ, the variants (parameters) are listed in
   the annotation — in `Data:` and/or `Steps`; CODEMANIFEST does not describe the parameterization mechanism
   (e.g. `@pytest.mark.parametrize`) — it emerges when test code is generated from the Routine. One Routine maps to
-  one `test_<name>.py` (several cases → one file).
-- The parameterization criterion is linearity: merge into one Routine only cases with a matching set
+  one `test_<name>.py` (several variants → one file).
+- REQ identifiers never enter the CODEMANIFEST or the usage files: the requirement → Routine coverage
+  registry is session-scoped — the `testcases` stage verifies it against §3 of the requirements at
+  assembly, and its review re-derives the coverage by meaning.
+- The parameterization criterion is linearity: merge into one Routine only variants with a matching set
   of steps and checks — variants differ in values (request data, parameters, expected statuses/fields),
-  but not in which steps and checks run. Cases with a different set of steps or checks become
+  but not in which steps and checks run. Variants with a different set of steps or checks become
   separate Routines: a test materialized from a parameterized Routine is linear, so logical
   constructs in the test body (`if`/`else` and the like, selecting steps/checks per variant) indicate excessive
   parameterization.
@@ -158,8 +162,8 @@ Sections **are separated by a blank line**: a blank line follows Purpose and pre
 `Precondition:` / `Data:` / `Steps:` / `Use …`. Two adjacent sections without a blank line between them violate
 the structure.
 
-**1. Purpose — no label.** The section states what the Routine verifies (from the test case
-`title`/description). It is the first paragraph of the annotation.
+**1. Purpose — no label.** The section states what the Routine verifies — a behavioral statement of
+the requirement, without identifiers. It is the first paragraph of the annotation.
 
 **2. `Precondition:` — fixtures and preconditions.** A bulleted list (`- `): each fixture parameter with
 a description of the generated artifact (`api/<spec>/<id>/api.py`, name `<method>_<id>`, METHOD /path, role —
@@ -170,7 +174,8 @@ runtime, system state/data BEFORE the test as stated by the case). The fixture n
 keys, computed values (e.g. `test_id`) that are not tied to a single call. Concrete call values
 (`request`/`response`) stay inside `Steps`. Omit the section when no such data exists.
 
-**4. `Steps:` — numbered test steps.** Steps come from the test case (Action / Data / Expectation). Logic, not
+**4. `Steps:` — numbered test steps.** Steps come from the requirement — the call, its data, the
+expectation. Logic, not
 code — actions are expressed through references to Usages and the fixture, without pytest code. Numbered
 list (`1. `).
 

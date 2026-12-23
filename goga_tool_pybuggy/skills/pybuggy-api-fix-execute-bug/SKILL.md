@@ -29,14 +29,14 @@ specified in the plan task.
 
 - **Date:** <day/month/year>
 - **Endpoint:** <METHOD /path> (tests/<spec>/<id>/)
-- **Severity:** <the highest severity among the failed cases: Critical/High/Medium/Low>
+- **Severity:** <the impact of the failed Routines: Critical/High/Medium/Low>
 
 ### Problem
 <Concrete, 2–5 sentences: what the contract/spec requires and what the service actually does (the key fact —
 status, body, behavior). The established cause — in one phrase.>
 
 ### Failing tests
-[Table: test `tests/<spec>/<id>/test_<name>.py` — `test_<name>` | case TC-<N> | Routine | essence of the failure]
+[Table: test `tests/<spec>/<id>/test_<name>.py` — `test_<name>` | Routine | essence of the failure]
 
 ### Evidence
 <One factual piece of evidence: the actual service response (status + body) or the assert output of one of the

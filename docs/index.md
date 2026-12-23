@@ -24,7 +24,7 @@ package contains a pytest plugin and a CLI.
 - **Assert layer** — `Expect` (response-level dispatcher) and `AssertField`
   (field-level asserts) on top of the **matchcrest** matcher library.
 - **Test lifecycle pipelines** — staged goga pipelines that automate the suite end to
-  end: `api.automate` (requirements → testcases → test cells → design → plan → acceptance)
+  end: `api.automate` (requirements → testcases — Routines and test cells → design → plan → acceptance)
   creates the tests, `api.patch` changes existing tests on request, and `api.fix`
   repairs them when they break; the `web.automate`, `web.fix`, and `web.patch` pipelines
   carry the same lifecycle for browser UI tests.

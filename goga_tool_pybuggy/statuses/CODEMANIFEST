@@ -53,15 +53,14 @@ Annotations: |
 "register_automate_statuses(context: object)":
   location: automate.py
   annotations: |
-    Register the automate remainder on the topic status scale — the two neutral statuses
+    Register the automate remainder on the topic status scale — the single neutral status
     surviving the builtin collision rule.
 
     `context`: the registration surface scoped to the tool.
 
     Algorithm:
-    1. Register the testcases status — the higher one — through the guard.
-    2. Register the requirements status through the guard, anchored below the testcases
-       status.
+    1. Register the requirements status through the guard, anchored between the built-in
+       defined and prototyped statuses.
 
     Requirements:
     - Registration order equals the normative table order; every anchor names an entry
@@ -69,12 +68,11 @@ Annotations: |
     - Artifact paths are relative to the topic directory.
     - Registered names carry no tool prefix — the platform assigns the tool identity.
     - The line registers nothing on plan.md, design.md, arch.md, or completed/plan.md —
-      those artifacts carry builtin statuses.
+      those artifacts carry builtin statuses — and no testcases status: a test case is a
+      Routine of a materialized CODEMANIFEST, not a topic artifact.
 
     Normative table (registration order):
-    1. automate.testcases-designed → testcases.md — after backlog, before prototyped
-    2. automate.requirements-created → requirements.md — after defined,
-       before pybuggy.automate.testcases-designed
+    1. automate.requirements-created → requirements.md — after defined, before prototyped
 
     Use `goga-statuses` for the register parameters and the anchor semantics.
 
